@@ -1,3 +1,7 @@
+# Post-release housekeeping on dev — 2026-11-18
+# PR #142 refreshed the CLAUDE.md/AGENTS.md roadmap (open issues #73, #74, #98, #112, #114, #120-#123; v2.23.1 PR
+# range #129-#139). PR #143 moved nine shipped planning files to archive/specs/ (dev at c2bd128). No open PRs.
+
 # v2.23.1 released — 2026-11-18
 # Docs-only patch: ADHD-friendly redesign of the docs site (PRs #129-#139). Release PR #140 (dev to main merge b558c8f),
 # tag and GitHub release v2.23.1 (https://github.com/Data-Wise/rforge/releases/tag/v2.23.1). Documentation run
