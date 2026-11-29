@@ -482,9 +482,9 @@ def main():
         for tok in re.findall(r"\b(?:19|20)\d\d\b|\b\d+\b(?=,)|\d+-\d+", line):
             t = tok.replace("-", "--") if "-" in tok else tok
             rec("PASS" if t in cit else "FAIL", "citation", f"'{tok}' in CITATION")
-        tm = re.search(r"\)\.\s*([^.]+)\.", line)
+        tm = re.search(r"\)\.\s*([^.(]+?)\s*[.(]", line)
         if tm:
-            ok = tm.group(1).lower() in re.sub(r"\s+", " ", cit).lower()
+            ok = tm.group(1).lower() in re.sub(r"\s+", " ", cit.replace("{", "").replace("}", "")).lower()
             rec("PASS" if ok else "FAIL", "citation", f"title '{tm.group(1)[:50]}'")
 
     # install
