@@ -18,7 +18,7 @@ Pick the family, then the command. Each family starts with a one-line TL;DR.
 | [Session Boundary](#session-boundary) | [`restore`](#rforgerestore) · [`finish`](#rforgefinish) |
 | [Status & Analysis](#status-analysis) | [`status`](#rforgestatus) · [`analyze`](#rforgeanalyze) · [`quick`](#rforgequick) · [`thorough`](#rforgethorough) |
 | [Ecosystem Management](#ecosystem-management) | [`detect`](#rforgedetect) · [`cascade`](#rforgecascade) · [`impact`](#rforgeimpact) · [`release`](#rforgerelease) · [`deps`](#rforgedeps) · [`r:deps-sync`](#rforgerdeps-sync) |
-| [Documentation & Tasks](#documentation-tasks) | [`docs:check`](#rforgedocscheck) · [`complete`](#rforgecomplete) · [`capture`](#rforgecapture) · [`next`](#rforgenext) |
+| [Documentation & Tasks](#documentation-tasks) | [`docs:check`](#rforgedocscheck) · [`announce`](#rforgeannounce) · [`complete`](#rforgecomplete) · [`capture`](#rforgecapture) · [`next`](#rforgenext) |
 | [Health Checks](#health-checks) | [`health`](#rforgehealth) · [`r:check`](#rforgercheck) |
 | [R Development Cycle](#r-development-cycle) | [`r:load`](#rforgerload) · [`r:document`](#rforgerdocument) · [`r:test`](#rforgertest) · [`r:coverage`](#rforgercoverage) · [`r:build`](#rforgerbuild) · [`r:install`](#rforgerinstall) · [`r:site`](#rforgersite) · [`r:cycle`](#rforgercycle) |
 | [R Quality](#r-quality) | [`r:lint`](#rforgerlint) · [`r:tidy`](#rforgertidy) · [`r:s7-review`](#rforgers7-review) · [`r:spell`](#rforgerspell) · [`r:urlcheck`](#rforgerurlcheck) · [`r:style`](#rforgerstyle) |
@@ -33,7 +33,7 @@ Looking for something else? [By time budget](#by-time-budget), [by use case](#by
 - [Session Boundary](#session-boundary) (2 commands)
 - [Status & Analysis](#status-analysis) (4 commands)
 - [Ecosystem Management](#ecosystem-management) (6 commands)
-- [Documentation & Tasks](#documentation-tasks) (4 commands)
+- [Documentation & Tasks](#documentation-tasks) (5 commands)
 - [Health Checks](#health-checks) (2 commands)
 - [R Development Cycle](#r-development-cycle) (8 commands)
 - [R Quality](#r-quality) (6 commands)
@@ -596,6 +596,29 @@ A complete site stage proves route presence only, not content freshness or the C
     workflow scan is best effort.
 
 
+
+### /rforge:announce
+
+Draft LinkedIn, Bluesky and Mastodon posts for a release and check every claim against the release tag. Never posts and never writes to the package repo; drafts go to `announce/` in the current directory.
+
+**Usage:**
+```bash
+/rforge:announce <package-repo> --tag vX.Y.Z [--prev-tag vA.B.C] [--run] [--network]
+```
+
+**Parameters:**
+
+| Flag | Required | What it does |
+|---|---|---|
+| `package` | yes | Path to the R package git repo (read via `git show <tag>:<path>`) |
+| `--tag` | yes | Release tag the posts announce |
+| `--prev-tag` | optional | Tag that "New since" items are compared against (default: the tag before `--tag`) |
+| `--run` | optional | Run code blocks with `pkgload::load_all` to verify printed numbers (needs R) |
+| `--network` | optional | Check CRAN and r-universe versions, URLs, and the tag on origin |
+
+**Checks:** version, exports, new-since, numbers, citation, install, length, style, network. Exit 0 with no FAIL, 1 with any FAIL, 2 on usage error. Without `--run` and `--network` the check is read-only.
+
+**CLI:** `python3 -m lib.announce check <posts.md> --repo P --tag vX.Y.Z [--format json|text]`
 
 ### /rforge:complete
 
