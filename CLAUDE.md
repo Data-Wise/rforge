@@ -177,6 +177,13 @@ Both must pass before any PR:
   `lib_pytest` runs only 4 named test files; the full suite uses the A2-first
   command above in CI. CI pins pytest 8.4.2 to preserve existing A2 manifest
   node IDs and supplies the checkout on PYTHONPATH.
+- **Local CI mirror:** `scripts/local-ci.sh [--quick] [--no-docs]` runs the slow
+  CI jobs (pytest per venv, strict docs build, `test-all.sh`, dogfood, e2e) from
+  the tree it lives in; run it in the worktree the PR ships from. It unsets
+  `PYTEST_ADDOPTS`: a shell-level `-q` doubles the A2 collect step's `-q`, so
+  `--collect-only` prints counts instead of node IDs and the manifest tests (and
+  `scripts/refresh_a2_manifest.py`) fail. PRs into `dev` run Python 3.11 and 3.15
+  in CI; pushes, release PRs and manual runs run all four.
 
 ## Homebrew tap quirks (rforge-specific)
 

@@ -123,7 +123,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: [ '3.11', '3.12', '3.13', '3.15' ]
+        # Pull requests into dev run the oldest and newest supported Python (the
+        # full suite is ~10 min per version); pushes, release PRs into main and
+        # manual runs keep all four. Run scripts/local-ci.sh for the wider local
+        # check before opening a PR.
+        python-version: ${{ fromJSON(github.event_name == 'pull_request' && github.base_ref != 'main' && '["3.11","3.15"]' || '["3.11","3.12","3.13","3.15"]') }}
 
     steps:
       - name: Checkout repository
