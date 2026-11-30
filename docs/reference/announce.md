@@ -15,10 +15,13 @@ Checks (each result is ``pass`` | ``fail`` | ``manual``):
 - **version**   every x.y.z named is the release, a CRAN claim, or in NEWS; a
   version written right after the package name must be the release
 - **exports**   every ``name()`` and ``<pkg>::name(`` mentioned is exported at
-  the tag (``manual`` when the tag has no NAMESPACE)
+  the tag (``manual`` when the tag has no NAMESPACE, or when the name is not in
+  ``export()`` and NAMESPACE also uses ``exportPattern()``)
 - **new-since** ``name()`` items under "New since ..." were not exported at the
   previous tag (``--prev-tag``, else the version in the header); an old name
-  is ``manual`` when the line says what changed, ``fail`` otherwise
+  is ``manual`` when the line says what changed, ``fail`` otherwise; a name
+  absent from ``export()`` is ``manual`` (not ``pass``) when the previous tag's
+  NAMESPACE uses ``exportPattern()``
 - **numbers**   **opt-in** (``run_code=True`` / ``--run``): code blocks run
   against the tag (``pkgload::load_all``) and every number in their ``# ...``
   comment appears in the output at that precision. It executes draft code with

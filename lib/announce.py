@@ -10,10 +10,13 @@ Checks (each result is ``pass`` | ``fail`` | ``manual``):
 - **version**   every x.y.z named is the release, a CRAN claim, or in NEWS; a
   version written right after the package name must be the release
 - **exports**   every ``name()`` and ``<pkg>::name(`` mentioned is exported at
-  the tag (``manual`` when the tag has no NAMESPACE)
+  the tag (``manual`` when the tag has no NAMESPACE, or when the name is not in
+  ``export()`` and NAMESPACE also uses ``exportPattern()``)
 - **new-since** ``name()`` items under "New since ..." were not exported at the
   previous tag (``--prev-tag``, else the version in the header); an old name
-  is ``manual`` when the line says what changed, ``fail`` otherwise
+  is ``manual`` when the line says what changed, ``fail`` otherwise; a name
+  absent from ``export()`` is ``manual`` (not ``pass``) when the previous tag's
+  NAMESPACE uses ``exportPattern()``
 - **numbers**   **opt-in** (``run_code=True`` / ``--run``): code blocks run
   against the tag (``pkgload::load_all``) and every number in their ``# ...``
   comment appears in the output at that precision. It executes draft code with
@@ -110,6 +113,16 @@ def _exports(repo: str, tag: str) -> set[str] | None:
     for body in re.findall(r"^\s*export\(([^)]*)\)", ns, re.M):
         out |= {n.strip().strip("\"'`") for n in body.split(",") if n.strip()}
     return out
+
+
+def _has_export_pattern(repo: str, tag: str) -> bool:
+    """True when NAMESPACE at tag uses ``exportPattern()``.
+
+    Names exported that way are not listed, so absence from ``_exports`` is no
+    evidence the name is unexported (or, for a previous tag, that it is new).
+    """
+    ns = _git_show(repo, tag, "NAMESPACE") or ""
+    return bool(re.search(r"^\s*exportPattern\(", ns, re.M))
 
 
 def _sections(text: str) -> list[tuple[str, str]]:
@@ -315,10 +328,15 @@ def check(text: str, repo: str, tag: str, *, prev_tag: str | None = None,
         if names:
             rec("manual", "exports", f"no NAMESPACE at {tag}; verify {sorted(names)}")
     else:
+        pattern = _has_export_pattern(repo, tag)
         for name in sorted(names):
-            ok = name in exp
-            rec("pass" if ok else "fail", "exports",
-                f"{name}() {'exported' if ok else 'not exported'} at {tag}")
+            if name in exp:
+                rec("pass", "exports", f"{name}() exported at {tag}")
+            elif pattern:
+                rec("manual", "exports",
+                    f"{name}() not in export() at {tag}, which also uses exportPattern(); verify")
+            else:
+                rec("fail", "exports", f"{name}() not exported at {tag}")
 
     # new-since
     for m in re.finditer(r"New since([^\n:]*)[:\n]\s*(.*?)(?:\n\n(?!- )|\Z)", text, re.S):
@@ -331,6 +349,7 @@ def check(text: str, repo: str, tag: str, *, prev_tag: str | None = None,
             rec("manual", "new-since", f"no tag/NAMESPACE for {want}; cannot verify")
             continue
         old_ver = old_tag.lstrip("v")
+        old_pattern = _has_export_pattern(repo, old_tag)
         for line in re.split(r"\n- |, (?:and )?|; ", m.group(2)):
             line = re.sub(r"^\s*-\s+", "", line).strip()
             if not line:
@@ -338,7 +357,11 @@ def check(text: str, repo: str, tag: str, *, prev_tag: str | None = None,
             cands = [n for n in EMPTY_CALL.findall(line) if n not in BASE_FUNS]
             fresh = [n for n in cands if n not in old]
             stale = [n for n in cands if n in old]
-            if fresh:
+            if fresh and old_pattern:
+                rec("manual", "new-since",
+                    f"{fresh} not in export() at {old_tag}, which also uses "
+                    f"exportPattern(); verify they are new")
+            elif fresh:
                 rec("pass", "new-since", f"{fresh} absent at {old_tag}")
             if stale and not CHANGE_VERB.search(line):
                 rec("fail", "new-since",

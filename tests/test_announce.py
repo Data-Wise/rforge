@@ -302,6 +302,29 @@ def test_multi_name_export_and_s3(repo):
     assert any("print.widget" in r["message"] for r in by(env, "exports", "fail"))
 
 
+def test_export_pattern_makes_unlisted_names_manual_not_fail(repo):
+    """A name exported only through exportPattern() is not in the explicit export() list."""
+    (repo / "NAMESPACE").write_text('export(alpha)\nexportPattern("^[^.]")\n')
+    _git(repo, "commit", "-qam", "pattern ns")
+    _git(repo, "tag", "v0.2.2")
+    (repo / "DESCRIPTION").write_text("Package: toypkg\nVersion: 0.2.2\nTitle: Toy\n")
+    env = announce.check("toypkg 0.2.2 adds gamma() next to alpha().", str(repo), "v0.2.2")
+    assert any("alpha" in r["message"] for r in by(env, "exports", "pass"))
+    assert any("gamma" in r["message"] for r in by(env, "exports", "manual"))
+    assert not by(env, "exports", "fail")
+
+
+def test_new_since_is_manual_when_previous_tag_uses_export_pattern(repo):
+    """With a pattern at the previous tag, absence from export() does not prove a name is new."""
+    (repo / "NAMESPACE").write_text('export(alpha)\nexportPattern("^[^.]")\n')
+    _git(repo, "commit", "-qam", "pattern ns")
+    _git(repo, "tag", "v0.1.5")
+    text = "toypkg 0.2.0 is out.\n\nNew since 0.1.5:\n\n- beta(): a second function\n"
+    env = announce.check(text, str(repo), "v0.2.0", prev_tag="v0.1.5")
+    assert not by(env, "new-since", "pass")
+    assert by(env, "new-since", "manual")
+
+
 def test_missing_namespace_is_manual(repo):
     _git(repo, "rm", "-q", "NAMESPACE")
     _git(repo, "commit", "-qm", "no ns")
