@@ -612,7 +612,8 @@ Draft LinkedIn, Bluesky and Mastodon posts for a release and check every claim a
 |---|---|---|
 | `package` | yes | Path to the R package git repo (read via `git show <tag>:<path>`) |
 | `--tag` | yes | Release tag the posts announce |
-| `--prev-tag` | optional | Tag that "New since" items are compared against (default: the tag before `--tag`) |
+| `--prev-tag` | optional | Tag that "New since" items are compared against (default: the version in the "New since" header; MANUAL when neither is given) |
+| `--pkg-dir` | optional | Exported tree of `--tag` to load for `--run` (default: `git archive` of the tag into a temp dir) |
 | `--run` | optional | Run code blocks with `pkgload::load_all` to verify printed numbers (needs R) |
 | `--network` | optional | Check CRAN and r-universe versions, URLs, and the tag on origin |
 

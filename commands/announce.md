@@ -12,7 +12,11 @@ arguments:
     required: true
     type: string
   - name: prev-tag
-    description: Tag to compare "New since" items against (defaults to the tag before --tag)
+    description: Tag to compare "New since" items against (default - the version in the "New since" header; MANUAL when neither is given)
+    required: false
+    type: string
+  - name: pkg-dir
+    description: Exported tree of --tag to load for --run (default - git archive of the tag into a temp dir)
     required: false
     type: string
   - name: run
