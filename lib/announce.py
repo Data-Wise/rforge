@@ -182,20 +182,29 @@ def _fetch(url: str) -> tuple[int, bytes]:
 
 def _export_tree(repo: str, tag: str) -> str:
     """git archive <tag> into a fresh temp dir; the repo is never touched.
-    The caller removes the directory."""
+    The caller removes the directory on success; on failure it is removed here
+    and AnnounceError is raised (never a raw CalledProcessError)."""
     dest = tempfile.mkdtemp(prefix="rforge-announce-")
     tar_path = os.path.join(dest, ".src.tar")
-    subprocess.run(["git", "-C", repo, "archive", "-o", tar_path, tag], check=True,
-                   capture_output=True)
-    with tarfile.open(tar_path) as tf:
-        if hasattr(tarfile, "data_filter"):
-            tf.extractall(dest, filter="data")
-        else:  # Python < 3.12: keep only plain files/dirs inside dest
-            safe = [m for m in tf.getmembers()
-                    if (m.isfile() or m.isdir()) and not os.path.isabs(m.name)
-                    and ".." not in m.name.split("/")]
-            tf.extractall(dest, members=safe)  # noqa: S202
-    os.unlink(tar_path)
+    try:
+        subprocess.run(["git", "-C", repo, "archive", "-o", tar_path, tag], check=True,
+                       capture_output=True)
+        with tarfile.open(tar_path) as tf:
+            if hasattr(tarfile, "data_filter"):
+                tf.extractall(dest, filter="data")
+            else:  # Python < 3.12: keep only plain files/dirs inside dest
+                safe = [m for m in tf.getmembers()
+                        if (m.isfile() or m.isdir()) and not os.path.isabs(m.name)
+                        and ".." not in m.name.split("/")]
+                tf.extractall(dest, members=safe)  # noqa: S202
+        os.unlink(tar_path)
+    except subprocess.CalledProcessError as e:
+        shutil.rmtree(dest, ignore_errors=True)
+        detail = (e.stderr or b"").decode("utf-8", "replace").strip()
+        raise AnnounceError(f"git archive failed for tag {tag}: {detail or 'exit ' + str(e.returncode)}") from e
+    except (tarfile.TarError, OSError) as e:
+        shutil.rmtree(dest, ignore_errors=True)
+        raise AnnounceError(f"could not export {tag} for --run: {e}") from e
     return dest
 
 

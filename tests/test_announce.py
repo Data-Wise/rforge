@@ -4,6 +4,7 @@ Every check has a passing draft and a planted-defect draft (positive control).
 The fixture is a throwaway git repo with two tags; nothing touches the network.
 """
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -323,6 +324,35 @@ def test_new_since_is_manual_when_previous_tag_uses_export_pattern(repo):
     env = announce.check(text, str(repo), "v0.2.0", prev_tag="v0.1.5")
     assert not by(env, "new-since", "pass")
     assert by(env, "new-since", "manual")
+
+
+def test_export_tree_failure_raises_announce_error_and_removes_temp_dir(repo, monkeypatch):
+    """A failing git archive must be a clean AnnounceError (exit 2), not a traceback, and leak nothing."""
+    made = []
+    real_mkdtemp = announce.tempfile.mkdtemp
+
+    def spy(*a, **kw):
+        path = real_mkdtemp(*a, **kw)
+        made.append(path)
+        return path
+
+    monkeypatch.setattr(announce.tempfile, "mkdtemp", spy)
+    with pytest.raises(announce.AnnounceError, match="git archive"):
+        announce._export_tree(str(repo), "no-such-tag")
+    assert made and not any(os.path.exists(p) for p in made)
+
+
+def test_cli_export_tree_failure_exits_2(repo, tmp_path, monkeypatch, capsys):
+    def boom(repo_path, tag):
+        raise announce.AnnounceError("git archive failed for tag")
+
+    monkeypatch.setattr(announce, "_export_tree", boom)
+    monkeypatch.setattr(announce.shutil, "which", lambda name: "/usr/bin/Rscript")
+    draft = tmp_path / "d.md"
+    draft.write_text("toypkg 0.2.0 adds beta().\n\n```r\nx <- 1.5  # 1.5\n```\n")
+    rc = announce.main(["check", str(draft), "--repo", str(repo), "--tag", "v0.2.0", "--run"])
+    assert rc == 2
+    assert "git archive failed" in capsys.readouterr().err
 
 
 def test_missing_namespace_is_manual(repo):
