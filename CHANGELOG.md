@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `/rforge:announce` and `lib/announce.py`: draft release posts for LinkedIn, Bluesky and Mastodon and check them against the release tag (version, exports, new-since, numbers with opt-in `--run`, citation, install line, length, style, optional `--network`). Never posts and never writes to the package repo. 44 to 45 commands.
+
 ## [2.23.1] - 2026-11-18
 
 Docs-only patch: an ADHD-friendly redesign of the documentation site. No command, flag or
