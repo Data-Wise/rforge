@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/github/license/Data-Wise/rforge?color=green)](https://github.com/Data-Wise/rforge/blob/main/LICENSE)
 [![CI](https://github.com/Data-Wise/rforge/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Data-Wise/rforge/actions/workflows/ci.yml)
 
-**R package ecosystem orchestrator for Claude Code — 44 commands, R-aware hooks, validation skills.**
+**R package ecosystem orchestrator for Claude Code — 45 commands, R-aware hooks, validation skills.**
 
 Self-contained R package analysis for Claude Code. As of v1.3.0 the plugin is fully self-sufficient — pure-Python `lib/` modules handle discovery, dependencies, status, and init. No MCP server required.
 
@@ -22,6 +22,11 @@ adapter release or a port of the Claude command catalog and hooks.
 
 Start with the [Codex installation and checks guide](docs/guides/codex-checks.md). Claude
 marketplace and Homebrew installation below do not install these Codex skills.
+
+## What's new in v2.24.0
+
+- 📣 **`/rforge:announce` drafts and checks release posts.** Drafts LinkedIn, Bluesky and Mastodon posts for an R package release and checks every claim (version, exports, "New since" items, citation, install line, length, style) against the release tag. It never posts and never writes to the package repo; `--run` and `--network` are opt-in (45 commands). See the [reference](https://data-wise.github.io/rforge/reference/announce/).
+- 🧪 **Local CI mirror.** `scripts/local-ci.sh` runs the slow CI jobs locally, and pull requests into `dev` now run Python 3.11 and 3.15 instead of all four.
 
 ## What's new in v2.23.1
 
@@ -439,7 +444,7 @@ Plugin settings in `plugin.json`:
 │   └── skills/
 │       └── validation/
 │           └── description-sync.md  # DESCRIPTION ↔ NEWS.md drift check
-├── commands/                # 44 slash commands (/rforge:*)
+├── commands/                # 45 slash commands (/rforge:*)
 ├── agents/
 │   └── orchestrator.md      # Pattern recognition + delegation
 ├── lib/                     # Pure-Python analysis modules
@@ -474,6 +479,6 @@ MIT
 
 ---
 
-**Version:** 2.23.1
+**Version:** 2.24.0
 **Status:** Active development
 **Compatibility:** Claude Code 0.1.0+

@@ -1,6 +1,6 @@
 # RForge Plugin - Documentation
 
-> **Complete documentation for the RForge Plugin 2.23.1**
+> **Complete documentation for the RForge Plugin 2.24.0**
 
 ---
 
@@ -54,7 +54,7 @@ Perfect for:
 - One-page printable reference
 
 **Contents:**
-- All commands in tables (44 total)
+- All commands in tables (45 total)
 - Pattern recognition guide
 - `lib/` modules overview
 - Common workflows
@@ -80,14 +80,14 @@ Perfect for:
 ```
 rforge/
 ├── .claude-plugin/            # Claude Code plugin manifest + extras
-│   ├── plugin.json            # Plugin manifest (2.23.1)
+│   ├── plugin.json            # Plugin manifest (2.24.0)
 │   ├── marketplace.json       # Marketplace install metadata
 │   ├── config.json            # User-tunable options
 │   ├── hooks/
 │   │   └── pretooluse.py      # R-aware Write/Edit guard
 │   └── skills/
 │       └── validation/        # Autonomous validation skills
-├── commands/                  # 44 slash commands (/rforge:*)
+├── commands/                  # 45 slash commands (/rforge:*)
 ├── agents/                    # Orchestrator agent
 │   └── orchestrator.md        # Pattern recognition + delegation
 ├── docs/                      # 👈 You are here
@@ -241,8 +241,8 @@ from a previous version, remove it (see
 ## 📝 Document Maintenance
 
 **Last Updated:** 2026-11-18
-**Plugin Version:** 2.23.1
-**Documentation Version:** 2.23.1
+**Plugin Version:** 2.24.0
+**Documentation Version:** 2.24.0
 
 **Releases:** https://github.com/Data-Wise/rforge/releases
 

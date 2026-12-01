@@ -32,8 +32,8 @@ def test_status_guidance_count_sync():
                    and not re.search(r'^description: .*RENAMED', p.read_text(), re.M)
                    for p in (ROOT / 'commands').rglob('*.md'))
     assert f'all {commands} commands' in (ROOT / 'CLAUDE.md').read_text()
-    assert commands == 44
-    assert package['version'] == '2.23.1'
+    assert commands == 45
+    assert package['version'] == '2.24.0'
 
 
 def test_s08_records_the_deliberate_divergence_from_the_frozen_a2_spec_on_development_mode():

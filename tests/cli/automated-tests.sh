@@ -119,6 +119,7 @@ PUBLIC_MODULES=(
     lib.scaffold
     lib.sitelint
     lib.docaudit
+    lib.announce
 )
 
 for mod in "${PUBLIC_MODULES[@]}"; do

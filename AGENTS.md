@@ -21,9 +21,11 @@ variadic-signature limits and an unexplained restricted-session check terminatio
 remain; see the spec for evidence and unexercised edge cases.
 Do not expand this adapter into website generation or a full Claude command port.
 
-## Current state (2026-11-18)
+## Current state (2026-11-30)
 
-**v2.23.1 (2026-11-18, patch, 44 commands, no command-surface change):** docs-only ADHD-friendly redesign of the docs site (PRs #129-#136): documented design system (`docs/reference/adhd-design-system.md`, rewritten `docs/stylesheets/extra.css`, advisory `scripts/check_docs_adhd.py`), regrouped Learn/Reference nav, TL;DR + time line + next-step block on tutorials/guides/top-level pages, home-page card grid and 5-minute quickstart. A2-frozen pages changed additively. Records: `.STATUS`, CHANGELOG `[2.23.1]`.
+**v2.24.0 (2026-11-30, minor, 45 commands):** `/rforge:announce` (PRs #144, #148, #149) drafts LinkedIn, Bluesky and Mastodon posts for an R package release and checks them against the release tag via the new public module `lib/announce.py` (never posts, never writes to the package repo; `--run`/`--network` opt-in; `exportPattern()` packages get MANUAL, not FAIL). `scripts/local-ci.sh` mirrors the slow CI jobs locally and PRs into `dev` run Python 3.11 + 3.15 (PR #145); it unsets `PYTEST_ADDOPTS` because a shell `-q` breaks the A2 collect step. After editing a hashed `tests/a2` file, update its sha256 in `tests/a2/required.json` (several groups pin it). Records: `.STATUS`, CHANGELOG `[2.24.0]`.
+
+**v2.23.1 (2026-11-18, patch, 44 commands, no command-surface change):** docs-only ADHD-friendly redesign of the docs site (PRs #129-#139): documented design system (`docs/reference/adhd-design-system.md`, rewritten `docs/stylesheets/extra.css`, advisory `scripts/check_docs_adhd.py`), regrouped Learn/Reference nav, TL;DR + time line + next-step block on tutorials/guides/top-level pages, home-page card grid and 5-minute quickstart. A2-frozen pages changed additively. Records: `.STATUS`, CHANGELOG `[2.23.1]`.
 
 **v2.23.0 (2026-11-17, minor, 44 commands, no command-surface change):** `/rforge:docs:check --site` audits Quarto articles and pkgdown `development.mode` sites (#111, PR #124); `--site` must equal the source `url` plus the dev prefix; site stages carry `content_freshness` and `deploy_layout` = `unverified`; A2 live smoke pins medfit/probmed to commits; previously-incomplete sites can now fail `--fail-on`. Records: `.STATUS`, CHANGELOG `[2.23.0]`.
 
@@ -52,7 +54,8 @@ Do not expand this adapter into website generation or a full Claude command port
 
 ### Release history — architecture deltas only (release mechanics live in CHANGELOG + git)
 
-- **v2.23.1** — docs-only ADHD-friendly site redesign: design system, regrouped nav, page pattern on tutorials/guides/top-level pages (PRs #129-#136). 44 commands.
+- **v2.24.0** — `/rforge:announce` release-post drafts + accuracy gate (`lib/announce.py`; PRs #144/#148/#149); `scripts/local-ci.sh`; dev PRs run Python 3.11 + 3.15 (PR #145). 45 commands.
+- **v2.23.1** — docs-only ADHD-friendly site redesign: design system, regrouped nav, page pattern on tutorials/guides/top-level pages (PRs #129-#139). 44 commands.
 - **v2.23.0** — `--site` audits Quarto and `development.mode` sites with `deploy_layout`/`content_freshness` markers (#111, PR #124); A2 manifest 831 nodes. 44 commands.
 - **v2.22.2** — A2 gate on `ubuntu-24.04` + `macos-15` (#115/#117), `pytest tests/` gate fix (#116), artifact actions 7/8, Codex adapter 0.2.0 `rforge-lint` (#113). 44 commands.
 - **v2.22.1** — exact short-integer comparison in `--run-examples` (#105/#106). 44 commands.
@@ -83,7 +86,7 @@ Do not expand this adapter into website generation or a full Claude command port
 - **v2.0.0** — sub-namespacing (`docs:check`, `r:check`, `health`).
 - **v1.3.0** — absorbed `rforge-mcp` into pure-Python `lib/*` (see "rforge-mcp is gone" below).
 
-**Roadmap** (`.STATUS`): craft-parity **COMPLETE**; the pkgdown deploy leak guard (#52) shipped in v2.16.0. Open candidates (rforge-native, all low-priority): `contract_drift` (S7 cross-package 3rd family — candidate, deferred from v2.13.0 B1); full R6/S4 convention checking (B2 — parked); R-universe `sensitivity` follow-up (add to `data-wise.r-universe.dev` once public). Issues #9 (rename ergonomics — closed resolved-by-time 2026-06-21) and #46 (CRAN gap-fill — closed, shipped v2.14.0) are done. Cadence: approved spec → TDD → pre-merge adversarial review → end-to-end smoke test for network/deploy paths → release; multi-feature bundles built in one worktree by sequential implementer agents.
+**Roadmap** (`.STATUS`): craft-parity **COMPLETE**; the pkgdown deploy leak guard (#52) shipped in v2.16.0. Open issues (2026-11-18, all unscheduled): #123 `docs:check --site` root redirects and per-document output overrides, #122 optional rendered readability/accessibility stage, #121 release-docs drift rules for `docs:check`, #120 ADHD pkgdown design kit (overlaps the v2.23.1 site redesign; check before building), #114 decide whether `/rforge:finish` gets an opt-in `--pr` step, #112 verified Quarto/pkgdown website audit and update skill, #98 CI trigger hygiene across the R packages, #74 shiny app lifecycle commands, #73 submission-status state file after `r:rhub`/`r:winbuilder`. Older rforge-native candidates (all low-priority): `contract_drift` (S7 cross-package 3rd family — candidate, deferred from v2.13.0 B1); full R6/S4 convention checking (B2 — parked); R-universe `sensitivity` follow-up (add to `data-wise.r-universe.dev` once public). Issues #9 (rename ergonomics — closed resolved-by-time 2026-06-21) and #46 (CRAN gap-fill — closed, shipped v2.14.0) are done. Cadence: approved spec → TDD → pre-merge adversarial review → end-to-end smoke test for network/deploy paths → release; multi-feature bundles built in one worktree by sequential implementer agents.
 
 ## Branch architecture
 
@@ -133,7 +136,7 @@ The `lib/` directory is a Python package (has `__init__.py`). Modules use relati
 
 - **Run modules as a package**: `python3 -m lib.<module>` (e.g., `python3 -m lib.discovery`)
 - **Never**: `python3 lib/<module>.py` — breaks relative imports
-- **Public modules** (with `docs/reference/` pages): `discovery`, `deps`, `status`, `init`, `rcmd`, `cranlint`, `deps_sync`, `ghrelease`, `runiverse`, `s7review`, `changed`, `scaffold`, `sitelint`, `tidyaudit`, `rstatus`, `docaudit`
+- **Public modules** (with `docs/reference/` pages): `discovery`, `deps`, `status`, `init`, `rcmd`, `cranlint`, `deps_sync`, `ghrelease`, `runiverse`, `s7review`, `changed`, `scaffold`, `sitelint`, `tidyaudit`, `rstatus`, `docaudit`, `announce`
 - **Adding a public module** touches more than the module: `scripts/gen_lib_reference.py` `MODULES`, the `mkdocs.yml` nav (an orphan `docs/reference/<mod>.md` fails `test-all.sh` and `mkdocs build --strict`), `docs/lib-modules.md`, `tests/cli/automated-tests.sh` `PUBLIC_MODULES`, the list above (copy to `AGENTS.md`), and the hard-coded `test-all.sh` check count in `CLAUDE.md`, `AGENTS.md` and `docs/contributing.md`.
 - **R-universe module** (`runiverse`, v2.7.0): pure-stdlib (`urllib`-only, no R, no `gh`), like the analysis modules. Backs `r:submit --universe` — `verify()` reads the R-universe API and reports per-platform early-access build status; **read-only** (never uploads) and degrades to a `warn` envelope offline/unregistered (never raises).
 - **CRAN-lint module** (`cranlint`, v2.3.0): pure-stdlib (no R), like the analysis modules. `lint_description`/`check_build_hygiene`/`check_planning_consistency`/`check_test_config`/`run_all` emit advisory envelopes; the first three wire into `r:cran-prep` as the `description`/`build-hygiene`/`docs-consistency` Tier 4 stages (never block `ready`); `check_test_config` wires into `r:test` as a pre-flight advisory. CLI: `python3 -m lib.cranlint <lint|build-hygiene|docs-consistency|check_test_config> <path>`. **G7 update protocol:** on each R major.minor release, audit R Internals §8 for new `_R_CHECK_*` env vars and update `_CRAN_CHECKS_REGISTRY` in `lib/rcmd.py` with a new versioned key (e.g. `"R4.6"`).
@@ -143,7 +146,7 @@ The `lib/` directory is a Python package (has `__init__.py`). Modules use relati
 - **Auto-generated reference docs**: `docs/reference/{discovery,deps,status,init,rcmd,cranlint,deps_sync,ghrelease,runiverse,s7review,changed,scaffold}.md` are produced by `scripts/gen_lib_reference.py`
 - **CI gate**: `scripts/gen_lib_reference.py --check` compares regenerated output against committed files; any drift fails CI
 
-## Command-file conventions (all 44 commands)
+## Command-file conventions (all 45 commands)
 
 Every `commands/*.md` has structured frontmatter:
 
@@ -178,6 +181,13 @@ Both must pass before any PR:
   `lib_pytest` runs only 4 named test files; the full suite uses the A2-first
   command above in CI. CI pins pytest 8.4.2 to preserve existing A2 manifest
   node IDs and supplies the checkout on PYTHONPATH.
+- **Local CI mirror:** `scripts/local-ci.sh [--quick] [--no-docs]` runs the slow
+  CI jobs (pytest per venv, strict docs build, `test-all.sh`, dogfood, e2e) from
+  the tree it lives in; run it in the worktree the PR ships from. It unsets
+  `PYTEST_ADDOPTS`: a shell-level `-q` doubles the A2 collect step's `-q`, so
+  `--collect-only` prints counts instead of node IDs and the manifest tests (and
+  `scripts/refresh_a2_manifest.py`) fail. PRs into `dev` run Python 3.11 and 3.15
+  in CI; pushes, release PRs and manual runs run all four.
 
 ## Homebrew tap quirks (rforge-specific)
 

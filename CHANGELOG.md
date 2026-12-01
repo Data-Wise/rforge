@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.24.0] - 2026-11-30
+
+Adds `/rforge:announce` (45 commands) and a local CI mirror, and trims the pull request CI matrix.
+
+### Added
+
+- `/rforge:announce` and `lib/announce.py`: draft release posts for LinkedIn, Bluesky and Mastodon and check them against the release tag (version, exports, new-since, numbers with opt-in `--run`, citation, install line, length, style, optional `--network`). Never posts and never writes to the package repo. 44 to 45 commands. Packages that export through `exportPattern()` get MANUAL results instead of a false FAIL, and a failing `git archive` under `--run` exits with code 2 and an error message instead of a traceback (PRs #144, #148, #149).
+- `scripts/local-ci.sh`: runs the slow CI jobs locally (pytest per venv, strict docs build, `test-all.sh`, dogfood and e2e) from the tree it lives in. It unsets `PYTEST_ADDOPTS`, whose `-q` otherwise breaks the A2 manifest tests (PR #145).
+- `/rforge:announce` entries in `docs/REFCARD.md`, and command counts updated to 45 across the README, docs and site description.
+
+### Changed
+
+- Pull requests into `dev` run the test job on Python 3.11 and 3.15 instead of all four; pushes, release PRs into `main` and manual runs keep 3.11, 3.12, 3.13 and 3.15 (PR #145).
+
 ## [2.23.1] - 2026-11-18
 
 Docs-only patch: an ADHD-friendly redesign of the documentation site. No command, flag or
