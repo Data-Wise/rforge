@@ -33,6 +33,9 @@ _SERIAL_TIMING_FILES = frozenset(
 )
 
 
+# tryfirst: xdist's loadgroup scheduler reads xdist_group markers in its own
+# collection hook; a marker added after that is ignored.
+@pytest.hookimpl(tryfirst=True)
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
     for item in items:
         if item.path.name in _SERIAL_TIMING_FILES and item.path.parent.name == "a2":

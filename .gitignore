@@ -24,3 +24,4 @@ pytest_cache/
 
 # Codex local state
 .codex/
+.local-ci/
