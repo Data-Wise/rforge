@@ -12,7 +12,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 2
 unset PYTEST_ADDOPTS
 
-EXPECT_PASSED=3009 EXPECT_SKIPPED=5 LOCAL_BUDGET=240
+EXPECT_PASSED=3020 EXPECT_SKIPPED=5 LOCAL_BUDGET=240
 PY="${GOAL_PYTHON:-$HOME/.venvs/rforge-dev/bin/python}"
 [ -x "$PY" ] || PY=python3
 
@@ -137,10 +137,10 @@ goal_H() {  # id event branch budget want_tests
 
 self_test() {
   local d head ok=0; d="$(mktemp -d)"; head=0123456789abcdef
-  good='{"ok":true,"dirty":false,"serial":false,"head":"'$head'","steps":{"pytest-py3.12":{"rc":0,"seconds":60,"passed":3009,"failed":0,"skipped":5,"errors":0},"test-all":{"rc":0,"seconds":30}}}'
+  good='{"ok":true,"dirty":false,"serial":false,"head":"'$head'","steps":{"pytest-py3.12":{"rc":0,"seconds":60,"passed":3020,"failed":0,"skipped":5,"errors":0},"test-all":{"rc":0,"seconds":30}}}'
   echo "$good" >"$d/good.json"
   check_evidence "$d/good.json" "$head" >/dev/null 2>&1 || { echo "self-test: good evidence rejected"; ok=1; }
-  for bad in '"ok":true/"ok":false' '"passed":3009/"passed":3008' '"failed":0/"failed":1' \
+  for bad in '"ok":true/"ok":false' '"passed":3020/"passed":3019' '"failed":0/"failed":1' \
              '"dirty":false/"dirty":true' '"seconds":60/"seconds":300'; do
     sed "s/$bad/" "$d/good.json" >"$d/bad.json"
     check_evidence "$d/bad.json" "$head" >/dev/null 2>&1 && { echo "self-test: planted defect accepted: $bad"; ok=1; }
