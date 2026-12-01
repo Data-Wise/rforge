@@ -44,6 +44,7 @@ The slash commands below are for Claude Code.
 │                                                                             │
 │  CHECKS                                                                     │
 │    /rforge:docs:check     Docs-vs-API content audit                         │
+│    /rforge:announce       Draft release posts + accuracy gate (never posts) │
 │                                                                             │
 │  SETUP                                                                      │
 │    /rforge:init           Initialize ~/.rforge/context.json                 │
@@ -384,6 +385,7 @@ rforge/
 | Daily development | `/rforge:status` + `/rforge:next` | Dashboard + decision |
 | Running R CMD check | `/rforge:r:check` | Single-package deep check |
 | Docs match the API | `/rforge:docs:check` | README/vignette calls vs exports |
+| Announce a release | `/rforge:announce` | Drafts LinkedIn, Bluesky and Mastodon posts and checks every claim against the release tag (never posts) |
 | CRAN pre-submission gate | `/rforge:r:cran-prep` | Full gate + cran-comments.md |
 | CRAN Windows check | `/rforge:r:winbuilder` | Async R-devel on Windows |
 | CRAN multi-platform | `/rforge:r:rhub` | Async GitHub Actions matrix |

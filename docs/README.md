@@ -54,7 +54,7 @@ Perfect for:
 - One-page printable reference
 
 **Contents:**
-- All commands in tables (44 total)
+- All commands in tables (45 total)
 - Pattern recognition guide
 - `lib/` modules overview
 - Common workflows
@@ -87,7 +87,7 @@ rforge/
 │   │   └── pretooluse.py      # R-aware Write/Edit guard
 │   └── skills/
 │       └── validation/        # Autonomous validation skills
-├── commands/                  # 44 slash commands (/rforge:*)
+├── commands/                  # 45 slash commands (/rforge:*)
 ├── agents/                    # Orchestrator agent
 │   └── orchestrator.md        # Pattern recognition + delegation
 ├── docs/                      # 👈 You are here

@@ -5,7 +5,7 @@
     "email": "dt@stat-wise.com"
   },
   "metadata": {
-    "description": "RForge toolkit for Claude Code: 44 commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration",
+    "description": "RForge toolkit for Claude Code: 45 commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration",
     "version": "2.23.1"
   },
   "plugins": [
@@ -15,7 +15,7 @@
         "source": "github",
         "repo": "Data-Wise/rforge"
       },
-      "description": "RForge toolkit for Claude Code: 44 commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration",
+      "description": "RForge toolkit for Claude Code: 45 commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration",
       "version": "2.23.1",
       "author": {
         "name": "Data-Wise",
