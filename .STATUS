@@ -6,8 +6,8 @@
 # scripts/refresh_a2_manifest.py empties the node lists when PYTEST_ADDOPTS=-q is set in the shell (unset it first).
 # Follow-ups fixed and merged to dev: #146 (exports/new-since checks ignored exportPattern(), false FAIL) by PR #148
 # (4d176c1) and #147 (a failing git archive under --run escaped as a traceback and leaked a temp dir) by PR #149
-# (e4cac37); each had a full local run (2960 and 2962 passed) and green CI. Both issues stay open until the changes
-# reach main (a "Fixes" line in a PR into dev does not close them); close them with the next release. PR #145 squash-merged as e89fa14 (CI green at
+# (e4cac37); each had a full local run (2960 and 2962 passed) and green CI. Both issues were closed by hand on
+# 2026-11-30 (a "Fixes" line in a PR into dev does not close them). PR #145 squash-merged as e89fa14 (CI green at
 # head baf37a9): scripts/local-ci.sh, and PRs into dev now run Python 3.11 + 3.15 (pushes, release PRs and manual
 # runs keep all four); the PR's own run created exactly those two test jobs, so the fromJSON matrix works.
 # Local run of that script: 2914 passed on 3.12 and 3.15 in ~14 min, no faster than a CI job.
