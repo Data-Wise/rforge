@@ -193,7 +193,7 @@ Both must pass before any PR:
   `PYTEST_ADDOPTS`: a shell-level `-q` doubles the A2 collect step's `-q`, so
   `--collect-only` prints counts instead of node IDs and the manifest tests (and
   `scripts/refresh_a2_manifest.py`) fail. PRs into `dev` run Python 3.11 and 3.15
-  in CI; pushes, release PRs and manual runs run all four.
+  in CI; pushes to `dev` run 3.11 as two `--shard I/2` jobs (`tests/conftest.py`); other pushes, release PRs and manual runs run all four.
 
 ## Homebrew tap quirks (rforge-specific)
 

@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - CI test job: the wall-clock a2 tests are split into two xdist groups (`test_guardian.py` alone, the other three together) so they run on two workers in parallel, shortening the push run on dev.
+- CI test job: pushes to dev split pytest across two 3.11 shards (`tests/conftest.py --shard I/N`, a deterministic split that keeps each xdist group whole); `test-all.sh`, dogfood and e2e run on shard 1 only. Other events are unsharded.
 
 ### Added
 

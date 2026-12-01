@@ -5,14 +5,14 @@
 # Usage: scripts/goal-check.sh <L1|L2|L3|L4|H1|H2|all|--self-test>
 #   all          L1-L4 (local goals)
 #   H1 [branch]  hosted PR test jobs <= 300 s (default: current branch)
-#   H2           latest push run on dev: success, one test job, <= 180 s
+#   H2           latest push run on dev: success, two shard test jobs, <= 180 s
 # Prints "PASS <id>" or "FAIL <id>: <reason>"; exits 0 only on PASS.
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 2
 unset PYTEST_ADDOPTS
 
-EXPECT_PASSED=3009 EXPECT_SKIPPED=5 LOCAL_BUDGET=240
+EXPECT_PASSED=3020 EXPECT_SKIPPED=5 LOCAL_BUDGET=240
 PY="${GOAL_PYTHON:-$HOME/.venvs/rforge-dev/bin/python}"
 [ -x "$PY" ] || PY=python3
 
@@ -137,10 +137,10 @@ goal_H() {  # id event branch budget want_tests
 
 self_test() {
   local d head ok=0; d="$(mktemp -d)"; head=0123456789abcdef
-  good='{"ok":true,"dirty":false,"serial":false,"head":"'$head'","steps":{"pytest-py3.12":{"rc":0,"seconds":60,"passed":3009,"failed":0,"skipped":5,"errors":0},"test-all":{"rc":0,"seconds":30}}}'
+  good='{"ok":true,"dirty":false,"serial":false,"head":"'$head'","steps":{"pytest-py3.12":{"rc":0,"seconds":60,"passed":3020,"failed":0,"skipped":5,"errors":0},"test-all":{"rc":0,"seconds":30}}}'
   echo "$good" >"$d/good.json"
   check_evidence "$d/good.json" "$head" >/dev/null 2>&1 || { echo "self-test: good evidence rejected"; ok=1; }
-  for bad in '"ok":true/"ok":false' '"passed":3009/"passed":3008' '"failed":0/"failed":1' \
+  for bad in '"ok":true/"ok":false' '"passed":3020/"passed":3019' '"failed":0/"failed":1' \
              '"dirty":false/"dirty":true' '"seconds":60/"seconds":300'; do
     sed "s/$bad/" "$d/good.json" >"$d/bad.json"
     check_evidence "$d/bad.json" "$head" >/dev/null 2>&1 && { echo "self-test: planted defect accepted: $bad"; ok=1; }
@@ -152,7 +152,7 @@ self_test() {
 case "${1:-}" in
   L1) goal_L1 ;; L2) goal_L2 ;; L3) goal_L3 ;; L4) goal_L4 ;;
   H1) goal_H H1 pull_request "${2:-$(git branch --show-current)}" 300 any ;;
-  H2) goal_H H2 push dev 180 1 ;;
+  H2) goal_H H2 push dev 180 2 ;;
   all) rc=0; for g in L1 L2 L3 L4; do "goal_$g" || rc=1; done; exit $rc ;;
   --self-test) self_test ;;
   *) sed -n '2,9p' "$0"; exit 2 ;;
