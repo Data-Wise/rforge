@@ -7,8 +7,9 @@
 # Data-Wise/homebrew-tap PR #257 squash-merged (606d4bd; formula + generator/manifest.json to v2.24.0, 44 to 45 in desc,
 # banner and manifest); generate.py rforge --diff IDENTICAL; brew audit --strict data-wise/tap/rforge rc 0; brew resolves
 # stable 2.24.0. Local brew install not upgraded (user runs brew upgrade rforge). #146 and #147 closed by hand earlier.
-# Not done: feature/version-tooling (version_sync.py stamps prev_version/release_date from CHANGELOG; refresh_a2_manifest.py
-# --rehash-only and PYTEST_ADDOPTS scrub) is uncommitted in a worktree; test_docs.py still pins the package version literal.
+# Release tooling follow-up merged to dev: PR #152 (9941d22) makes version_sync.py stamp prev_version/release_date from the
+# CHANGELOG headings and adds refresh_a2_manifest.py --rehash-only plus a PYTEST_ADDOPTS scrub (full local run 2971 passed,
+# CI green). Not done: tests/a2/test_docs.py still pins the package version literal, so each bump needs --rehash-only.
 
 # /rforge:announce merged to dev — 2026-11-30
 # RESEARCH-package-announcement-2026-11-29.md (6b91fbd, b62263e) records the package-announcement research. PR #144
