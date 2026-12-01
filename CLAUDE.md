@@ -108,7 +108,8 @@ Version bumps are manual edits across **4 files**:
 
 After bumping, also update:
 
-- `CHANGELOG.md` — convert `[Unreleased]` to `[X.Y.Z] - YYYY-MM-DD`
+- `CHANGELOG.md` — convert `[Unreleased]` to `[X.Y.Z] - YYYY-MM-DD` **before** running `version_sync.py`, which reads that heading (and the one beneath it) to stamp `mkdocs.yml` `prev_version` and `release_date`
+- `tests/a2/test_docs.py` — update the package-version literal it asserts, then run `python3 scripts/refresh_a2_manifest.py --rehash-only` to re-pin its sha256 in `tests/a2/required.json` (several groups pin it; never hand-edit the hashes)
 - Live-version doc refs in `docs/REFCARD.md` header, `docs/README.md` (Plugin Version, Documentation Version), tree-diagram comments showing "(vX.Y.Z)" in `README.md`, `docs/index.md`, `docs/README.md`, `docs/REFCARD.md`
 - ASCII box version inside `docs/REFCARD.md` (easy to miss — the version sits between box-drawing characters)
 
@@ -117,7 +118,9 @@ After bumping, also update:
 **As of v2.8.0 — `scripts/version_sync.py` propagates version + command_count.**
 After bumping `package.json` `"version"` (the source of truth), run
 `python3 scripts/version_sync.py` to sync the derived surfaces:
-`mkdocs.yml` `extra.rforge.version`, `.claude-plugin/plugin.json` (`version` +
+`mkdocs.yml` `extra.rforge.version` (plus `prev_version`/`release_date`, taken from
+the `## [X.Y.Z] - YYYY-MM-DD` headings in `CHANGELOG.md`; skipped while the
+changelog has no dated heading for the version), `.claude-plugin/plugin.json` (`version` +
 `NN commands` in `description`), `package.json` description count, `README.md`
 footer + tagline, and the `## Command-file conventions (all NN commands)`
 heading in both CLAUDE.md and AGENTS.md (a mirror of CLAUDE.md — edit CLAUDE.md,
