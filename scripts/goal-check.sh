@@ -5,7 +5,7 @@
 # Usage: scripts/goal-check.sh <L1|L2|L3|L4|H1|H2|all|--self-test>
 #   all          L1-L4 (local goals)
 #   H1 [branch]  hosted PR test jobs <= 300 s (default: current branch)
-#   H2           latest push run on dev: success, one test job, <= 180 s
+#   H2           latest push run on dev: success, two shard test jobs, <= 180 s
 # Prints "PASS <id>" or "FAIL <id>: <reason>"; exits 0 only on PASS.
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -152,7 +152,7 @@ self_test() {
 case "${1:-}" in
   L1) goal_L1 ;; L2) goal_L2 ;; L3) goal_L3 ;; L4) goal_L4 ;;
   H1) goal_H H1 pull_request "${2:-$(git branch --show-current)}" 300 any ;;
-  H2) goal_H H2 push dev 180 1 ;;
+  H2) goal_H H2 push dev 180 2 ;;
   all) rc=0; for g in L1 L2 L3 L4; do "goal_$g" || rc=1; done; exit $rc ;;
   --self-test) self_test ;;
   *) sed -n '2,9p' "$0"; exit 2 ;;

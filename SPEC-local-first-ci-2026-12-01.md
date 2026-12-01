@@ -64,7 +64,7 @@ The measurements behind the proposal:
 
 ### Out of scope (YAGNI / deferred)
 
-- Splitting tests across hosted runners (sharding).
+- Splitting tests across hosted runners (sharding), except the two-shard `dev` push job added to meet H2.
 - Caching pip and R dependencies.
 - A pre-push hook that enforces local evidence.
 
@@ -128,7 +128,7 @@ PR 1 (#154) and PR 2 (#155) are merged. Each goal below is one condition for Cla
 | L3 | Docs and records updated | CLAUDE.md and AGENTS.md "Test gates" bodies match (`version_sync.py --check`); `pytest-xdist` named in the CLAUDE.md venv list, `docs/contributing.md` and the `test-all.sh` dev-dep warning; CHANGELOG `[Unreleased]` mentions xdist, `evidence.json` and the `push: dev` matrix; the PROPOSAL notes step 2 done |
 | L4 | Local gate green, fast, fresh (G1, G4, G5) | `.local-ci/evidence.json`: `ok` true, `dirty` false, `serial` false, `head` equals `git rev-parse HEAD`; each `pytest-py*` step has `failed`=0, `errors`=0, `passed`=3009, `skipped`=5 (update if a PR adds tests, never lower); the sum of the slowest parallel step plus the gate steps is ≤ 240 s |
 | H1 | Hosted PR job ≤ 5 min (G2) | `gh run list --workflow ci.yml --event pull_request --branch <pr3 branch> -L1` is `success`, and each `Tests (Python …)` job runs ≤ 300 s (`gh run view --json jobs`) |
-| H2 | `dev` push ≤ 3 min (G3) | after the user merges PR 3, the first `push` run on `dev` is `success`, has one test job (3.11), and its wall time is ≤ 180 s |
+| H2 | `dev` push ≤ 3 min (G3) | after the user merges PR 3, the first `push` run on `dev` is `success`, has two test jobs (3.11, `--shard 1/2` and `2/2`; shell gates on shard 1 only), and its wall time is ≤ 180 s |
 
 **Ready-to-paste conditions.** Paste one after `/goal`:
 
