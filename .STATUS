@@ -1,3 +1,7 @@
+# --release-docs merged to dev — 2026-12-01
+# PR #153 squash-merged as 82a12e9: /rforge:docs:check --release-docs opt-in drift rules (#121; _docrelease.py, install-context
+# exemption, harness KNOWN_CHECKS fix). CI green. #121 stays open until the dev to main release (or close by hand).
+
 # v2.24.0 released — 2026-11-30
 # Minor release: /rforge:announce (PRs #144, #148, #149; 45 commands), scripts/local-ci.sh and the dev-PR Python 3.11 + 3.15
 # matrix (PR #145). Release prep PR #150 (squash 06be0a5); release PR #151 dev to main merged as e6cb301 (merge commit, dev
