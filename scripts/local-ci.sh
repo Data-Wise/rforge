@@ -60,11 +60,20 @@ run_step() {  # name venv cmd...
   echo "$name $((SECONDS - start))s" >>"$logs/timings"
 }
 
+ncpu="$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)"
+nworkers=$(( ncpu / ${#venvs[@]} )); [ "$nworkers" -lt 2 ] && nworkers=2
+
 pids=()
 i=0
 for v in "${venvs[@]}"; do
   ver="$("$v/bin/python" -c 'import sys;print("%d.%d"%sys.version_info[:2])')"
-  run_step "pytest-py$ver" "$v" python -m pytest tests/a2 tests/harness tests/test_*.py -q &
+  xdist=()
+  if "$v/bin/python" -c 'import xdist' 2>/dev/null; then
+    xdist=(-n "$nworkers" --dist loadgroup)
+  else
+    echo "warn: pytest-xdist missing in $v; running serially" >&2
+  fi
+  run_step "pytest-py$ver" "$v" python -m pytest tests/a2 tests/harness tests/test_*.py -q "${xdist[@]}" &
   pids+=($!); i=$((i + 1))
 done
 [ "$docs" = 1 ] && { run_step docs "$primary" mkdocs build --strict & pids+=($!); }

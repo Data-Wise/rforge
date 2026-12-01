@@ -25,6 +25,20 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     )
 
 
+# Wall-clock deadline tests share one xdist worker under `--dist loadgroup`.
+# Marked here, not via `pytestmark` in each file: those files are sha256-pinned
+# in tests/a2/required.json, and the marker does not change node IDs.
+_SERIAL_TIMING_FILES = frozenset(
+    {"test_guardian.py", "test_group_pin.py", "test_site_http.py", "test_examples_cli.py"}
+)
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    for item in items:
+        if item.path.name in _SERIAL_TIMING_FILES and item.path.parent.name == "a2":
+            item.add_marker(pytest.mark.xdist_group("serial-timing"))
+
+
 @pytest.fixture
 def make_pkg(tmp_path: Path) -> Callable[..., Path]:
     """Factory: create a minimal R package directory with a DESCRIPTION file.
