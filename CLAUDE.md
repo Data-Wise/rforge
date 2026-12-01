@@ -20,7 +20,9 @@ variadic-signature limits and an unexplained restricted-session check terminatio
 remain; see the spec for evidence and unexercised edge cases.
 Do not expand this adapter into website generation or a full Claude command port.
 
-## Current state (2026-11-18)
+## Current state (2026-11-30)
+
+**v2.24.0 (2026-11-30, minor, 45 commands):** `/rforge:announce` (PRs #144, #148, #149) drafts LinkedIn, Bluesky and Mastodon posts for an R package release and checks them against the release tag via the new public module `lib/announce.py` (never posts, never writes to the package repo; `--run`/`--network` opt-in; `exportPattern()` packages get MANUAL, not FAIL). `scripts/local-ci.sh` mirrors the slow CI jobs locally and PRs into `dev` run Python 3.11 + 3.15 (PR #145); it unsets `PYTEST_ADDOPTS` because a shell `-q` breaks the A2 collect step. After editing a hashed `tests/a2` file, update its sha256 in `tests/a2/required.json` (several groups pin it). Records: `.STATUS`, CHANGELOG `[2.24.0]`.
 
 **v2.23.1 (2026-11-18, patch, 44 commands, no command-surface change):** docs-only ADHD-friendly redesign of the docs site (PRs #129-#139): documented design system (`docs/reference/adhd-design-system.md`, rewritten `docs/stylesheets/extra.css`, advisory `scripts/check_docs_adhd.py`), regrouped Learn/Reference nav, TL;DR + time line + next-step block on tutorials/guides/top-level pages, home-page card grid and 5-minute quickstart. A2-frozen pages changed additively. Records: `.STATUS`, CHANGELOG `[2.23.1]`.
 
@@ -51,6 +53,7 @@ Do not expand this adapter into website generation or a full Claude command port
 
 ### Release history — architecture deltas only (release mechanics live in CHANGELOG + git)
 
+- **v2.24.0** — `/rforge:announce` release-post drafts + accuracy gate (`lib/announce.py`; PRs #144/#148/#149); `scripts/local-ci.sh`; dev PRs run Python 3.11 + 3.15 (PR #145). 45 commands.
 - **v2.23.1** — docs-only ADHD-friendly site redesign: design system, regrouped nav, page pattern on tutorials/guides/top-level pages (PRs #129-#139). 44 commands.
 - **v2.23.0** — `--site` audits Quarto and `development.mode` sites with `deploy_layout`/`content_freshness` markers (#111, PR #124); A2 manifest 831 nodes. 44 commands.
 - **v2.22.2** — A2 gate on `ubuntu-24.04` + `macos-15` (#115/#117), `pytest tests/` gate fix (#116), artifact actions 7/8, Codex adapter 0.2.0 `rforge-lint` (#113). 44 commands.

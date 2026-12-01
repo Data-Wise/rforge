@@ -23,6 +23,11 @@ adapter release or a port of the Claude command catalog and hooks.
 Start with the [Codex installation and checks guide](docs/guides/codex-checks.md). Claude
 marketplace and Homebrew installation below do not install these Codex skills.
 
+## What's new in v2.24.0
+
+- 📣 **`/rforge:announce` drafts and checks release posts.** Drafts LinkedIn, Bluesky and Mastodon posts for an R package release and checks every claim (version, exports, "New since" items, citation, install line, length, style) against the release tag. It never posts and never writes to the package repo; `--run` and `--network` are opt-in (45 commands). See the [reference](https://data-wise.github.io/rforge/reference/announce/).
+- 🧪 **Local CI mirror.** `scripts/local-ci.sh` runs the slow CI jobs locally, and pull requests into `dev` now run Python 3.11 and 3.15 instead of all four.
+
 ## What's new in v2.23.1
 
 - 🧠 **ADHD-friendly documentation site.** A documented design system, regrouped navigation, a "What do you want to do?" home page with a 5-minute quickstart path, and a TL;DR, time line and next-step block on tutorials, guides and top-level pages. Docs-only: no command or flag changes (44 commands). See the [design system](https://data-wise.github.io/rforge/reference/adhd-design-system/).
@@ -474,6 +479,6 @@ MIT
 
 ---
 
-**Version:** 2.23.1
+**Version:** 2.24.0
 **Status:** Active development
 **Compatibility:** Claude Code 0.1.0+

@@ -13,6 +13,15 @@ The full changelog lives in the repository:
 
 ---
 
+## 2.24.0 — 2026-11-30
+
+Adds `/rforge:announce`, which drafts LinkedIn, Bluesky and Mastodon posts for an R package
+release and checks every claim against the release tag (it never posts), plus
+`scripts/local-ci.sh` to run the slow CI jobs locally. Pull requests into `dev` now run Python
+3.11 and 3.15 in CI. 45 commands.
+
+---
+
 ## 2.23.1 — 2026-11-18
 
 Docs-only patch: an ADHD-friendly redesign of the documentation site. A documented design
