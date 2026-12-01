@@ -113,7 +113,33 @@ Each PR goes into `dev` from `feature/local-first-ci`.
 
 1. **PR 1:** the xdist pin, the serial markers, and `-n` in `ci.yml` and `local-ci.sh`. Prove T1-T3 and T5. If T1 or T3 fails, stop and report; do not continue.
 2. **PR 2:** the evidence file, `.gitignore`, the `--serial` flag and T4.
-3. **PR 3:** the slimmer `push: dev` matrix, the docs and the CHANGELOG entry.
+3. **PR 3:** `scripts/goal-check.sh` (L1), the slimmer `push: dev` matrix (L2), the docs and the CHANGELOG entry (L3), driven by the goals below.
+
+## Goals for `/goal` (remaining work)
+
+PR 1 (#154) and PR 2 (#155) are merged. Each goal below is one condition for Claude Code's `/goal`: Claude keeps working until the check exits 0. Run them in order; each later goal assumes the earlier ones hold.
+
+**Harness.** `scripts/goal-check.sh <id>` (PR 3's first commit, on `feature/local-first-ci-pr3`) prints `PASS <id>` or `FAIL <id>: <reason>` and exits 0 only on PASS. It reads files and `gh` output only: it never runs the suite, never pushes and never edits. `scripts/goal-check.sh all` runs every local goal (L1-L4). Hosted goals (H1-H2) need a finished GitHub run and are checked separately.
+
+| ID | Goal | Check (`goal-check.sh` implements) |
+|---|---|---|
+| L1 | Harness exists | `bash -n scripts/goal-check.sh` and `scripts/goal-check.sh --self-test` pass; the self-test feeds a planted bad `evidence.json` and expects FAIL |
+| L2 | `push: dev` runs 3.11 only | the `ci.yml` matrix expression yields `["3.11"]` for `push` to `dev`, `["3.11","3.15"]` for PRs into `dev`, and all four for `main`, release PRs and `workflow_dispatch` (parsed with PyYAML, not grep) |
+| L3 | Docs and records updated | CLAUDE.md and AGENTS.md "Test gates" bodies match (`version_sync.py --check`); `pytest-xdist` named in the CLAUDE.md venv list, `docs/contributing.md` and the `test-all.sh` dev-dep warning; CHANGELOG `[Unreleased]` mentions xdist, `evidence.json` and the `push: dev` matrix; the PROPOSAL notes step 2 done |
+| L4 | Local gate green, fast, fresh (G1, G4, G5) | `.local-ci/evidence.json`: `ok` true, `dirty` false, `serial` false, `head` equals `git rev-parse HEAD`; each `pytest-py*` step has `failed`=0, `errors`=0, `passed`=3009, `skipped`=5 (update if a PR adds tests, never lower); the sum of the slowest parallel step plus the gate steps is ≤ 240 s |
+| H1 | Hosted PR job ≤ 5 min (G2) | `gh run list --workflow ci.yml --event pull_request --branch <pr3 branch> -L1` is `success`, and each `Tests (Python …)` job runs ≤ 300 s (`gh run view --json jobs`) |
+| H2 | `dev` push ≤ 3 min (G3) | after the user merges PR 3, the first `push` run on `dev` is `success`, has one test job (3.11), and its wall time is ≤ 180 s |
+
+**Ready-to-paste conditions.** Paste one after `/goal`:
+
+1. `scripts/goal-check.sh L1 exits 0 in the feature/local-first-ci-pr3 worktree`
+2. `scripts/goal-check.sh L2 exits 0 and test-all.sh reports 47/47`
+3. `scripts/goal-check.sh L3 exits 0 and mkdocs build --strict passes`
+4. `scripts/goal-check.sh all exits 0 after a fresh scripts/local-ci.sh run on a clean tree`
+5. `PR 3 is open into dev and scripts/goal-check.sh H1 exits 0` (stop there; merging needs the user's word)
+6. `scripts/goal-check.sh H2 exits 0` (only after the user merges PR 3)
+
+**Rules every goal inherits.** Never widen timing budgets or lower the expected counts to make a check pass. Never touch `run_a2_release.py`, `a2-platform.yml`, `a2-release.yml` or `tests/a2/required.json`. Unset `PYTEST_ADDOPTS`. A FAIL that needs a decision (a count change, a budget miss after optimization) stops the goal and is reported, not worked around.
 
 ## Open questions / risks
 

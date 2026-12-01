@@ -179,14 +179,18 @@ Both must pass before any PR:
 - `PYTHONPATH="$PWD" python3 -m pytest tests/a2 tests/harness tests/test_*.py -q` — **1500+ test cases** (discovery, deps, status, init, rcmd, cranlint, deps_sync, ghrelease, runiverse, s7review, changed, scaffold, **version_sync**)
 - **Python ≥3.10 environment:** system `python3` is 3.9 and fails 3 of 47
   `test-all.sh` checks (pytest, mkdocs parse, nav) from environment alone. Use a
-  venv with pytest, pytest-xdist, pyyaml, mkdocs-material, mkdocs-macros-plugin, pillow and
-  cairosvg (`uv venv ~/.venvs/rforge-dev --python 3.12`). `test-all.sh`'s
+  venv with pytest, pytest-xdist, pyyaml, mkdocs-material, mkdocs-macros-plugin,
+  pillow and cairosvg (`uv venv ~/.venvs/rforge-dev --python 3.12`). `test-all.sh`'s
   `lib_pytest` runs only 4 named test files; the full suite uses the A2-first
   command above in CI. CI pins pytest 8.4.2 to preserve existing A2 manifest
   node IDs and supplies the checkout on PYTHONPATH.
 - **Local CI mirror:** `scripts/local-ci.sh [--quick] [--no-docs]` runs the slow
   CI jobs (pytest per venv, strict docs build, `test-all.sh`, dogfood, e2e) from
-  the tree it lives in; run it in the worktree the PR ships from. It unsets
+  the tree it lives in; run it in the worktree the PR ships from. It runs pytest
+  with pytest-xdist (`-n` up to 8, `--dist loadgroup`; `tests/conftest.py` keeps the
+  wall-clock a2 tests in one `serial-timing` group), runs the venvs concurrently,
+  takes `--serial` to disable xdist, and writes `.local-ci/evidence.json` (HEAD,
+  dirty flag, per-step rc, seconds and pytest counts) to quote in a PR body. It unsets
   `PYTEST_ADDOPTS`: a shell-level `-q` doubles the A2 collect step's `-q`, so
   `--collect-only` prints counts instead of node IDs and the manifest tests (and
   `scripts/refresh_a2_manifest.py`) fail. PRs into `dev` run Python 3.11 and 3.15

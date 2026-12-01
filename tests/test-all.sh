@@ -24,11 +24,12 @@ trap 'rm -f "$LOG" "$LOG.claude" "$LOG.agents"' EXIT
 # Dev-dependency preflight — warn once, up front, instead of letting the
 # checks below fail with bare tracebacks. Not a counted check: CI installs
 # these (ci.yml), so a gap here is a local-environment problem, not a bug.
-DEV_DEPS_HINT="pip install pytest pyyaml mkdocs-material"
+DEV_DEPS_HINT="pip install pytest pytest-xdist pyyaml mkdocs-material"
 dev_deps_missing=$(python3 - <<'PY' 2>/dev/null
 import importlib.util
 missing = [m for m, mod in (("pytest", "pytest"), ("pyyaml", "yaml"),
-                            ("mkdocs-material", "material"))
+                            ("mkdocs-material", "material"),
+                            ("pytest-xdist", "xdist"))
            if importlib.util.find_spec(mod) is None]
 print(" ".join(missing))
 PY

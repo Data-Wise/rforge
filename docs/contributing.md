@@ -89,6 +89,8 @@ remain separate release actions.
    ```zsh
    python3 scripts/version_sync.py --check
    ```
+   For the full local CI mirror, also `pip install pytest-xdist` and run
+   `scripts/local-ci.sh`.
 5. **mkdocs builds without warnings.**
    ```zsh
    pip install mkdocs-material mkdocs-macros-plugin pillow cairosvg
