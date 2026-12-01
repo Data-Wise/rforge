@@ -20,6 +20,12 @@ the package actually exports, which is what a manual doc audit looks for:
   (thresholds are keyword arguments / CLI flags).
 - ``coverage`` (warn, only with ``--since TAG``): an export added since the tag that no README/vignette mentions. The export x doc matrix is in ``summary["coverage_matrix"]``.
 
+Opt-in with ``--release-docs`` (advisory; see ``lib/_docrelease.py``): ``release-version-agree`` (README/CITATION state a
+version that is not DESCRIPTION's), ``release-news-heading`` (no NEWS heading for the version),
+``release-news-wording`` and ``release-prose-wording`` ("development version"/"unreleased" in the current NEWS entry,
+README or articles once the version is tagged), and ``release-status-version`` (info: ``.STATUS``/``CLAUDE.md`` name a
+stale version). The default run does not run them.
+
 Findings in a file can be suppressed with ``docs.allowlist`` in ``.rforge.yaml`` (entries ``<relpath>`` or
 ``<relpath>::<check-id>``).
 
@@ -31,7 +37,7 @@ how many exports that covers ("checked N of M").
 CLI::
 
     python3 -m lib.docaudit [--path <package-dir-or-name>] [--eco | --package-only] [--detailed] [--since TAG]
-        [--fail-on none|warn|error] [--format text|json]
+        [--release-docs] [--fail-on none|warn|error] [--format text|json]
 
 Scope (D0): walks up from --path (default: the cwd) to the nearest DESCRIPTION; with none, sweeps the ecosystem
 only if a .rforge.yaml manifest exists or --eco is given. --package-only prevents
@@ -84,7 +90,7 @@ What `audit` looks at (D0). ``mode``: package | hybrid | ecosystem | none.
 ### `audit()`
 
 ```python
-def audit(path: 'str | Path' = '.', *, eco: 'bool' = False, package_only: 'bool' = False, detailed: 'bool' = False, since: 'Optional[str]' = None, max_paragraph_words: 'int' = 110, max_section_words: 'int' = 800, min_h3: 'int' = 3, site: 'Optional[str]' = None, ref: 'Optional[str]' = None, run_examples: 'bool' = False, examples_budget_seconds: 'int' = 300) -> 'dict'
+def audit(path: 'str | Path' = '.', *, eco: 'bool' = False, package_only: 'bool' = False, detailed: 'bool' = False, since: 'Optional[str]' = None, max_paragraph_words: 'int' = 110, max_section_words: 'int' = 800, min_h3: 'int' = 3, site: 'Optional[str]' = None, ref: 'Optional[str]' = None, run_examples: 'bool' = False, examples_budget_seconds: 'int' = 300, release_docs: 'bool' = False) -> 'dict'
 ```
 
 Audit the package (or packages) D0 resolves `path` to. `info` findings appear only when `detailed`.
@@ -100,7 +106,7 @@ def audit_ecosystem(path: 'str | Path' = '.', **kwargs) -> 'dict'
 ### `audit_package()`
 
 ```python
-def audit_package(path: 'str | Path' = '.', *, since: 'Optional[str]' = None, max_paragraph_words: 'int' = 110, max_section_words: 'int' = 800, min_h3: 'int' = 3) -> 'dict'
+def audit_package(path: 'str | Path' = '.', *, since: 'Optional[str]' = None, max_paragraph_words: 'int' = 110, max_section_words: 'int' = 800, min_h3: 'int' = 3, release_docs: 'bool' = False) -> 'dict'
 ```
 
 _(no docstring)_

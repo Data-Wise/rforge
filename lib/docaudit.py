@@ -14,6 +14,12 @@ the package actually exports, which is what a manual doc audit looks for:
   (thresholds are keyword arguments / CLI flags).
 - ``coverage`` (warn, only with ``--since TAG``): an export added since the tag that no README/vignette mentions. The export x doc matrix is in ``summary["coverage_matrix"]``.
 
+Opt-in with ``--release-docs`` (advisory; see ``lib/_docrelease.py``): ``release-version-agree`` (README/CITATION state a
+version that is not DESCRIPTION's), ``release-news-heading`` (no NEWS heading for the version),
+``release-news-wording`` and ``release-prose-wording`` ("development version"/"unreleased" in the current NEWS entry,
+README or articles once the version is tagged), and ``release-status-version`` (info: ``.STATUS``/``CLAUDE.md`` name a
+stale version). The default run does not run them.
+
 Findings in a file can be suppressed with ``docs.allowlist`` in ``.rforge.yaml`` (entries ``<relpath>`` or
 ``<relpath>::<check-id>``).
 
@@ -25,7 +31,7 @@ how many exports that covers ("checked N of M").
 CLI::
 
     python3 -m lib.docaudit [--path <package-dir-or-name>] [--eco | --package-only] [--detailed] [--since TAG]
-        [--fail-on none|warn|error] [--format text|json]
+        [--release-docs] [--fail-on none|warn|error] [--format text|json]
 
 Scope (D0): walks up from --path (default: the cwd) to the nearest DESCRIPTION; with none, sweeps the ecosystem
 only if a .rforge.yaml manifest exists or --eco is given. --package-only prevents
@@ -53,7 +59,10 @@ from .s7review import _mask_strings_and_comments
 IMPLEMENTED_CHECKS = frozenset({"signature-named-arg", "signature-names", "signature-arity", "scannability", "coverage"})
 # Checks emitted only by the opt-in stages (`--site` / `--run-examples`); not part of the default static run.
 OPT_IN_CHECKS = frozenset({"examples-output", "examples-error", "examples-shape", "examples-stochastic",
-                           "examples-unstable", "site-missing-page", "site-extra-page", "site-unreleased-page"})
+                           "examples-unstable", "site-missing-page", "site-extra-page", "site-unreleased-page",
+                           # `--release-docs` (lib/_docrelease.py)
+                           "release-version-agree", "release-news-heading", "release-news-wording",
+                           "release-prose-wording", "release-status-version"})
 
 _SEVERITY_ORDER = {"info": 0, "warn": 1, "error": 2}
 _IDENT = r"[A-Za-z.][\w.]*"
@@ -850,7 +859,7 @@ def _audit(root: Path, scan: dict) -> tuple[list, PackageApi, list, dict]:
 
 
 def audit_package(path: str | Path = ".", *, since: Optional[str] = None, max_paragraph_words: int = 110,
-                  max_section_words: int = 800, min_h3: int = 3) -> dict:
+                  max_section_words: int = 800, min_h3: int = 3, release_docs: bool = False) -> dict:
     root = Path(path)
     if not (root / "DESCRIPTION").is_file():
         return _envelope([], [f"not an R package (no DESCRIPTION at {root})"], {}, audited=False)
@@ -869,6 +878,9 @@ def audit_package(path: str | Path = ".", *, since: Optional[str] = None, max_pa
             if not files:
                 findings.append(_finding("coverage", "warn", "NAMESPACE", 0, name, None,
                                          f"`{name}` is exported but no README or vignette mentions it"))
+        if release_docs:  # opt-in; the default run never imports or calls the release rules
+            from . import _docrelease
+            findings += _docrelease.audit(root, texts, notes)
         skip_files, skip_pairs = _allowlist(root, notes)
     except Exception as exc:  # advisory tool: never raise, whatever the input
         return {**_envelope([], [f"audit failed: {type(exc).__name__}: {exc}"], {}, audited=False), "status": "warn", "audit_failed": True}
@@ -1086,7 +1098,7 @@ def audit(path: str | Path = ".", *, eco: bool = False, package_only: bool = Fal
           detailed: bool = False, since: Optional[str] = None,
           max_paragraph_words: int = 110, max_section_words: int = 800, min_h3: int = 3,
           site: Optional[str] = None, ref: Optional[str] = None, run_examples: bool = False,
-          examples_budget_seconds: int = 300) -> dict:
+          examples_budget_seconds: int = 300, release_docs: bool = False) -> dict:
     """Audit the package (or packages) D0 resolves `path` to. `info` findings appear only when `detailed`."""
     scope = resolve_scope(path, eco, package_only=package_only)
     if not scope.packages:
@@ -1101,7 +1113,8 @@ def audit(path: str | Path = ".", *, eco: bool = False, package_only: bool = Fal
     from time import monotonic_ns
     deadline = monotonic_ns() + examples_budget_seconds * 1_000_000_000
     reports = [(p, audit_package(p, since=since, max_paragraph_words=max_paragraph_words,
-                                 max_section_words=max_section_words, min_h3=min_h3)) for p in scope.packages]
+                                 max_section_words=max_section_words, min_h3=min_h3,
+                                 release_docs=release_docs)) for p in scope.packages]
     if site is not None or run_examples:
         reports = [(p, _merge_stages(p, r, _optional_stages(p, site=site, ref=ref, run_examples=run_examples, examples_deadline=deadline))) for p, r in reports]
     if not detailed:
@@ -1183,6 +1196,8 @@ def main(argv: Optional[list] = None) -> int:
     ap.add_argument("--min-h3", type=int, default=3, help="H3 headings an over-long H2 section needs")
     ap.add_argument("--site", help="Explicit single-package HTTP(S) base URL; read sitemap only")
     ap.add_argument("--ref", help="Local immutable deployment-source ref; requires --site")
+    ap.add_argument("--release-docs", action="store_true",
+                    help="Also check README/NEWS/articles/status files for stale release wording (opt in; advisory)")
     ap.add_argument("--run-examples", action="store_true", help="Execute supported README transcripts; opt in")
     ap.add_argument("--examples-budget-seconds", type=int, default=None, help="Total example-stage budget (default 300); requires --run-examples")
     args = ap.parse_args(argv)
@@ -1196,7 +1211,7 @@ def main(argv: Optional[list] = None) -> int:
                    detailed=args.detailed, since=args.since,
                    max_paragraph_words=args.max_paragraph_words, max_section_words=args.max_section_words,
                    min_h3=args.min_h3, site=args.site, ref=args.ref, run_examples=args.run_examples,
-                   examples_budget_seconds=args.examples_budget_seconds or 300)
+                   examples_budget_seconds=args.examples_budget_seconds or 300, release_docs=args.release_docs)
     stage_reports = [report] if "stages" in report else report.get("packages", [])
     for r in stage_reports:
         for name, stage in r.get("stages", {}).items():

@@ -39,7 +39,9 @@ LOST = "lost"  # a regression-locked row whose check is no longer implemented (o
 # scope filter would otherwise drop the row before the lock guard ever sees it.
 KNOWN_CHECKS = frozenset({"signature-named-arg", "signature-names", "signature-arity", "scannability", "coverage",
                           "site-missing-page", "site-extra-page", "site-unreleased-page", "examples-output",
-                          "examples-error", "examples-shape", "examples-stochastic", "examples-unstable"})
+                          "examples-error", "examples-shape", "examples-stochastic", "examples-unstable",
+                          "release-version-agree", "release-news-heading", "release-news-wording",
+                          "release-prose-wording", "release-status-version"})
 
 SCOPES = {
     "signature": lambda r: (r.get("check") or "").startswith("signature-"),
