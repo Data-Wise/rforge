@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="R package ecosystem orchestrator - 44 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)">
+        <meta name="description" content="R package ecosystem orchestrator - 45 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)">
       
       
       
@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -64,7 +64,7 @@
   
 <meta property="og:type" content="website" />
 <meta property="og:title" content="📝 Changelog - RForge Plugin" />
-<meta property="og:description" content="R package ecosystem orchestrator - 44 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
+<meta property="og:description" content="R package ecosystem orchestrator - 45 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
 <meta property="og:image" content="https://data-wise.github.io/rforge/assets/images/social/changelog.png" />
 <meta property="og:image:type" content="image/png" />
 <meta property="og:image:width" content="1200" />
@@ -72,7 +72,7 @@
 <meta property="og:url" content="https://data-wise.github.io/rforge/changelog/" />
 <meta property="twitter:card" content="summary_large_image" />
 <meta property="twitter:title" content="📝 Changelog - RForge Plugin" />
-<meta property="twitter:description" content="R package ecosystem orchestrator - 44 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
+<meta property="twitter:description" content="R package ecosystem orchestrator - 45 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
 <meta property="twitter:image" content="https://data-wise.github.io/rforge/assets/images/social/changelog.png" />
 </head>
   
@@ -2710,6 +2710,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../reference/announce/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    announce
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../reference/s7review/" class="md-nav__link">
         
   
@@ -3264,6 +3292,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#2240-2026-11-30" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.24.0 — 2026-11-30
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#2231-2026-11-18" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3585,6 +3624,17 @@
       Table of contents
     </label>
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#2240-2026-11-30" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.24.0 — 2026-11-30
+      
+    </span>
+  </a>
+  
+</li>
       
         <li class="md-nav__item">
   <a href="#2231-2026-11-18" class="md-nav__link">
@@ -3925,6 +3975,12 @@
 <p>Release history for the RForge plugin.</p>
 <p>The full changelog lives in the repository:
 <a href="https://github.com/Data-Wise/rforge/blob/main/CHANGELOG.md"><code>CHANGELOG.md</code></a>.</p>
+<hr />
+<h2 id="2240-2026-11-30">2.24.0 — 2026-11-30<a class="headerlink" href="#2240-2026-11-30" title="Permanent link">&para;</a></h2>
+<p>Adds <code>/rforge:announce</code>, which drafts LinkedIn, Bluesky and Mastodon posts for an R package
+release and checks every claim against the release tag (it never posts), plus
+<code>scripts/local-ci.sh</code> to run the slow CI jobs locally. Pull requests into <code>dev</code> now run Python
+3.11 and 3.15 in CI. 45 commands.</p>
 <hr />
 <h2 id="2231-2026-11-18">2.23.1 — 2026-11-18<a class="headerlink" href="#2231-2026-11-18" title="Permanent link">&para;</a></h2>
 <p>Docs-only patch: an ADHD-friendly redesign of the documentation site. A documented design

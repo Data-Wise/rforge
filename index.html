@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="R package ecosystem orchestrator - 44 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)">
+        <meta name="description" content="R package ecosystem orchestrator - 45 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)">
       
       
       
@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -62,7 +62,7 @@
   
 <meta property="og:type" content="website" />
 <meta property="og:title" content="RForge Plugin" />
-<meta property="og:description" content="R package ecosystem orchestrator - 44 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
+<meta property="og:description" content="R package ecosystem orchestrator - 45 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
 <meta property="og:image" content="https://data-wise.github.io/rforge/assets/images/social/index.png" />
 <meta property="og:image:type" content="image/png" />
 <meta property="og:image:width" content="1200" />
@@ -70,7 +70,7 @@
 <meta property="og:url" content="https://data-wise.github.io/rforge/" />
 <meta property="twitter:card" content="summary_large_image" />
 <meta property="twitter:title" content="RForge Plugin" />
-<meta property="twitter:description" content="R package ecosystem orchestrator - 44 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
+<meta property="twitter:description" content="R package ecosystem orchestrator - 45 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
 <meta property="twitter:image" content="https://data-wise.github.io/rforge/assets/images/social/index.png" />
 </head>
   
@@ -537,10 +537,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#whats-new-in-2231" class="md-nav__link">
+  <a href="#whats-new-in-2240" class="md-nav__link">
     <span class="md-ellipsis">
       
-        🆕 What's new in 2.23.1
+        🆕 What's new in 2.24.0
       
     </span>
   </a>
@@ -2882,6 +2882,34 @@
   
   
     <li class="md-nav__item">
+      <a href="reference/announce/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    announce
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="reference/s7review/" class="md-nav__link">
         
   
@@ -3526,10 +3554,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#whats-new-in-2231" class="md-nav__link">
+  <a href="#whats-new-in-2240" class="md-nav__link">
     <span class="md-ellipsis">
       
-        🆕 What's new in 2.23.1
+        🆕 What's new in 2.24.0
       
     </span>
   </a>
@@ -3617,12 +3645,12 @@
 <p><a href="https://github.com/Data-Wise/rforge/releases"><img alt="Version" src="https://img.shields.io/github/package-json/v/Data-Wise/rforge?label=version&amp;color=blue" /></a>
 <a href="https://github.com/Data-Wise/rforge/blob/main/LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/Data-Wise/rforge?color=green" /></a>
 <a href="https://github.com/Data-Wise/rforge/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Data-Wise/rforge/actions/workflows/ci.yml/badge.svg?branch=main" /></a></p>
-<p><strong>R package ecosystem orchestrator for Claude Code — 44 commands, R-aware hooks, validation skills.</strong></p>
+<p><strong>R package ecosystem orchestrator for Claude Code — 45 commands, R-aware hooks, validation skills.</strong></p>
 <p>⏱️ <strong>5 minutes</strong> • 🟢 Beginner • ✓ 3 steps (install, restart, first command)</p>
 <div class="admonition tip">
 <p class="admonition-title">TL;DR (30 seconds)</p>
 <ul>
-<li><strong>What:</strong> R package <em>ecosystem</em> analysis from inside Claude Code. 44 slash commands.</li>
+<li><strong>What:</strong> R package <em>ecosystem</em> analysis from inside Claude Code. 45 slash commands.</li>
 <li><strong>Why:</strong> Fast feedback on multi-package R repos: discovery, dependencies, change impact, CRAN cascade planning.</li>
 <li><strong>How:</strong> <code>/plugin install rforge</code> (or <code>brew install data-wise/tap/rforge</code>), then <code>/rforge:analyze "&lt;what changed&gt;"</code>.</li>
 <li><strong>Next:</strong> pick a card in <a href="#what-do-you-want-to-do">What do you want to do?</a> or follow the <a href="quickstart/">Quick Start</a>.</li>
@@ -3684,9 +3712,9 @@
     H -- "no" --&gt; J{"Deep dive / release prep?"}
     J -- "yes" --&gt; K["/rforge:thorough"]
     J -- "no" --&gt; L["Browse the Reference Card"]</code></pre>
-<p>Not sure yet? Start with <code>/rforge:quick</code>, then see the <a href="REFCARD/">Reference Card</a> for all 44 commands.</p>
+<p>Not sure yet? Start with <code>/rforge:quick</code>, then see the <a href="REFCARD/">Reference Card</a> for all 45 commands.</p>
 <h2 id="what-youll-run-daily">⚡ What you'll run daily<a class="headerlink" href="#what-youll-run-daily" title="Permanent link">&para;</a></h2>
-<p>Most work runs through these four; the rest of the 44 commands are specialized.</p>
+<p>Most work runs through these four; the rest of the 45 commands are specialized.</p>
 <div class="grid cards">
 <ul>
 <li>
@@ -3768,10 +3796,17 @@ wraps the standard R toolchain; it doesn't replace it.</p>
 <p class="admonition-title">Migrating from v1.2.x?</p>
 <p>If <code>~/.claude/settings.json</code> still has an <code>mcpServers.rforge</code> entry, it's no longer needed; remove it. See the <a href="migration/rforge-mcp-deprecation/">migration guide</a>.</p>
 </div>
-<h2 id="whats-new-in-2231">🆕 What's new in 2.23.1<a class="headerlink" href="#whats-new-in-2231" title="Permanent link">&para;</a></h2>
+<h2 id="whats-new-in-2240">🆕 What's new in 2.24.0<a class="headerlink" href="#whats-new-in-2240" title="Permanent link">&para;</a></h2>
+<ul>
+<li>📣 <strong><code>/rforge:announce</code> drafts and checks release posts.</strong> Drafts LinkedIn, Bluesky and Mastodon posts for an R package release and checks every claim (version, exports, "New since" items, citation, install line, length, style) against the release tag. It never posts and never writes to the package repo; <code>--run</code> and <code>--network</code> are opt-in. See <a href="commands/"><code>/rforge:announce</code></a> and the <a href="reference/announce/"><code>announce</code> reference</a>. 45 commands.</li>
+<li>🧪 <strong>Local CI mirror.</strong> <code>scripts/local-ci.sh</code> runs the slow CI jobs locally, and pull requests into <code>dev</code> now run Python 3.11 and 3.15 instead of all four.</li>
+</ul>
+<details class="note">
+<summary>From 2.23.1</summary>
 <ul>
 <li>🧠 <strong>ADHD-friendly documentation site.</strong> A documented <a href="reference/adhd-design-system/">design system</a>, regrouped navigation, a "What do you want to do?" home page with a 5-minute <a href="quickstart/">quickstart</a> path, and a TL;DR, time line and next-step block on tutorials, guides and top-level pages. Docs-only: no command or flag changes.</li>
 </ul>
+</details>
 <details class="note">
 <summary>From 2.23.0</summary>
 <ul>
@@ -3856,7 +3891,7 @@ marketplace and Homebrew installation above do not install these Codex skills.</
 </details>
 <h2 id="more-documentation">📚 More documentation<a class="headerlink" href="#more-documentation" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong><a href="REFCARD/">Reference Card</a></strong> — all 44 commands on one page</li>
+<li><strong><a href="REFCARD/">Reference Card</a></strong> — all 45 commands on one page</li>
 <li><strong><a href="command-cards/">Quick-Reference Cards</a></strong> — commands grouped by purpose</li>
 <li><strong><a href="commands/">Commands</a></strong> — full per-command reference</li>
 <li><strong><a href="tutorials/ecosystem-orchestration/">Ecosystem orchestration</a></strong> — managing several packages at once</li>

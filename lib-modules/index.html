@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="R package ecosystem orchestrator - 44 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)">
+        <meta name="description" content="R package ecosystem orchestrator - 45 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)">
       
       
       
@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -64,7 +64,7 @@
   
 <meta property="og:type" content="website" />
 <meta property="og:title" content="Lib modules - RForge Plugin" />
-<meta property="og:description" content="R package ecosystem orchestrator - 44 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
+<meta property="og:description" content="R package ecosystem orchestrator - 45 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
 <meta property="og:image" content="https://data-wise.github.io/rforge/assets/images/social/lib-modules.png" />
 <meta property="og:image:type" content="image/png" />
 <meta property="og:image:width" content="1200" />
@@ -72,7 +72,7 @@
 <meta property="og:url" content="https://data-wise.github.io/rforge/lib-modules/" />
 <meta property="twitter:card" content="summary_large_image" />
 <meta property="twitter:title" content="Lib modules - RForge Plugin" />
-<meta property="twitter:description" content="R package ecosystem orchestrator - 44 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
+<meta property="twitter:description" content="R package ecosystem orchestrator - 45 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
 <meta property="twitter:image" content="https://data-wise.github.io/rforge/assets/images/social/lib-modules.png" />
 </head>
   
@@ -3020,6 +3020,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../reference/announce/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    announce
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../reference/s7review/" class="md-nav__link">
         
   
@@ -3948,7 +3976,7 @@
 <div class="admonition tip">
 <p class="admonition-title">TL;DR (30 seconds)</p>
 <ul>
-<li><strong>What:</strong> Pure-Python analysis modules (<code>discovery</code>, <code>deps</code>, <code>status</code>, <code>init</code>, <code>cranlint</code>, <code>deps_sync</code>, <code>ghrelease</code>, <code>runiverse</code>, <code>s7review</code>, <code>changed</code>, <code>scaffold</code>, <code>sitelint</code>, <code>tidyaudit</code>, <code>rstatus</code>, <code>docaudit</code>) — no Node, and no R except the opt-in <code>docaudit --run-examples</code> replay — plus <code>rcmd</code> (v2.2.0), the R dev-cycle/quality/CRAN-submission runner behind the <code>r:</code> commands.</li>
+<li><strong>What:</strong> Pure-Python analysis modules (<code>discovery</code>, <code>deps</code>, <code>status</code>, <code>init</code>, <code>cranlint</code>, <code>deps_sync</code>, <code>ghrelease</code>, <code>runiverse</code>, <code>s7review</code>, <code>changed</code>, <code>scaffold</code>, <code>sitelint</code>, <code>tidyaudit</code>, <code>rstatus</code>, <code>docaudit</code>, <code>announce</code>) — no Node, and no R except the opt-in <code>docaudit --run-examples</code> replay — plus <code>rcmd</code> (v2.2.0), the R dev-cycle/quality/CRAN-submission runner behind the <code>r:</code> commands.</li>
 <li><strong>Why:</strong> No MCP server, no Node, no external deps — just <code>python3 -m lib.&lt;module&gt;</code>, fast and scriptable.</li>
 <li><strong>How:</strong> Each takes <code>--path</code> and <code>--format text|json</code>; importable as a Python API too.</li>
 <li><strong>Next:</strong> <a href="../reference/discovery/">Reference API docs</a> for signatures, or <a href="../architecture/#path-b-lib-modules">Architecture</a> for fit.</li>
@@ -4066,6 +4094,11 @@ ecosystem health, or initialize per-user state.</p>
 <td><code>lib/docaudit.py</code></td>
 <td><code>audit</code>, <code>audit_ecosystem</code>, <code>audit_package</code>, <code>resolve_scope</code>, <code>scan_prose</code>, <code>format_text</code>, <code>format_json</code> (v2.21.0 — static documentation-content audit: calls and signatures in README/vignettes vs the exports; scannability; <code>--since</code> coverage; <code>docs.allowlist</code>)</td>
 <td>backs <code>/rforge:docs:check</code>; CLI <code>python3 -m lib.docaudit [--path P] [--eco] [--detailed] [--since TAG] [--fail-on none\|warn\|error]</code></td>
+</tr>
+<tr>
+<td><code>lib/announce.py</code></td>
+<td><code>check</code>, <code>main</code> (release-announcement accuracy gate: version, exports, new-since, numbers, citation, install, length, style, optional network)</td>
+<td>backs <code>/rforge:announce</code>; CLI <code>python3 -m lib.announce check &lt;posts.md&gt; --repo P --tag vX.Y.Z [--prev-tag T] [--run] [--network] [--format json\|text]</code></td>
 </tr>
 </tbody>
 </table>
