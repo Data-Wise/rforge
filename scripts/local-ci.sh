@@ -66,7 +66,7 @@ run_step() {  # name venv cmd...
 }
 
 ncpu="$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)"
-# Capped at 8: at 18 workers the serial-timing group's wall-clock deadlines in
+# Capped at 8: at 18 workers the serial-timing groups' wall-clock deadlines in
 # tests/a2/test_guardian.py miss under CPU contention (passes at 7 and 9).
 nworkers=$(( ncpu / ${#venvs[@]} )); [ "$nworkers" -gt 8 ] && nworkers=8; [ "$nworkers" -lt 2 ] && nworkers=2
 
