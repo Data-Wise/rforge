@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `scripts/version_sync.py` also stamps `mkdocs.yml` `extra.rforge.prev_version` and `release_date`, read from the dated `## [X.Y.Z] - YYYY-MM-DD` headings in `CHANGELOG.md`, and `--check` flags drift in them. Add the dated changelog heading before running it; it skips both values while the changelog has no heading for the version.
+- `scripts/refresh_a2_manifest.py` gains `--rehash-only` (re-pin the sha256 of edited test files without collecting), scrubs `PYTEST_ADDOPTS` when it collects (a shell-level `-q` made it drop every manifest node), and refuses to reconcile against an empty collection.
+
 ## [2.24.0] - 2026-11-30
 
 Adds `/rforge:announce` (45 commands) and a local CI mirror, and trims the pull request CI matrix.
