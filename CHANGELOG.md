@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- CI test job: the wall-clock a2 tests are split into two xdist groups (`test_guardian.py` alone, the other three together) so they run on two workers in parallel, shortening the push run on dev.
+
 ### Added
 
 - `/rforge:docs:check --release-docs` (#121): opt-in, advisory release-docs drift rules in `lib/docaudit.py` (new internal module `lib/_docrelease.py`). `release-version-agree` (README version claim or hard-coded CITATION version differs from `DESCRIPTION`), `release-news-heading` (no NEWS heading for the version), `release-news-wording` and `release-prose-wording` ("development version"/"unreleased" in the current NEWS entry, README or articles once the version is tagged), and `release-status-version` (info: `.STATUS` `version:` or `CLAUDE.md` `**Version:**` names a stale version). Historical NEWS entries, quotes and code are never flagged; without readable git tags the tag-dependent rules are skipped and the report is INCOMPLETE. The default run is unchanged.

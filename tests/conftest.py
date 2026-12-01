@@ -25,12 +25,17 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     )
 
 
-# Wall-clock deadline tests share one xdist worker under `--dist loadgroup`.
+# Wall-clock deadline tests run serially within an xdist group under
+# `--dist loadgroup`. Two groups of about equal length (guardian ~52 s, the
+# other three ~52 s) halve the longest worker versus one ~104 s group.
 # Marked here, not via `pytestmark` in each file: those files are sha256-pinned
 # in tests/a2/required.json, and the marker does not change node IDs.
-_SERIAL_TIMING_FILES = frozenset(
-    {"test_guardian.py", "test_group_pin.py", "test_site_http.py", "test_examples_cli.py"}
-)
+_SERIAL_TIMING_GROUPS = {
+    "test_guardian.py": "serial-timing-guardian",
+    "test_group_pin.py": "serial-timing",
+    "test_site_http.py": "serial-timing",
+    "test_examples_cli.py": "serial-timing",
+}
 
 
 # tryfirst: xdist's loadgroup scheduler reads xdist_group markers in its own
@@ -38,8 +43,9 @@ _SERIAL_TIMING_FILES = frozenset(
 @pytest.hookimpl(tryfirst=True)
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
     for item in items:
-        if item.path.name in _SERIAL_TIMING_FILES and item.path.parent.name == "a2":
-            item.add_marker(pytest.mark.xdist_group("serial-timing"))
+        group = _SERIAL_TIMING_GROUPS.get(item.path.name)
+        if group and item.path.parent.name == "a2":
+            item.add_marker(pytest.mark.xdist_group(group))
 
 
 @pytest.fixture

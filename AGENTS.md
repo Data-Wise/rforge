@@ -187,8 +187,8 @@ Both must pass before any PR:
 - **Local CI mirror:** `scripts/local-ci.sh [--quick] [--no-docs]` runs the slow
   CI jobs (pytest per venv, strict docs build, `test-all.sh`, dogfood, e2e) from
   the tree it lives in; run it in the worktree the PR ships from. It runs pytest
-  with pytest-xdist (`-n` up to 8, `--dist loadgroup`; `tests/conftest.py` keeps the
-  wall-clock a2 tests in one `serial-timing` group), runs the venvs concurrently,
+  with pytest-xdist (`-n` up to 8, `--dist loadgroup`; `tests/conftest.py` splits the
+  wall-clock a2 tests into two `serial-timing` groups), runs the venvs concurrently,
   takes `--serial` to disable xdist, and writes `.local-ci/evidence.json` (HEAD,
   dirty flag, per-step rc, seconds and pytest counts) to quote in a PR body. It unsets
   `PYTEST_ADDOPTS`: a shell-level `-q` doubles the A2 collect step's `-q`, so

@@ -148,8 +148,8 @@ jobs:
           #    yaml.unsafe_load, which must resolve the config's
           #    !!python/name:material.* tags (Material theme)
           # The A2 manifest records pytest 8 parameter IDs; pytest 9 changes them.
-          #  - pytest-xdist: parallel workers; timing tests share one worker
-          #    via xdist_group("serial-timing") in tests/conftest.py
+          #  - pytest-xdist: parallel workers; timing tests run in two
+          #    xdist_group("serial-timing*") groups set in tests/conftest.py
           python3 -m pip install 'pytest==8.4.2' 'pytest-xdist==3.8.0' pyyaml mkdocs-material
 
       - name: Run pytest suite
