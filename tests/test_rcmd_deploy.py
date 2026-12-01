@@ -299,6 +299,10 @@ def test_committed_then_deleted_file_blocks(tmp_path, monkeypatch):
 
 def test_no_leftover_tmpdir_after_deploy(tmp_path, monkeypatch):
     import tempfile as _tf
+    # Private tempdir: under xdist another worker's deploy can create an
+    # rforge-deploy-* dir in the shared system tempdir between the snapshots.
+    (tmp_path / "systmp").mkdir()
+    monkeypatch.setattr(_tf, "tempdir", str(tmp_path / "systmp"))
     repo = _make_pkg_repo(tmp_path, scratch_tracked=True,
                           allowlist=["PLAN-scratch.md"])
     _mock_deploy_ok(monkeypatch)
@@ -312,6 +316,10 @@ def test_no_leftover_tmpdir_after_deploy(tmp_path, monkeypatch):
 def test_no_leftover_tmpdir_on_worktree_failure(tmp_path, monkeypatch):
     # The early-return (worktree add fails) path must also clean up `parent`.
     import tempfile as _tf
+    # Private tempdir: under xdist another worker's deploy can create an
+    # rforge-deploy-* dir in the shared system tempdir between the snapshots.
+    (tmp_path / "systmp").mkdir()
+    monkeypatch.setattr(_tf, "tempdir", str(tmp_path / "systmp"))
     repo = tmp_path / "nogit"
     repo.mkdir()
     (repo / "DESCRIPTION").write_text("Package: demo\nVersion: 0.0.1\n")

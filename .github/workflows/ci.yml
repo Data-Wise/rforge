@@ -148,13 +148,15 @@ jobs:
           #    yaml.unsafe_load, which must resolve the config's
           #    !!python/name:material.* tags (Material theme)
           # The A2 manifest records pytest 8 parameter IDs; pytest 9 changes them.
-          python3 -m pip install 'pytest==8.4.2' pyyaml mkdocs-material
+          #  - pytest-xdist: parallel workers; timing tests share one worker
+          #    via xdist_group("serial-timing") in tests/conftest.py
+          python3 -m pip install 'pytest==8.4.2' 'pytest-xdist==3.8.0' pyyaml mkdocs-material
 
       - name: Run pytest suite
         env:
           PYTHONPATH: ${{ github.workspace }}
         # Load A2 options before parsing; include every current test directory/file.
-        run: python3 -m pytest tests/a2 tests/harness tests/test_*.py -q
+        run: python3 -m pytest tests/a2 tests/harness tests/test_*.py -q -n auto --dist loadgroup
 
       - name: Run full validation suite (test-all.sh)
         run: bash tests/test-all.sh
