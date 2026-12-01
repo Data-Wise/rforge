@@ -73,7 +73,7 @@ These are estimates from the profile, not measurements. Step 1's compatibility c
 ## Order of work
 
 1. Add xdist on a feature branch, run the A2 manifest check, and measure. This step decides everything else.
-2. Run the `local-ci.sh` venvs concurrently and write the evidence file.
+2. Run the `local-ci.sh` venvs concurrently and write the evidence file. Step 2 is done (PR 2, #155).
 3. Slim the `push: dev` trigger in `ci.yml`.
 4. Optional: verify the PR-body evidence SHA in CI.
 

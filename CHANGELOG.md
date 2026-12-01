@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `scripts/local-ci.sh` runs pytest with pytest-xdist (`-n` up to 8 workers, `--dist loadgroup`), runs the venvs concurrently, accepts `--serial`, and writes `.local-ci/evidence.json` (HEAD, dirty flag, per-step rc, seconds and pytest counts). `tests/conftest.py` puts the four wall-clock a2 test files in one `serial-timing` xdist group. `test-all.sh` warns when pytest-xdist is missing.
+- CI: a push to `dev` runs the test job on Python 3.11 only; pull requests and `main` keep their matrices.
+- New `scripts/goal-check.sh` checks the local-first CI goals (L1-L4 local, H1-H2 hosted); read-only.
 - `scripts/version_sync.py` also stamps `mkdocs.yml` `extra.rforge.prev_version` and `release_date`, read from the dated `## [X.Y.Z] - YYYY-MM-DD` headings in `CHANGELOG.md`, and `--check` flags drift in them. Add the dated changelog heading before running it; it skips both values while the changelog has no heading for the version.
 - `scripts/refresh_a2_manifest.py` gains `--rehash-only` (re-pin the sha256 of edited test files without collecting), scrubs `PYTEST_ADDOPTS` when it collects (a shell-level `-q` made it drop every manifest node), and refuses to reconcile against an empty collection.
 
