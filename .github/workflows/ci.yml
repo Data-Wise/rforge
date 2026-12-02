@@ -117,17 +117,20 @@ jobs:
           echo "  - Structure: R package ecosystem management"
 
   test:
-    name: Tests (Python ${{ matrix.python-version }})
+    name: Tests (Python ${{ matrix.python-version }}${{ matrix.shard && format(', shard {0}/2', matrix.shard) || '' }})
     runs-on: ubuntu-latest
     needs: validate
     strategy:
       fail-fast: false
       matrix:
-        # Pull requests into dev run the oldest and newest supported Python (the
-        # full suite is ~10 min per version); pushes, release PRs into main and
-        # manual runs keep all four. Run scripts/local-ci.sh for the wider local
-        # check before opening a PR.
-        python-version: ${{ fromJSON(github.event_name == 'pull_request' && github.base_ref != 'main' && '["3.11","3.15"]' || '["3.11","3.12","3.13","3.15"]') }}
+        # Pushes to dev re-test the squash-merged PR on the oldest Python only;
+        # pull requests into dev run the oldest and newest; pushes to main,
+        # release PRs into main and manual runs keep all four. Run
+        # scripts/local-ci.sh for the wider local check before opening a PR.
+        python-version: ${{ fromJSON(github.event_name == 'push' && github.ref == 'refs/heads/dev' && '["3.11"]' || github.event_name == 'pull_request' && github.base_ref != 'main' && '["3.11","3.15"]' || '["3.11","3.12","3.13","3.15"]') }}
+        # Pushes to dev split pytest into two shards (tests/conftest.py --shard);
+        # the shell gates run on shard 1 only. Other events run unsharded.
+        shard: ${{ fromJSON(github.event_name == 'push' && github.ref == 'refs/heads/dev' && '[1,2]' || '[0]') }}
 
     steps:
       - name: Checkout repository
@@ -148,21 +151,26 @@ jobs:
           #    yaml.unsafe_load, which must resolve the config's
           #    !!python/name:material.* tags (Material theme)
           # The A2 manifest records pytest 8 parameter IDs; pytest 9 changes them.
-          python3 -m pip install 'pytest==8.4.2' pyyaml mkdocs-material
+          #  - pytest-xdist: parallel workers; timing tests run in two
+          #    xdist_group("serial-timing*") groups set in tests/conftest.py
+          python3 -m pip install 'pytest==8.4.2' 'pytest-xdist==3.8.0' pyyaml mkdocs-material
 
       - name: Run pytest suite
         env:
           PYTHONPATH: ${{ github.workspace }}
         # Load A2 options before parsing; include every current test directory/file.
-        run: python3 -m pytest tests/a2 tests/harness tests/test_*.py -q
+        run: python3 -m pytest tests/a2 tests/harness tests/test_*.py -q -n auto --dist loadgroup ${{ matrix.shard && format('--shard {0}/2', matrix.shard) || '' }}
 
       - name: Run full validation suite (test-all.sh)
+        if: matrix.shard != 2
         run: bash tests/test-all.sh
 
       - name: Run CLI dogfood tests
+        if: matrix.shard != 2
         run: bash tests/cli/automated-tests.sh
 
       - name: Run CLI e2e tests
+        if: matrix.shard != 2
         run: bash tests/cli/e2e-tests.sh
 
   docs:

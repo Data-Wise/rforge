@@ -59,6 +59,28 @@ A malformed block is ignored with a message; the suppressed count appears in the
 
 `--fail-on error` (or `warn`) sets the exit code only; the report is the same. The default is `none` (always exits 0).
 
+## Release-docs drift (opt in)
+
+A release can ship docs that still describe the previous state. `--release-docs` adds advisory rules for exactly that;
+the default run does not run them:
+
+```bash
+/rforge:docs:check --release-docs
+```
+
+| Check | What it catches |
+|---|---|
+| `release-version-agree` | README says `Version: X` (or a version badge) or CITATION hard-codes `R package version X`, and it is not the `DESCRIPTION` version. CITATION that uses `meta$Version` is exempt; "added in pkg 0.1.0" is history, not a claim. |
+| `release-news-heading` | `NEWS.md` has no heading for the `DESCRIPTION` version. |
+| `release-news-wording` | The current NEWS entry says "development version" or "unreleased" although the version is tagged. Older entries are never scanned. |
+| `release-prose-wording` | README or an article says "development version" or "unreleased" once the version is tagged. Quotes, blockquotes and code are skipped. |
+| `release-status-version` | `.STATUS` `version:` or the `CLAUDE.md` `**Version:**` line names neither the `DESCRIPTION` version nor the latest tag (info). |
+
+The two wording rules wait for a tag, because before the tag a README legitimately describes a development version.
+If git tags cannot be read, those rules and the status rule are skipped and the report ends `INCOMPLETE` rather than clean.
+Suppress a finding with `docs.allowlist` (`<relpath>::release-prose-wording`). The rules catch stale wording only; they
+are not a replacement for reading the release over.
+
 ## What it does not check
 
 NEWS completeness (see the `description-sync` skill), full-package examples (`/rforge:r:check`), site prose/availability,

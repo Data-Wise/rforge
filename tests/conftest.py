@@ -23,6 +23,82 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         action="store_true",
         help="Require the locked A2 R runtime; skips cannot satisfy release evidence.",
     )
+    parser.addoption(
+        "--shard",
+        default=None,
+        metavar="I/N",
+        help="Run only shard I of N (1-based); an xdist group never splits.",
+    )
+
+
+# Wall-clock deadline tests run serially within an xdist group under
+# `--dist loadgroup`. Two groups of about equal length (guardian ~52 s, the
+# other three ~52 s) halve the longest worker versus one ~104 s group.
+# Marked here, not via `pytestmark` in each file: those files are sha256-pinned
+# in tests/a2/required.json, and the marker does not change node IDs.
+_SERIAL_TIMING_GROUPS = {
+    "test_guardian.py": "serial-timing-guardian",
+    "test_group_pin.py": "serial-timing",
+    "test_site_http.py": "serial-timing",
+    "test_examples_cli.py": "serial-timing",
+}
+
+
+# tryfirst: xdist's loadgroup scheduler reads xdist_group markers in its own
+# collection hook; a marker added after that is ignored.
+@pytest.hookimpl(tryfirst=True)
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    for item in items:
+        group = _SERIAL_TIMING_GROUPS.get(item.path.name)
+        if group and item.path.parent.name == "a2":
+            item.add_marker(pytest.mark.xdist_group(group))
+    shard = config.getoption("--shard")
+    if shard:
+        keep = shard_items(items, *_parse_shard(shard))
+        kept = set(map(id, keep))
+        config.hook.pytest_deselected(items=[i for i in items if id(i) not in kept])
+        items[:] = keep
+
+
+def _parse_shard(value: str) -> tuple[int, int]:
+    try:
+        index, total = (int(v) for v in value.split("/"))
+    except ValueError:
+        raise pytest.UsageError(f"--shard expects I/N, got {value!r}") from None
+    if not 1 <= index <= total:
+        raise pytest.UsageError(f"--shard {value}: need 1 <= I <= N")
+    return index, total
+
+
+def _unit(item: pytest.Item) -> str:
+    """The indivisible scheduling unit: the xdist group, else the test itself.
+
+    Per test, not per file: tests/test_docsite.py alone is about three
+    quarters of the suite's CPU time.
+    """
+    marker = item.get_closest_marker("xdist_group")
+    if marker and marker.args:
+        return f"group:{marker.args[0]}"
+    return f"test:{item.nodeid}"
+
+
+def shard_items(items: list[pytest.Item], index: int, total: int) -> list[pytest.Item]:
+    """Items in shard `index` of `total`, balanced by test count.
+
+    Deterministic: xdist groups go first, largest first, then single tests
+    in name order, each on the least-loaded shard, so every process and
+    runner computes the same split.
+    """
+    units: dict[str, list[pytest.Item]] = {}
+    for item in items:
+        units.setdefault(_unit(item), []).append(item)
+    load = [0] * total
+    owner: dict[str, int] = {}
+    for name in sorted(units, key=lambda u: (not u.startswith("group:"), -len(units[u]), u)):
+        target = min(range(total), key=lambda s: (load[s], s))
+        owner[name] = target
+        load[target] += len(units[name])
+    return [i for i in items if owner[_unit(i)] == index - 1]
 
 
 @pytest.fixture

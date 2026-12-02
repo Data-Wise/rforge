@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -17,9 +18,22 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def collect() -> list:
+    # A shell-level PYTEST_ADDOPTS=-q doubles the -q below, so --collect-only prints per-file counts instead of
+    # node IDs; scrub it so the node list matches what CI collects.
+    env = {k: v for k, v in os.environ.items() if k != "PYTEST_ADDOPTS"}
     out = subprocess.run([sys.executable, "-m", "pytest", "tests/a2", "--collect-only", "-q", "-p", "no:cacheprovider"],
-                         cwd=ROOT, capture_output=True, text=True, check=True).stdout
-    return [line for line in out.splitlines() if "::" in line]
+                         cwd=ROOT, capture_output=True, text=True, check=True, env=env).stdout
+    nodes = [line for line in out.splitlines() if "::" in line]
+    if not nodes:  # never reconcile against an empty collection: it would drop every manifest node
+        raise SystemExit("pytest collected no node IDs (is pytest 8.4.2 installed?); manifest left untouched")
+    return nodes
+
+
+def rehash(manifest: dict) -> dict:
+    """Re-hash every test file each group references; nodes and counts are left untouched."""
+    for g in manifest["groups"]:
+        g["test_sources"] = {f: hashlib.sha256((ROOT / f).read_bytes()).hexdigest() for f in sorted(g["test_sources"])}
+    return manifest
 
 
 def refresh(manifest: dict, collected: list, default_group: str) -> dict:
@@ -49,7 +63,14 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--default-group", default="F01")
     parser.add_argument("--manifest", type=Path, default=ROOT / "tests/a2/required.json")
+    parser.add_argument("--rehash-only", action="store_true",
+                        help="only re-hash the referenced test files (use after editing one, e.g. a version bump)")
     args = parser.parse_args(argv)
+    if args.rehash_only:
+        manifest = rehash(json.loads(args.manifest.read_text()))
+        args.manifest.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
+        print("re-hashed test sources; nodes unchanged", file=sys.stderr)
+        return 0
     manifest = refresh(json.loads(args.manifest.read_text()), collect(), args.default_group)
     report = manifest.pop("_refresh")
     args.manifest.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")

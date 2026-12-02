@@ -1,7 +1,7 @@
 ---
 name: rforge:docs:check
 description: Audit documentation content against the package API — calls and signatures in README/vignettes that no longer match the exports
-argument-hint: "[package] [--detailed] [--eco] [--since <tag>] [--fail-on none|warn|error] [--site URL] [--ref REF] [--run-examples] [--examples-budget-seconds N]"
+argument-hint: "[package] [--detailed] [--eco] [--since <tag>] [--fail-on none|warn|error] [--release-docs] [--site URL] [--ref REF] [--run-examples] [--examples-budget-seconds N]"
 arguments:
   - name: package
     description: Package path or name. Omitted, the package you are in (walks up to the nearest DESCRIPTION); outside a package it audits the ecosystem only when a .rforge.yaml manifest exists or --eco is passed.
@@ -44,6 +44,11 @@ arguments:
     required: false
     type: string
     default: 300
+  - name: release-docs
+    description: Opt in to release-docs drift rules (stale version, NEWS heading and "development version"/"unreleased" wording after a tag, stale status files). Advisory; offline.
+    required: false
+    type: boolean
+    default: false
 
 ---
 
@@ -60,7 +65,7 @@ python3 -m lib.docaudit --path "<package-or-dir>" --format json
 ```
 
 Map the flags straight through: `--detailed` → `--detailed`, `--eco` → `--eco`, `--since <tag>` → `--since <tag>`,
-`--fail-on <level>` → `--fail-on <level>`, `--site URL` → `--site URL`,
+`--fail-on <level>` → `--fail-on <level>`, `--release-docs` → `--release-docs`, `--site URL` → `--site URL`,
 `--ref REF` → `--ref REF`, `--run-examples` → `--run-examples`,
 `--examples-budget-seconds N` → `--examples-budget-seconds N`. Omit `--path` to use the current directory (the module itself must be run from the plugin/repo root, so pass `--path` unless you are already there). Read the JSON; render the
 text form with `python3 -m lib.docaudit ...` (no `--format`) when the user wants the plain report.
@@ -81,6 +86,11 @@ State it before any finding: "audited `medfit`" is not "audited the ecosystem".
 | `signature-arity` | warn | A call passes more positional arguments than the function has formals. |
 | `scannability` | info (`--detailed`) | Paragraph over 110 words; H2 section over 800 words with fewer than 3 H3; "Next Steps" not last. |
 | `coverage` | warn (`--since` only) | An export added since the tag that no README or vignette mentions. |
+| `release-version-agree` | warn (`--release-docs`) | README states `Version: X` or a version badge, or CITATION hard-codes `R package version X`, that is not the `DESCRIPTION` version. CITATION using `meta$Version` is exempt. |
+| `release-news-heading` | warn (`--release-docs`) | `NEWS.md` has no `# <pkg> X.Y.Z` heading for the `DESCRIPTION` version (development `.9000` versions are skipped). |
+| `release-news-wording` | warn (`--release-docs`, needs a tag) | The current NEWS entry says "development version" or "unreleased"; older entries are never scanned. |
+| `release-prose-wording` | warn (`--release-docs`, needs a tag) | README or an article says "development version" or "unreleased" outside code, blockquotes and quoted text. |
+| `release-status-version` | info (`--release-docs`, `--detailed`) | `.STATUS` `version:` or the `CLAUDE.md` `**Version:**` line names a version that is neither the `DESCRIPTION` version nor the latest tag. |
 
 Functions with a `...` formal are exempt from the three signature checks. Unlabeled code fences downgrade
 `error` to `warn` (they may be console output). The summary line states `checked N of M exported functions`

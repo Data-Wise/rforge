@@ -9,6 +9,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.25.0] - 2026-12-01
+
+Adds `/rforge:docs:check --release-docs` and shortens CI with pytest-xdist and sharding.
+
+### Added
+
+- `/rforge:docs:check --release-docs` (#121): opt-in, advisory release-docs drift rules in `lib/docaudit.py` (new internal module `lib/_docrelease.py`). `release-version-agree` (README version claim or hard-coded CITATION version differs from `DESCRIPTION`), `release-news-heading` (no NEWS heading for the version), `release-news-wording` and `release-prose-wording` ("development version"/"unreleased" in the current NEWS entry, README or articles once the version is tagged), and `release-status-version` (info: `.STATUS` `version:` or `CLAUDE.md` `**Version:**` names a stale version). Historical NEWS entries, quotes and code are never flagged; without readable git tags the tag-dependent rules are skipped and the report is INCOMPLETE. The default run is unchanged.
+
+### Changed
+
+- CI test job: the wall-clock a2 tests are split into two xdist groups (`test_guardian.py` alone, the other three together) so they run on two workers in parallel, shortening the push run on dev.
+- CI test job: pushes to dev split pytest across two 3.11 shards (`tests/conftest.py --shard I/N`, a deterministic split that keeps each xdist group whole); `test-all.sh`, dogfood and e2e run on shard 1 only. Other events are unsharded.
+- `scripts/local-ci.sh` runs pytest with pytest-xdist (`-n` up to 8 workers, `--dist loadgroup`), runs the venvs concurrently, accepts `--serial`, and writes `.local-ci/evidence.json` (HEAD, dirty flag, per-step rc, seconds and pytest counts). `tests/conftest.py` puts the four wall-clock a2 test files in one `serial-timing` xdist group. `test-all.sh` warns when pytest-xdist is missing.
+- CI: a push to `dev` runs the test job on Python 3.11 only; pull requests and `main` keep their matrices.
+- New `scripts/goal-check.sh` checks the local-first CI goals (L1-L4 local, H1-H2 hosted); read-only.
+- `scripts/version_sync.py` also stamps `mkdocs.yml` `extra.rforge.prev_version` and `release_date`, read from the dated `## [X.Y.Z] - YYYY-MM-DD` headings in `CHANGELOG.md`, and `--check` flags drift in them. Add the dated changelog heading before running it; it skips both values while the changelog has no heading for the version.
+- `scripts/refresh_a2_manifest.py` gains `--rehash-only` (re-pin the sha256 of edited test files without collecting), scrubs `PYTEST_ADDOPTS` when it collects (a shell-level `-q` made it drop every manifest node), and refuses to reconcile against an empty collection.
+
 ## [2.24.0] - 2026-11-30
 
 Adds `/rforge:announce` (45 commands) and a local CI mirror, and trims the pull request CI matrix.

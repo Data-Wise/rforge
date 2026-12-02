@@ -108,7 +108,8 @@ Version bumps are manual edits across **4 files**:
 
 After bumping, also update:
 
-- `CHANGELOG.md` — convert `[Unreleased]` to `[X.Y.Z] - YYYY-MM-DD`
+- `CHANGELOG.md` — convert `[Unreleased]` to `[X.Y.Z] - YYYY-MM-DD` **before** running `version_sync.py`, which reads that heading (and the one beneath it) to stamp `mkdocs.yml` `prev_version` and `release_date`
+- `tests/a2/test_docs.py` — update the package-version literal it asserts, then run `python3 scripts/refresh_a2_manifest.py --rehash-only` to re-pin its sha256 in `tests/a2/required.json` (several groups pin it; never hand-edit the hashes)
 - Live-version doc refs in `docs/REFCARD.md` header, `docs/README.md` (Plugin Version, Documentation Version), tree-diagram comments showing "(vX.Y.Z)" in `README.md`, `docs/index.md`, `docs/README.md`, `docs/REFCARD.md`
 - ASCII box version inside `docs/REFCARD.md` (easy to miss — the version sits between box-drawing characters)
 
@@ -117,7 +118,9 @@ After bumping, also update:
 **As of v2.8.0 — `scripts/version_sync.py` propagates version + command_count.**
 After bumping `package.json` `"version"` (the source of truth), run
 `python3 scripts/version_sync.py` to sync the derived surfaces:
-`mkdocs.yml` `extra.rforge.version`, `.claude-plugin/plugin.json` (`version` +
+`mkdocs.yml` `extra.rforge.version` (plus `prev_version`/`release_date`, taken from
+the `## [X.Y.Z] - YYYY-MM-DD` headings in `CHANGELOG.md`; skipped while the
+changelog has no dated heading for the version), `.claude-plugin/plugin.json` (`version` +
 `NN commands` in `description`), `package.json` description count, `README.md`
 footer + tagline, and the `## Command-file conventions (all NN commands)`
 heading in both CLAUDE.md and AGENTS.md (a mirror of CLAUDE.md — edit CLAUDE.md,
@@ -175,18 +178,22 @@ Both must pass before any PR:
 - `PYTHONPATH="$PWD" python3 -m pytest tests/a2 tests/harness tests/test_*.py -q` — **1500+ test cases** (discovery, deps, status, init, rcmd, cranlint, deps_sync, ghrelease, runiverse, s7review, changed, scaffold, **version_sync**)
 - **Python ≥3.10 environment:** system `python3` is 3.9 and fails 3 of 47
   `test-all.sh` checks (pytest, mkdocs parse, nav) from environment alone. Use a
-  venv with pytest, pyyaml, mkdocs-material, mkdocs-macros-plugin, pillow and
-  cairosvg (`uv venv ~/.venvs/rforge-dev --python 3.12`). `test-all.sh`'s
+  venv with pytest, pytest-xdist, pyyaml, mkdocs-material, mkdocs-macros-plugin,
+  pillow and cairosvg (`uv venv ~/.venvs/rforge-dev --python 3.12`). `test-all.sh`'s
   `lib_pytest` runs only 4 named test files; the full suite uses the A2-first
   command above in CI. CI pins pytest 8.4.2 to preserve existing A2 manifest
   node IDs and supplies the checkout on PYTHONPATH.
 - **Local CI mirror:** `scripts/local-ci.sh [--quick] [--no-docs]` runs the slow
   CI jobs (pytest per venv, strict docs build, `test-all.sh`, dogfood, e2e) from
-  the tree it lives in; run it in the worktree the PR ships from. It unsets
+  the tree it lives in; run it in the worktree the PR ships from. It runs pytest
+  with pytest-xdist (`-n` up to 8, `--dist loadgroup`; `tests/conftest.py` splits the
+  wall-clock a2 tests into two `serial-timing` groups), runs the venvs concurrently,
+  takes `--serial` to disable xdist, and writes `.local-ci/evidence.json` (HEAD,
+  dirty flag, per-step rc, seconds and pytest counts) to quote in a PR body. It unsets
   `PYTEST_ADDOPTS`: a shell-level `-q` doubles the A2 collect step's `-q`, so
   `--collect-only` prints counts instead of node IDs and the manifest tests (and
   `scripts/refresh_a2_manifest.py`) fail. PRs into `dev` run Python 3.11 and 3.15
-  in CI; pushes, release PRs and manual runs run all four.
+  in CI; pushes to `dev` run 3.11 as two `--shard I/2` jobs (`tests/conftest.py`); other pushes, release PRs and manual runs run all four.
 
 ## Homebrew tap quirks (rforge-specific)
 

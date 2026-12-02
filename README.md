@@ -23,6 +23,11 @@ adapter release or a port of the Claude command catalog and hooks.
 Start with the [Codex installation and checks guide](docs/guides/codex-checks.md). Claude
 marketplace and Homebrew installation below do not install these Codex skills.
 
+## What's new in v2.25.0
+
+- 📋 **`/rforge:docs:check --release-docs`.** Checks release documentation for drift against the package's own version and changelog (#121).
+- ⚡ **Faster CI.** The pytest suite runs in parallel with pytest-xdist, pushes to `dev` run as two shards on Python 3.11, and `scripts/local-ci.sh` records `.local-ci/evidence.json`.
+
 ## What's new in v2.24.0
 
 - 📣 **`/rforge:announce` drafts and checks release posts.** Drafts LinkedIn, Bluesky and Mastodon posts for an R package release and checks every claim (version, exports, "New since" items, citation, install line, length, style) against the release tag. It never posts and never writes to the package repo; `--run` and `--network` are opt-in (45 commands). See the [reference](https://data-wise.github.io/rforge/reference/announce/).
@@ -479,6 +484,6 @@ MIT
 
 ---
 
-**Version:** 2.24.0
+**Version:** 2.25.0
 **Status:** Active development
 **Compatibility:** Claude Code 0.1.0+
