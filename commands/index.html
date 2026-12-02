@@ -5439,6 +5439,11 @@ auto-applied).</p>
 <td>optional</td>
 <td>Exit-code threshold: <code>none</code> (default), <code>warn</code> or <code>error</code>; does not change the report</td>
 </tr>
+<tr>
+<td><code>--release-docs</code></td>
+<td>optional</td>
+<td>Add the release-docs drift rules: stale README/CITATION version, no NEWS heading for the version, and "development version"/"unreleased" wording once the version is tagged (advisory, offline)</td>
+</tr>
 </tbody>
 </table>
 <p><strong>Examples:</strong>
@@ -5448,7 +5453,7 @@ auto-applied).</p>
 </span><span id="__span-26-4"><a id="__codelineno-26-4" name="__codelineno-26-4" href="#__codelineno-26-4"></a><span class="c1"># Whole ecosystem, with info findings</span>
 </span><span id="__span-26-5"><a id="__codelineno-26-5" name="__codelineno-26-5" href="#__codelineno-26-5"></a>/rforge:docs:check<span class="w"> </span>--eco<span class="w"> </span>--detailed
 </span></code></pre></div></p>
-<p><strong>Checks:</strong> <code>signature-named-arg</code> (error), <code>signature-names</code> and <code>signature-arity</code> (warn), <code>scannability</code> (info), <code>coverage</code> (warn, <code>--since</code> only). The first report line states the resolved scope; the summary line states how many exports were checked. Suppress findings with <code>docs.allowlist</code> in <code>.rforge.yaml</code>.</p>
+<p><strong>Checks:</strong> <code>signature-named-arg</code> (error), <code>signature-names</code> and <code>signature-arity</code> (warn), <code>scannability</code> (info), <code>coverage</code> (warn, <code>--since</code> only), and with <code>--release-docs</code> the <code>release-*</code> checks (warn, plus info for stale status files). The first report line states the resolved scope; the summary line states how many exports were checked. Suppress findings with <code>docs.allowlist</code> in <code>.rforge.yaml</code>.</p>
 <hr />
 <p>Optional stages: <code>--site URL</code> reads one package's sitemap against local <code>--ref REF</code>
 (or an inferred deployment ref); <code>--run-examples</code> executes supported root README

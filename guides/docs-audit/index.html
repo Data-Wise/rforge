@@ -2240,6 +2240,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#release-docs-drift-opt-in" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Release-docs drift (opt in)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-it-does-not-check" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3548,6 +3559,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#release-docs-drift-opt-in" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Release-docs drift (opt in)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-it-does-not-check" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3796,6 +3818,45 @@ single-package workflow uses this option by default.</p>
 <p>A malformed block is ignored with a message; the suppressed count appears in the summary.</p>
 <h2 id="in-a-release-gate">In a release gate<a class="headerlink" href="#in-a-release-gate" title="Permanent link">&para;</a></h2>
 <p><code>--fail-on error</code> (or <code>warn</code>) sets the exit code only; the report is the same. The default is <code>none</code> (always exits 0).</p>
+<h2 id="release-docs-drift-opt-in">Release-docs drift (opt in)<a class="headerlink" href="#release-docs-drift-opt-in" title="Permanent link">&para;</a></h2>
+<p>A release can ship docs that still describe the previous state. <code>--release-docs</code> adds advisory rules for exactly that;
+the default run does not run them:</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>/rforge:docs:check<span class="w"> </span>--release-docs
+</span></code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Check</th>
+<th>What it catches</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>release-version-agree</code></td>
+<td>README says <code>Version: X</code> (or a version badge) or CITATION hard-codes <code>R package version X</code>, and it is not the <code>DESCRIPTION</code> version. CITATION that uses <code>meta$Version</code> is exempt; "added in pkg 0.1.0" is history, not a claim.</td>
+</tr>
+<tr>
+<td><code>release-news-heading</code></td>
+<td><code>NEWS.md</code> has no heading for the <code>DESCRIPTION</code> version.</td>
+</tr>
+<tr>
+<td><code>release-news-wording</code></td>
+<td>The current NEWS entry says "development version" or "unreleased" although the version is tagged. Older entries are never scanned.</td>
+</tr>
+<tr>
+<td><code>release-prose-wording</code></td>
+<td>README or an article says "development version" or "unreleased" once the version is tagged. Quotes, blockquotes and code are skipped.</td>
+</tr>
+<tr>
+<td><code>release-status-version</code></td>
+<td><code>.STATUS</code> <code>version:</code> or the <code>CLAUDE.md</code> <code>**Version:**</code> line names neither the <code>DESCRIPTION</code> version nor the latest tag (info).</td>
+</tr>
+</tbody>
+</table>
+<p>The two wording rules wait for a tag, because before the tag a README legitimately describes a development version.
+If git tags cannot be read, those rules and the status rule are skipped and the report ends <code>INCOMPLETE</code> rather than clean.
+Suppress a finding with <code>docs.allowlist</code> (<code>&lt;relpath&gt;::release-prose-wording</code>). The rules catch stale wording only; they
+are not a replacement for reading the release over.</p>
 <h2 id="what-it-does-not-check">What it does not check<a class="headerlink" href="#what-it-does-not-check" title="Permanent link">&para;</a></h2>
 <p>NEWS completeness (see the <code>description-sync</code> skill), full-package examples (<code>/rforge:r:check</code>), site prose/availability,
 prose claims, wrong default values, reordered arguments, and S3/S4/S7 method signatures behind a generic.</p>
@@ -3818,8 +3879,8 @@ over-large region) make the report <code>INCOMPLETE</code> instead of clean.</p>
 <code>\usage</code>, a method, or a function with <code>...</code>).</p>
 </div>
 <h2 id="optional-site-and-readme-checks">Optional site and README checks<a class="headerlink" href="#optional-site-and-readme-checks" title="Permanent link">&para;</a></h2>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>/rforge:docs:check<span class="w"> </span>--site<span class="w"> </span>https://example.org/pkg/<span class="w"> </span>--ref<span class="w"> </span>origin/main
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>/rforge:docs:check<span class="w"> </span>--run-examples<span class="w"> </span>--examples-budget-seconds<span class="w"> </span><span class="m">300</span><span class="w"> </span>--fail-on<span class="w"> </span>warn
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>/rforge:docs:check<span class="w"> </span>--site<span class="w"> </span>https://example.org/pkg/<span class="w"> </span>--ref<span class="w"> </span>origin/main
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>/rforge:docs:check<span class="w"> </span>--run-examples<span class="w"> </span>--examples-budget-seconds<span class="w"> </span><span class="m">300</span><span class="w"> </span>--fail-on<span class="w"> </span>warn
 </span></code></pre></div>
 <p><code>--site</code> requires one resolved package. It compares an immutable local deployment
 source with one bounded sitemap; no build, fetch, deploy or link crawl occurs.
@@ -3954,10 +4015,10 @@ version is audited at its root. Only <code>devel</code> serves from <code>&lt;de
 <li><strong>Declaring a branch that never carries site files.</strong> A repository can list literal branch names
   in <code>.rforge.yaml</code> (package directory or repository root, read at the pinned ref):</li>
 </ul>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">docs</span><span class="p">:</span>
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="nt">site</span><span class="p">:</span>
-</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="nt">nonpublishing-branches</span><span class="p">:</span>
-</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">qc-results</span>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nt">docs</span><span class="p">:</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span><span class="nt">site</span><span class="p">:</span>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="nt">nonpublishing-branches</span><span class="p">:</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">qc-results</span>
 </span></code></pre></div>
 <p>A push to a listed branch is tier 2 instead of tier 1, so it counts only when the destination is
   tracked. Only a list of literal names counts: a string, glob, variable or non-string entry, or an

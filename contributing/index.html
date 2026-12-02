@@ -3703,7 +3703,9 @@ remain separate release actions.</p>
 </span></code></pre></div></li>
 <li><strong>Version sync check passes.</strong>
    <div class="language-zsh highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>python3<span class="w"> </span>scripts/version_sync.py<span class="w"> </span>--check
-</span></code></pre></div></li>
+</span></code></pre></div>
+   For the full local CI mirror, also <code>pip install pytest-xdist</code> and run
+   <code>scripts/local-ci.sh</code>.</li>
 <li><strong>mkdocs builds without warnings.</strong>
    <div class="language-zsh highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>pip<span class="w"> </span>install<span class="w"> </span>mkdocs-material<span class="w"> </span>mkdocs-macros-plugin<span class="w"> </span>pillow<span class="w"> </span>cairosvg
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>mkdocs<span class="w"> </span>build<span class="w"> </span>--strict
