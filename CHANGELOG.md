@@ -9,10 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
+## [2.25.0] - 2026-12-01
 
-- CI test job: the wall-clock a2 tests are split into two xdist groups (`test_guardian.py` alone, the other three together) so they run on two workers in parallel, shortening the push run on dev.
-- CI test job: pushes to dev split pytest across two 3.11 shards (`tests/conftest.py --shard I/N`, a deterministic split that keeps each xdist group whole); `test-all.sh`, dogfood and e2e run on shard 1 only. Other events are unsharded.
+Adds `/rforge:docs:check --release-docs` and shortens CI with pytest-xdist and sharding.
 
 ### Added
 
@@ -20,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- CI test job: the wall-clock a2 tests are split into two xdist groups (`test_guardian.py` alone, the other three together) so they run on two workers in parallel, shortening the push run on dev.
+- CI test job: pushes to dev split pytest across two 3.11 shards (`tests/conftest.py --shard I/N`, a deterministic split that keeps each xdist group whole); `test-all.sh`, dogfood and e2e run on shard 1 only. Other events are unsharded.
 - `scripts/local-ci.sh` runs pytest with pytest-xdist (`-n` up to 8 workers, `--dist loadgroup`), runs the venvs concurrently, accepts `--serial`, and writes `.local-ci/evidence.json` (HEAD, dirty flag, per-step rc, seconds and pytest counts). `tests/conftest.py` puts the four wall-clock a2 test files in one `serial-timing` xdist group. `test-all.sh` warns when pytest-xdist is missing.
 - CI: a push to `dev` runs the test job on Python 3.11 only; pull requests and `main` keep their matrices.
 - New `scripts/goal-check.sh` checks the local-first CI goals (L1-L4 local, H1-H2 hosted); read-only.
