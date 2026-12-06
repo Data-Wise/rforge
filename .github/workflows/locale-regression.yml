@@ -14,24 +14,26 @@ on:
 
 jobs:
   locale-regression:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
+      - name: Install system dependencies
+        run: sudo apt-get update && sudo apt-get install -y libuv1-dev libnlopt-dev
       - uses: r-lib/actions/setup-r@v2
         with:
           use-public-rspm: true
       - run: python -m pip install 'pytest==8.4.2'
-      - run: Rscript --vanilla -e 'install.packages(c("testthat", "pkgload", "jsonlite"), repos="https://cloud.r-project.org")'
+      - run: Rscript --vanilla -e 'p <- c("testthat", "pkgload", "jsonlite"); install.packages(p); stopifnot(all(vapply(p, requireNamespace, logical(1), quietly=TRUE)))'
       - name: Prove both failing fixtures and the guarded control
         env:
           RFORGE_E2E: '1'
         run: python -m pytest tests/test_locale_collation.py -q
 
   medfit-historical-smoke:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
@@ -49,12 +51,14 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
+      - name: Install system dependencies
+        run: sudo apt-get update && sudo apt-get install -y libuv1-dev libnlopt-dev
       - uses: r-lib/actions/setup-r@v2
         with:
           use-public-rspm: true
       - run: python -m pip install 'pytest==8.4.2'
       - name: Install medfit imports and test engines
-        run: Rscript --vanilla -e 'install.packages(c("S7", "checkmate", "generics", "lifecycle", "MASS", "nloptr", "rlang", "testthat", "pkgload", "jsonlite", "withr", "tibble", "yaml"))'
+        run: Rscript --vanilla -e 'p <- c("S7", "checkmate", "generics", "lifecycle", "MASS", "nloptr", "rlang", "testthat", "pkgload", "jsonlite", "withr", "tibble", "yaml"); install.packages(p); stopifnot(all(vapply(p, requireNamespace, logical(1), quietly=TRUE)))'
       - name: Reproduce original failure and verify fixed release
         env:
           RFORGE_MEDFIT_SMOKE: historical
