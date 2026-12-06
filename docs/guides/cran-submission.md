@@ -1,6 +1,6 @@
 # 📦 CRAN submission commands
 
-⏱️ **12 minutes** • 🔴 Advanced • ✓ 6 commands
+⏱️ **12 minutes** • 🔴 Advanced • ✓ 7 commands
 
 !!! tip "TL;DR (30 seconds)"
     - **What:** The `r:` commands that take a package from "code complete" to "live on
@@ -25,7 +25,7 @@
 
 ## What this family covers
 
-These six commands cover the **submission stretch** of the package lifecycle — after the
+These seven commands cover the **submission stretch** of the package lifecycle — after the
 inner [dev cycle](dev-cycle.md) and the [quality](quality.md) passes, but before (and
 during) CRAN's review. They fall into four tiers:
 
