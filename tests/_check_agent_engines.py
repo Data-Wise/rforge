@@ -22,10 +22,17 @@ AGENT = ROOT / "agents" / "orchestrator.md"
 
 # Read-only rcmd engines safe to auto-run: no source writes, no network.
 # Excluded (mutating or network — recommend-only): document, build, install,
-# site, style, cran-prep, winbuilder, rhub, revdep, goodpractice, urlcheck.
+# site, style, cran-prep, winbuilder, rhub, revdep, goodpractice, urlcheck,
+# macbuilder-preview, macbuilder.
+# macbuilder (#161) UPLOADS the package to a public macOS builder and is
+# irreversible; macbuilder-preview builds a tarball and is only a step toward
+# that upload. Both are recommend-only (named as `/rforge:r:macbuilder`, never as
+# a `--kind` auto-run recipe) and must never join SAFE_AUTORUN.
 # s7runtime (v2.11.0) loads + executes package code (like load/test) but is
 # read-only — no file writes, no network, no install — so it is safe-to-auto-run.
 SAFE_AUTORUN = {"load", "test", "check", "coverage", "lint", "spell", "s7runtime"}
+# Network/upload kinds that must stay out of SAFE_AUTORUN (asserted in main()).
+UPLOAD_KINDS = {"macbuilder", "macbuilder-preview"}
 
 
 def docs_audit_auto_run(argv, *, human_site_url=None, package_count=1):
@@ -76,6 +83,11 @@ def agent_kinds(text: str) -> set[str]:
     return kinds
 
 
+def unsafe_kinds(text: str) -> set[str]:
+    """`--kind` tokens in non-prohibition lines that are not safe to auto-run."""
+    return agent_kinds(text) - SAFE_AUTORUN
+
+
 def agent_modules(text: str) -> set[str]:
     return set(re.findall(r"\blib\.([a-z_]+)", text))
 
@@ -111,7 +123,15 @@ def main() -> int:
         print(f"      valid kinds: {sorted(valid)}")
         failed = True
 
-    unsafe = used_kinds - SAFE_AUTORUN
+    # The upload kinds must exist as --kind choices; the orchestrator text may
+    # only name them on recommend-only (prohibition) lines, which the generic
+    # `unsafe` check below enforces.
+    missing_kinds = UPLOAD_KINDS - valid
+    if missing_kinds:
+        print(f"FAIL: lib.rcmd --kind lacks upload kinds: {sorted(missing_kinds)}")
+        failed = True
+
+    unsafe = unsafe_kinds(text)
     if unsafe:
         print(f"FAIL: agent auto-runs mutating/network kinds (must be recommend-only): {sorted(unsafe)}")
         print(f"      safe-to-auto-run: {sorted(SAFE_AUTORUN)}")

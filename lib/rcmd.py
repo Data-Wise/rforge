@@ -34,17 +34,27 @@ from . import tidyaudit
 from .rsnippets import (  # noqa: F401  (re-exported for callers/tests)
     r_snippet, deploy_snippet, _guard, _r_named_char, _r_version_key,
     _CHECK_ENV, _INCOMING_ENV, _CRAN_CHECKS_REGISTRY, _WIN_FN, _PDF_SKIP_RE,
+    MAC_FLAVORS,
 )
 import tempfile
+from urllib.parse import urlsplit
 
 OPTIONAL_ENGINES = {"covr", "pkgdown", "lintr", "spelling", "urlchecker", "styler",
-                    "revdepcheck", "goodpractice", "devtools", "rhub", "S7"}
+                    "revdepcheck", "goodpractice", "devtools", "rhub", "S7", "httr2"}
 INSTALL_HINT = {
     p: f'install.packages("{p}")'
     for p in ("rcmdcheck", "pkgbuild", "roxygen2", "testthat", "pkgload",
               "covr", "pkgdown", "lintr", "spelling", "urlchecker", "styler",
-              "revdepcheck", "goodpractice", "devtools", "rhub", "S7", "jsonlite")
+              "revdepcheck", "goodpractice", "devtools", "rhub", "S7", "jsonlite",
+              "httr2")
 }
+
+# macOS builder (issue #161). Both kinds are recommend-only (the submit kind
+# uploads the package to a public service) and never in the orchestrator's
+# SAFE_AUTORUN. The build plus upload can take minutes, hence the bound.
+MAC_KINDS = ("macbuilder-preview", "macbuilder")
+MAC_TIMEOUT_SECONDS = 900
+MAC_HOST = "mac.r-project.org"
 
 
 def _as_list(x) -> list:
@@ -193,6 +203,18 @@ def _classify_url_failure(item):
     return "real_403", f"403 persists on re-probe while site root returned {root_status if root else 'n/a'}"
 
 
+def _is_mac_url(url) -> bool:
+    """True only for a string https URL whose host is exactly the macOS builder."""
+    if not isinstance(url, str) or not url.startswith(f"https://{MAC_HOST}/"):
+        return False
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return False
+    return (parts.scheme == "https" and parts.netloc == MAC_HOST
+            and not any(c.isspace() or ord(c) < 32 for c in url))
+
+
 def _status_for(kind: str, raw: dict, exit_code: int) -> str:
     if raw.get("engine_missing"):
         return "error"
@@ -224,6 +246,18 @@ def _status_for(kind: str, raw: dict, exit_code: int) -> str:
         return "warn" if raw.get(_QUALITY_KEY[kind]) else "ok"
     if kind in ("winbuilder", "rhub"):
         return "dispatched" if exit_code == 0 else "error"
+    if kind == "macbuilder-preview":
+        # Preview binds the later approval: no digest, no ok.
+        digest = raw.get("digest")
+        return "ok" if (exit_code == 0 and isinstance(digest, str) and digest
+                        and isinstance(raw.get("members"), (list, str))) else "error"
+    if kind == "macbuilder":
+        # Upload is irreversible, so "dispatched" needs positive proof, never a
+        # default: exit 0, a dict with submitted is True, and a string url on the
+        # builder host. Every other shape (refusal, url [], other host, non-JSON,
+        # timeout) is an error.
+        return "dispatched" if (exit_code == 0 and raw.get("submitted") is True
+                                and _is_mac_url(raw.get("url"))) else "error"
     if kind == "revdep":
         if raw.get("broken"):
             return "error"
@@ -360,6 +394,45 @@ def normalize(kind: str, raw: dict, exit_code: int, pkg: dict | None) -> dict:
         env["winbuilder"] = {"submitted": raw.get("submitted", True),
                              "note": raw.get("note", "results emailed to the "
                                      "DESCRIPTION maintainer; check inbox")}
+    elif kind == "macbuilder-preview":
+        env["macbuilder_preview"] = {
+            "package": raw.get("package"),
+            "version": raw.get("version"),
+            "maintainer": raw.get("maintainer"),
+            "members": _as_list(raw.get("members")),
+            "digest": raw.get("digest"),
+            "algo": raw.get("algo"),
+        }
+    elif kind == "macbuilder":
+        # No default for `submitted`: absence means not submitted (unlike winbuilder).
+        url = raw.get("url")
+        env["macbuilder"] = {
+            "submitted": env["status"] == "dispatched",
+            "url": url if isinstance(url, str) and url else None,
+            "flavor": raw.get("flavor"),
+            "reason": raw.get("reason"),
+            "differing": _as_list(raw.get("differing")),
+        }
+        if env["status"] == "error" and not raw.get("engine_missing") \
+                and not raw.get("timed_out"):
+            if raw.get("submitted") is True and exit_code != 0:
+                why = (f"R exited with code {exit_code} after reporting an "
+                       "upload: the outcome is unconfirmed. Check the builder "
+                       "before resubmitting.")
+            elif raw.get("submitted") is True:
+                why = ("R reported an upload but the result had no valid "
+                       f"https://{MAC_HOST}/ URL: the outcome is unconfirmed. "
+                       "Check the builder before resubmitting.")
+            elif raw.get("reason"):
+                why = raw["reason"]
+            elif exit_code != 0:
+                why = (f"R exited with code {exit_code} without a result; no "
+                       "upload was confirmed. Read the messages, and check the "
+                       "builder if unsure before resubmitting.")
+            else:
+                why = ("The builder result was missing or malformed; no upload "
+                       "was confirmed.")
+            env["messages"] = [*env["messages"], str(why)]
     elif kind == "rhub":
         env["rhub"] = {"run_url": raw.get("run_url"),
                        "note": raw.get("note", "dispatched to GitHub Actions; "
@@ -656,7 +729,8 @@ def run(kind: str, path: str = ".", *, as_cran: bool = False, preview: bool = Fa
         platform: str = "all", platforms: list | None = None,
         preset: str | None = None, rc_mode: bool = False,
         branch: str = "gh-pages", force: bool = False,
-        tidy: bool = False, apply: bool = False) -> dict:
+        tidy: bool = False, apply: bool = False,
+        mac_flavor: str = "release", approved_digest: str | None = None) -> dict:
     """Run one engine ``kind`` against ``path``; return the normalized envelope.
 
     Threads the check ``flavor`` / ``incoming`` selectors through to ``r_snippet``;
@@ -666,12 +740,27 @@ def run(kind: str, path: str = ".", *, as_cran: bool = False, preview: bool = Fa
     ``tidy`` (kind="lint") also runs the tidyverse linter preset alongside the
     default one. ``apply`` (kind="tidydesc") writes the normalized DESCRIPTION
     to the real path instead of a scratch-dir preview.
+    ``mac_flavor`` ("release" or "devel") and ``approved_digest`` (hex) belong to
+    the macOS builder kinds (``macbuilder-preview`` previews, ``macbuilder``
+    uploads and needs the digest the user approved).
     """
     pkg = find_package(path)
     if pkg is None:
         return {"kind": kind, "status": "error", "engine_missing": [],
                 "messages": ["No DESCRIPTION found — is this an R package? "
                              "Try /rforge:detect to locate packages."]}
+    if kind in MAC_KINDS:
+        bad = None
+        if mac_flavor not in MAC_FLAVORS:
+            bad = f"mac_flavor must be one of {', '.join(MAC_FLAVORS)}, got {mac_flavor!r}."
+        elif kind == "macbuilder" and not (
+                isinstance(approved_digest, str)
+                and re.fullmatch(r"[0-9A-Fa-f]+", approved_digest)):
+            bad = ("macbuilder needs approved_digest (the hex digest shown by "
+                   "macbuilder-preview); nothing was uploaded.")
+        if bad:
+            return {"kind": kind, "status": "error", "engine_missing": [],
+                    "messages": [bad]}
     if kind == "rhub":
         # Lazy import keeps the rcmd→rhub edge off the module top (acyclic:
         # rhub imports rsnippets + lazily imports rcmd envelope helpers).
@@ -690,8 +779,12 @@ def run(kind: str, path: str = ".", *, as_cran: bool = False, preview: bool = Fa
         snippet = r_snippet(kind, path, as_cran=as_cran, preview=preview,
                             strict=strict, articles_only=articles_only, devel=devel,
                             flavor=flavor, incoming=incoming, platform=platform,
-                            tidy=tidy, apply=apply)
-        stdout, code = _invoke_r(snippet)
+                            tidy=tidy, apply=apply, mac_flavor=mac_flavor,
+                            approved_digest=approved_digest)
+        if kind in MAC_KINDS:
+            stdout, code = _invoke_r(snippet, timeout=MAC_TIMEOUT_SECONDS)
+        else:
+            stdout, code = _invoke_r(snippet)
         raw = _parse_json(stdout) if stdout.strip() else None
         output_format = "json" if raw is not None else "console_fallback"
         check_complete = kind != "check" or (raw is not None and
@@ -707,7 +800,15 @@ def run(kind: str, path: str = ".", *, as_cran: bool = False, preview: bool = Fa
                 raw.get("engine_missing") or raw.get("timed_out")):
             raw = {"messages": [*raw.get("messages", []),
                                 "Missing or malformed structured check result; check incomplete."]}
-    if code == 124 or raw.get("timed_out"):
+    if kind in MAC_KINDS and (code == 124 or raw.get("timed_out")):
+        # Keep the flag so normalize() adds no "not submitted" note: a timeout
+        # can strike after the upload was sent.
+        msg = (f"Rscript timed out after {MAC_TIMEOUT_SECONDS} s.")
+        if kind == "macbuilder":
+            msg += (" The upload may or may not have reached the builder: check "
+                    f"https://{MAC_HOST}/ before resubmitting.")
+        raw = {"messages": [msg], "timed_out": True}
+    elif code == 124 or raw.get("timed_out"):
         raw = {"messages": ["Rscript timed out — the operation took too long "
                             "(quick path bounded; long kinds are unbounded)."]}
     env = normalize(kind, raw, code, pkg)
@@ -720,7 +821,7 @@ def run(kind: str, path: str = ".", *, as_cran: bool = False, preview: bool = Fa
     for eng in env.get("engine_missing", []):
         if INSTALL_HINT.get(eng):
             env.setdefault("messages", []).append(f"Missing R package — run: {INSTALL_HINT[eng]}")
-        if eng in OPTIONAL_ENGINES and env["status"] == "error":
+        if (eng in OPTIONAL_ENGINES or kind in MAC_KINDS) and env["status"] == "error":
             env["status"] = "warn"
     return env
 
@@ -1175,7 +1276,8 @@ def main(argv: list[str] | None = None) -> int:
                     choices=["load", "document", "test", "check", "coverage", "build",
                              "install", "site", "cycle", "lint", "spell", "urlcheck", "style",
                              "winbuilder", "rhub", "revdep", "goodpractice", "cran-prep",
-                             "s7runtime", "deploy", "tidy", "tidydesc"])
+                             "s7runtime", "deploy", "tidy", "tidydesc",
+                             "macbuilder-preview", "macbuilder"])
     ap.add_argument("--path", default=".")
     ap.add_argument("--as-cran", action="store_true")
     ap.add_argument("--preview", action="store_true")
@@ -1235,7 +1337,25 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--fix", action="store_true",
                     help="tidy: auto-fix what's safe — styler + DESCRIPTION "
                          "normalization, applied to the real files (MUTATING)")
+    ap.add_argument("--mac-flavor", choices=list(MAC_FLAVORS), default=None,
+                    dest="mac_flavor",
+                    help="macbuilder-preview/macbuilder: macOS builder flavor "
+                         "(release|devel); default release")
+    ap.add_argument("--approved-digest", default=None, dest="approved_digest",
+                    help="macbuilder: hex digest shown by macbuilder-preview and "
+                         "approved by the user (REQUIRED; the upload is refused "
+                         "if the package no longer matches it)")
     ns = ap.parse_args(argv)
+    if ns.kind == "macbuilder" and not ns.approved_digest:
+        ap.error("--kind macbuilder requires --approved-digest "
+                 "(run --kind macbuilder-preview first)")
+    if ns.kind == "macbuilder-preview" and ns.approved_digest:
+        ap.error("--approved-digest applies to --kind macbuilder, not the preview")
+    if ns.kind in MAC_KINDS and ns.changed:
+        ap.error("--changed does not apply to the macOS builder kinds")
+    if ns.kind not in MAC_KINDS and (ns.mac_flavor or ns.approved_digest):
+        ap.error("--mac-flavor and --approved-digest apply only to "
+                 "--kind macbuilder-preview / macbuilder")
     if ns.kind == "cycle":
         env = _run_cycle(ns.path)
     elif ns.kind == "cran-prep":
@@ -1258,8 +1378,14 @@ def main(argv: list[str] | None = None) -> int:
                   strict=ns.strict, articles_only=ns.articles_only, devel=ns.devel,
                   flavor=ns.flavor, incoming=ns.incoming, platform=ns.platform,
                   platforms=plats, preset=ns.preset, rc_mode=ns.rc_mode,
-                  branch=ns.branch, force=ns.force, tidy=ns.tidy, apply=ns.fix)
+                  branch=ns.branch, force=ns.force, tidy=ns.tidy, apply=ns.fix,
+                  mac_flavor=ns.mac_flavor or "release",
+                  approved_digest=ns.approved_digest)
     print(json.dumps(env, indent=2))
+    if ns.kind == "macbuilder":
+        # An upload command exits 0 only on a confirmed upload; a warn
+        # (engine_missing) means nothing was sent and must not read as success.
+        return 0 if env.get("status") == "dispatched" else 1
     # "dispatched" (winbuilder/rhub) is non-error — exits 0 like "ok"/"warn"
     return 0 if env.get("status") not in ("error", "blocked") else 1
 
