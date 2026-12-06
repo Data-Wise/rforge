@@ -159,8 +159,12 @@ Restart Claude Code so the commands register, then verify with `/help` (look for
 
 ## 🆕 What's new in {{ rforge.version }}
 
-- 📣 **`/rforge:announce` drafts and checks release posts.** Drafts LinkedIn, Bluesky and Mastodon posts for an R package release and checks every claim (version, exports, "New since" items, citation, install line, length, style) against the release tag. It never posts and never writes to the package repo; `--run` and `--network` are opt-in. See [`/rforge:announce`](commands.md) and the [`announce` reference](reference/announce.md). 45 commands.
-- 🧪 **Local CI mirror.** `scripts/local-ci.sh` runs the slow CI jobs locally, and pull requests into `dev` now run Python 3.11 and 3.15 instead of all four.
+- 📋 **`/rforge:docs:check --release-docs`.** Checks release documentation for drift against the package's own version and changelog (#121). Opt-in and advisory. See [`/rforge:docs:check`](commands.md).
+- ⚡ **Faster CI.** The pytest suite runs in parallel with pytest-xdist, pushes to `dev` run as two shards on Python 3.11, and `scripts/local-ci.sh` records `.local-ci/evidence.json`.
+
+??? note "From 2.24.0"
+    - 📣 **`/rforge:announce` drafts and checks release posts.** Drafts LinkedIn, Bluesky and Mastodon posts for an R package release and checks every claim (version, exports, "New since" items, citation, install line, length, style) against the release tag. It never posts and never writes to the package repo; `--run` and `--network` are opt-in. See [`/rforge:announce`](commands.md) and the [`announce` reference](reference/announce.md). 45 commands.
+    - 🧪 **Local CI mirror.** `scripts/local-ci.sh` runs the slow CI jobs locally, and pull requests into `dev` now run Python 3.11 and 3.15 instead of all four.
 
 ??? note "From 2.23.1"
     - 🧠 **ADHD-friendly documentation site.** A documented [design system](reference/adhd-design-system.md), regrouped navigation, a "What do you want to do?" home page with a 5-minute [quickstart](quickstart.md) path, and a TL;DR, time line and next-step block on tutorials, guides and top-level pages. Docs-only: no command or flag changes.
