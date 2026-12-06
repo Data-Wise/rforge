@@ -22,6 +22,8 @@ Do not expand this adapter into website generation or a full Claude command port
 
 ## Current state (2026-11-30)
 
+**Unreleased on dev (2026-12-06, 46 commands):** `/rforge:r:cran-status` (#160, PRs #168-#173) reads CRAN's check pages, joins flavors to OS and CPU, classifies failures and diffs against a saved baseline via public `lib/cranstatus.py` over five internal `_cran*` modules; exit 0 clean or no regression, 1 failing or regression, 2 incomplete, 3 not on CRAN; `--save-baseline` never advances past a regression without `--accept`. Records: `.STATUS`, CHANGELOG `[Unreleased]`.
+
 **v2.25.0 (2026-12-01, minor, 45 commands, no command-surface change):** `/rforge:docs:check --release-docs` (#121) adds opt-in advisory release-docs drift rules via the new internal module `lib/_docrelease.py`; CI is shortened with pytest-xdist groups and two 3.11 shards on dev pushes (#158); `scripts/goal-check.sh` checks the local-first CI goals (read-only). Records: `.STATUS`, CHANGELOG `[2.25.0]`.
 
 **v2.24.0 (2026-11-30, minor, 45 commands):** `/rforge:announce` (PRs #144, #148, #149) drafts LinkedIn, Bluesky and Mastodon posts for an R package release and checks them against the release tag via the new public module `lib/announce.py` (never posts, never writes to the package repo; `--run`/`--network` opt-in; `exportPattern()` packages get MANUAL, not FAIL). `scripts/local-ci.sh` mirrors the slow CI jobs locally and PRs into `dev` run Python 3.11 + 3.15 (PR #145); it unsets `PYTEST_ADDOPTS` because a shell `-q` breaks the A2 collect step. After editing a hashed `tests/a2` file, update its sha256 in `tests/a2/required.json` (several groups pin it). Records: `.STATUS`, CHANGELOG `[2.24.0]`.
@@ -112,7 +114,7 @@ Version bumps are manual edits across **4 files**:
 After bumping, also update:
 
 - `CHANGELOG.md` — convert `[Unreleased]` to `[X.Y.Z] - YYYY-MM-DD` **before** running `version_sync.py`, which reads that heading (and the one beneath it) to stamp `mkdocs.yml` `prev_version` and `release_date`
-- `tests/a2/test_docs.py` — update the package-version literal it asserts, then run `python3 scripts/refresh_a2_manifest.py --rehash-only` to re-pin its sha256 in `tests/a2/required.json` (several groups pin it; never hand-edit the hashes)
+- `tests/a2/test_docs.py` — update the package-version literal it asserts (and `assert commands == N` after a command-count bump), then run `python3 scripts/refresh_a2_manifest.py --rehash-only` to re-pin its sha256 in `tests/a2/required.json` (several groups pin it; never hand-edit the hashes)
 - Live-version doc refs in `docs/REFCARD.md` header, `docs/README.md` (Plugin Version, Documentation Version), tree-diagram comments showing "(vX.Y.Z)" in `README.md`, `docs/index.md`, `docs/README.md`, `docs/REFCARD.md`
 - ASCII box version inside `docs/REFCARD.md` (easy to miss — the version sits between box-drawing characters)
 
