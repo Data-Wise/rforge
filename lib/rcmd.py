@@ -27,6 +27,7 @@ from pathlib import Path
 
 from . import changed
 from . import cranlint
+from . import _locale
 from . import sitelint
 from . import tidyaudit
 # Snippet builders + CRAN env constants live in lib.rsnippets (extracted v2.15.0).
@@ -1049,6 +1050,12 @@ def _run_cran_prep(path: str = ".", *, no_revdep: bool = False,
             msg = finding.get("message")
             if msg:
                 messages.append(f"[{env['kind']}] {msg}")
+
+    # Locale-collation advisory tier (#162): unlike Tier 4's metadata checks,
+    # the second row uses an isolated R process. Neither can block ready.
+    for env in (_locale.scan(path), _locale.emulate(path)):
+        stages.append(env)
+        messages.extend(f"[{env['kind']}] {msg}" for msg in env["messages"])
 
     # revdep (skip if opted out)
     if not no_revdep:
