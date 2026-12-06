@@ -72,7 +72,7 @@ revdep_env=None when no revdep check was run (package has no dependents).
 ### `run()`
 
 ```python
-def run(kind: 'str', path: 'str' = '.', *, as_cran: 'bool' = False, preview: 'bool' = False, strict: 'bool' = False, articles_only: 'bool' = False, devel: 'bool' = False, flavor: 'str | None' = None, incoming: 'bool' = False, platform: 'str' = 'all', platforms: 'list | None' = None, preset: 'str | None' = None, rc_mode: 'bool' = False, branch: 'str' = 'gh-pages', force: 'bool' = False, tidy: 'bool' = False, apply: 'bool' = False) -> 'dict'
+def run(kind: 'str', path: 'str' = '.', *, as_cran: 'bool' = False, preview: 'bool' = False, strict: 'bool' = False, articles_only: 'bool' = False, devel: 'bool' = False, flavor: 'str | None' = None, incoming: 'bool' = False, platform: 'str' = 'all', platforms: 'list | None' = None, preset: 'str | None' = None, rc_mode: 'bool' = False, branch: 'str' = 'gh-pages', force: 'bool' = False, tidy: 'bool' = False, apply: 'bool' = False, mac_flavor: 'str' = 'release', approved_digest: 'str | None' = None) -> 'dict'
 ```
 
 Run one engine ``kind`` against ``path``; return the normalized envelope.
@@ -84,6 +84,9 @@ select the R-hub dispatch; a Python-side pre-flight gate runs before any R call.
 ``tidy`` (kind="lint") also runs the tidyverse linter preset alongside the
 default one. ``apply`` (kind="tidydesc") writes the normalized DESCRIPTION
 to the real path instead of a scratch-dir preview.
+``mac_flavor`` ("release" or "devel") and ``approved_digest`` (hex) belong to
+the macOS builder kinds (``macbuilder-preview`` previews, ``macbuilder``
+uploads and needs the digest the user approved).
 
 ### `run_changed()`
 
