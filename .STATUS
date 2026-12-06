@@ -1,3 +1,12 @@
+# /rforge:r:cran-status merged to dev — 2026-12-06
+# Issue #160 closed by hand. Five internal modules (PRs #168-#172) plus the integration PR #173 (squash 4d2c554): public
+# facade lib/cranstatus.py, 46 commands, 56 tests in tests/test_cranstatus.py. Gates on the PR head: serial py3.12 full run
+# 3333 passed / 10 skipped, test-all 47/47, live medfit run (13 flavors, 3 mac ERROR, exit 1; save then diff exit 0; unknown
+# package exit 3). Unreleased: CHANGELOG [Unreleased] only, no version bump yet. Lesson: tests/a2/test_docs.py pins the command
+# count (assert commands == N) as well as the version, so a count bump needs that literal edited before --rehash-only.
+# Known flake: tests/a2/test_examples_cli.py test_partial_cli_report_thresholds fails under xdist on py3.12 (2 s R budget,
+# checked == 0); passes alone and serially.
+
 # v2.25.0 release prep — 2026-12-01
 # Minor release: /rforge:docs:check --release-docs (#121, PR #153) and CI speedups (xdist, dev-push shards; PRs #154-#158).
 
@@ -267,9 +276,9 @@
 # Still pending: fresh-session older/missing-engine handling, variadic-signature coverage.
 
 project: rforge
-updated: 2026-12-01
+updated: 2026-12-06
 status: Active
-in_progress: none. Previously: v2.23.1 released 2026-11-18 (docs-only ADHD-friendly redesign; PR #140 merge b558c8f, tag v2.23.1; tap PR #255 merged). Previously: v2.23.0 released 2026-11-17 (PR #127 merge 239e2f1, tag v2.23.0; tap PR #254 merged; #111 closed). Previously: v2.22.2 released 2026-10-31 (PR #119 merge bcbfa57, tag v2.22.2; tap PR #248 merged). v2.22.1 released (exact short-integer comparison, #105/#106; PR #108 merge 6ce4e50; tag v2.22.1; tap PR #246). v2.22.0 released (A2 --site/--run-examples). Issue #101 closed: guardian guards tested, accepted limits recorded in COVERAGE-docs-check-a2-2026-10-12.md; integer comparator fix merged (#106, issue #105 closes at release). Post-release macos-14 guardian timing flakes fixed in tests only (64bf438, 80b12b7; dev CI 662/662 on both platforms). Post-release docs merged to dev: PR #95 (evidence vs approval guide, 709d92b) and PR #102 (evidence-bounded verification tutorial section, 32ee189); both unreleased.
+in_progress: none. Unreleased on dev: /rforge:r:cran-status (#160 closed, PR #173, 46 commands). Previously: v2.23.1 released 2026-11-18 (docs-only ADHD-friendly redesign; PR #140 merge b558c8f, tag v2.23.1; tap PR #255 merged). Previously: v2.23.0 released 2026-11-17 (PR #127 merge 239e2f1, tag v2.23.0; tap PR #254 merged; #111 closed). Previously: v2.22.2 released 2026-10-31 (PR #119 merge bcbfa57, tag v2.22.2; tap PR #248 merged). v2.22.1 released (exact short-integer comparison, #105/#106; PR #108 merge 6ce4e50; tag v2.22.1; tap PR #246). v2.22.0 released (A2 --site/--run-examples). Issue #101 closed: guardian guards tested, accepted limits recorded in COVERAGE-docs-check-a2-2026-10-12.md; integer comparator fix merged (#106, issue #105 closes at release). Post-release macos-14 guardian timing flakes fixed in tests only (64bf438, 80b12b7; dev CI 662/662 on both platforms). Post-release docs merged to dev: PR #95 (evidence vs approval guide, 709d92b) and PR #102 (evidence-bounded verification tutorial section, 32ee189); both unreleased.
   (1) #84 fix MERGED to dev 2026-10-11 as PR #85 (squash 99b4171; CI 5/5 green). #84 stays
   open until release (a feature→dev merge does not auto-close it). Follow-up PR #86 MERGED (squash f7036b4): a Codex
   adversarial review found #85 stopped /rforge:finish adding `version:` to a .STATUS that lacks one; fixed via
