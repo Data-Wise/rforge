@@ -74,17 +74,20 @@ Every generated file has, directly after its closing frontmatter `---` (frontmat
 
 `<!-- rforge-harness: template=<id> version=<n> body-sha256=<hex> -->`
 
-`body-sha256` hashes the file body below that line. Update rule: `setup` rewrites a generated file only if the stored
-hash equals the hash of the current body (no hand edit); otherwise it reports `EDITED` with a 3-way diff
+`body-sha256` is the SHA-256 of the entire file with that one header line removed and line endings normalized to LF,
+so an edit to the frontmatter (for example `description:`) counts as a hand edit. Update rule: `setup` rewrites a generated file only if the stored
+hash equals the hash of the current body (no hand edit anywhere in the file); otherwise it reports `EDITED` with a 3-way diff
 (last-template render, current file, new render) and leaves the file. A file in a target path with no header is
 `FOREIGN`: untouched and listed.
 
 ### 3.3 Runtime blocks
 
-Templates mark runtime-specific text with `<!-- rforge-block: claude-only -->` ... `<!-- /rforge-block -->` and
-`codex-only` likewise; unmarked text is shared. Rendering removes the other runtime's blocks and keeps the markers
-around the retained ones, so `review` can normalize a Claude/Codex pair: delete marked blocks and the `description:`
-line, diff, and expect no output. This is medfit's D-D policy made mechanical.
+Templates mark runtime-specific text with `<!-- claude-only:start -->` ... `<!-- claude-only:end -->` and
+`<!-- codex-only:start -->` ... `<!-- codex-only:end -->` (the grammar medfit's Codex copy already uses); unmarked text is
+shared. Rendering removes the other runtime's blocks and keeps the markers around the retained ones. Two separate
+checks use them: `runtime-block` (a copy contains only its own runtime's blocks, markers are balanced and not nested)
+and `runtime-drift` (normalize a Claude/Codex pair by deleting all marked blocks, the `description:` line and the
+generated header line, then diff; expect no output). This is medfit's D-D policy made mechanical.
 
 ### 3.4 `.rforge.yaml` `harness:` block
 
@@ -137,16 +140,18 @@ Each finding has `id`, `severity` (`error`, `warn`, `info`), `path`, `message`. 
 | `home-path` | error | no absolute home path in any harness file or the pointer region |
 | `template-drift` | warn (info when the file has no header) | stored hash differs from the body (hand edit), or template version is behind rforge's |
 | `foreign` | info | a file in target paths with no header |
-| `record-drift` | warn | the pointer's change table lacks a row for a commit that touched harness paths (matched by PR number or short hash); the plan-directory pointer names a plan that does not exist or is marked complete |
+| `record-drift` | warn | the pointer's change table lacks a row for a first-parent commit on `base_branch` (fall back to `HEAD`) that touched harness paths, excluding commits that touch only the pointer files; matched by PR number in the subject or by short hash, one row per PR or squash commit; the plan-directory pointer names a plan that does not exist or is marked complete |
 | `runtime-drift` | error | normalized `.claude` and `.agents` skill pairs differ outside the allowed blocks |
-| `contract` | error | a stage file lacks the `Source:`/`Verdict:` text, or the orchestrator lacks the Phase 5 stale check, the leak scan, the triage phase or the entry-point directive |
+| `contract` | error (`warn` on a headerless legacy file) | each named section (heading) of a stage file or the orchestrator contains the promised text outside code fences and HTML comments and not negated; a stage file lacks the `Source:`/`Verdict:` text, or the orchestrator lacks the Phase 5 stale check, the leak scan, the triage phase or the entry-point directive |
 | `push-authority` | error | the rendered push rule per runtime disagrees with `harness.push_authority` (for example a Codex copy that never asks while `codex: ask`) |
 | `slot-unfilled` | warn | a slot file still has `TODO(rforge-harness)` |
 | `ignore-entries` | warn | `.gitignore` or `.Rbuildignore` entries missing |
-| `block-missing` | error | `harness:` block absent or invalid (unknown profile, unknown runtime, bad enum) |
+| `block-missing` | error when any generated file (one with a header) exists or the block is present but invalid (unknown profile, unknown runtime, bad enum, path escaping the package); `info` (`legacy-harness`) when a harness exists with no header and no block | block validity |
+| `runtime-block` | error | a runtime copy holds the other runtime's block, or markers are unbalanced or nested |
 
-A package with no harness is not an error: `review` reports `kind: harness`, `status: none`, and the plan `setup`
-would apply. If a required file cannot be read, the text report ends `INCOMPLETE` (never "no findings"); if nothing was
+A package with no harness is not an error: `review` reports `kind: harness`, `status: none` and names `setup` as the next
+step (the full plan is `setup`'s output). A hand-written harness with no headers and no block (medfit today) is *legacy*:
+`block-missing` is `info`, `push-authority` is skipped, `contract` findings are `warn`, template findings are `info`. If a required file cannot be read, the text report ends `INCOMPLETE` (never "no findings"); if nothing was
 inspected, `NOT AUDITED`. `--fail-on` (none, warn or error) sets the exit code; `--eco` runs the review over the packages
 discovery finds under the path (read-only, one envelope each plus a summary table).
 
@@ -162,14 +167,17 @@ is weaker than the harness's own final-gates contract (medfit F11). These never 
 `setup [path] [--profile core|stats] [--runtimes claude,codex] [--new] [--adopt FILE] [--reason TEXT] [--write] [--format text|json]`
 
 1. Read `DESCRIPTION` (must exist) and `.rforge.yaml`; resolve parameters (an existing block wins, flags fill gaps).
-2. Refuse (nonzero, no writes) if any harness target path has uncommitted changes (`git status --porcelain` on those
-   paths), if the path is not an R package, or if rendering would write a `home-path`.
+2. Refuse (nonzero, no writes) if the path is not an R package, if rendering would write a `home-path`, if a target
+   resolves (after `realpath`) outside the package or is a symlink, or if a target path is dirty or ignored-but-present
+   (`git status --porcelain --ignored` on those paths) with content that differs from what setup would write. A dirty
+   target identical to the planned content is `SKIP`, so a second run after an uncommitted first run is idempotent.
+   Containment and dirtiness are re-checked immediately before each write.
 3. Build the plan: `CREATE`, `UPDATE` (hash matches), `EDITED` (hash differs, reported only), `FOREIGN`, `SKIP`
    (identical). `--new` defaults the profile to `core` and prints the three things a person must do next: fill the
    slots, review the `.rforge.yaml` block, commit.
-4. Without `--write`, print the plan and stop. With `--write`, apply it, append one row to the pointer's change table
-   (`Date | Change | Target | Reason`; `--reason` is required with `--write`), then run `review` on the result and report
-   its findings (expected: `slot-unfilled` warnings only).
+4. Without `--write`, print the plan and stop. With `--write`, apply it; append one row to the pointer's change table
+   (`Date | Change | Target | Reason`) only when the plan has at least one `CREATE` or `UPDATE` (`--reason` is required
+   then); then run `review` on the result and report its findings (expected: `slot-unfilled` warnings only).
 5. `--adopt FILE` adds a header to one foreign file whose content equals a template render, otherwise refuses.
 6. Idempotent: a second `setup --write` reports all `SKIP`.
 
@@ -182,16 +190,19 @@ Docs: `docs/reference/harness.md` (generated), `docs/guides/harness.md`, `docs/c
 
 ## 4. Acceptance criteria (feature level)
 
-1. `review` on a path with no harness returns `status: none` and exits 0; on the medfit snapshot returns no `error`
-   finding (template findings are `info`).
+1. `review` on a path with no harness returns `status: none` and exits 0; on the medfit snapshot (legacy: no block, no
+   headers, `codex-only:start/end` markers) returns no `error` finding, and a planted contract defect adds a `contract`
+   finding that the clean snapshot lacks.
 2. `setup` dry-run writes nothing (tree byte-identical afterwards) and prints the plan.
 3. `setup --write --profile core` on a bare package fixture creates exactly the `core` files, ignore lines and block, and
    an immediate `review --fail-on error` exits 0.
-4. A second `setup --write` makes no change.
+4. A second `setup --write`, committed or not, makes no change and appends no history row.
 5. A hand-edited generated file is reported `EDITED` and left byte-identical; `review` reports `template-drift`.
 6. A foreign file is never modified by `setup`; `--adopt` on a non-matching file refuses.
-7. `setup` refuses on uncommitted changes in a target path and on a render that would contain a home path.
-8. Every gating check in 3.6 fails a test when its defect is planted, and passes on the clean render.
+7. `setup` refuses on a differing dirty or ignored target, on a symlink or path escaping the package, and on a render that
+   would contain a home path.
+8. Every gating check in 3.6 fails a test when its defect is planted (the expected finding set is asserted in full), and
+   passes on the clean render.
 9. `.claude` and `.agents` copies of a rendered package differ only inside marked blocks and the `description:` line.
 10. `push_authority` defaults to `ask`; `standing` renders the medfit rule; a mismatch is a `push-authority` error.
 11. No file written by `setup`, and no report, contains an absolute home path (scanned on all fixtures).
