@@ -88,6 +88,7 @@ The slash commands below are for Claude Code.
 │    /rforge:r:cran-prep    Full CRAN gate + strict passes + cran-comments.md │
 │    /rforge:r:submit       Pre-release of tarball + CRAN submit handoff      │
 │    /rforge:r:cran-status  CRAN check results per OS/CPU + baseline diff     │
+│    /rforge:r:macbuilder   Upload to macOS builder after confirm — async     │
 │                                                                             │
 │  CRAN-INCOMING STRICT (v2.3.0)                                              │
 │    r:check --strict       Both Suggests-withholding flavor passes           │
@@ -149,7 +150,7 @@ recognizes the intent and runs the read-only analyses, then synthesizes one summ
 | ECOSYSTEM_HEALTH | "status / overview" | status · discovery · deps |
 
 🔒 **Safety:** writes/network are **recommend-only** — `document`, `style`, `build`,
-`cran-prep`, `submit`, `winbuilder`, `rhub`, `urlcheck`, `revdep`, `deps-sync --write`
+`cran-prep`, `submit`, `winbuilder`, `rhub`, `macbuilder`, `urlcheck`, `revdep`, `deps-sync --write`
 are named and handed back to you, never auto-run.
 
 ---

@@ -87,7 +87,9 @@ principle.
 - CRAN/GitHub handoff: `/rforge:r:submit` (and `--promote`, `--universe`)
 - External uploads / network: `/rforge:r:winbuilder`, `/rforge:r:rhub`,
   `/rforge:r:urlcheck`, `/rforge:r:cran-status` (a network read of CRAN's check
-  pages; `--save-baseline` writes a snapshot file)
+  pages; `--save-baseline` writes a snapshot file), `/rforge:r:macbuilder`
+  (uploads the package source to a public service; needs a preview and the
+  user's explicit yes in the conversation, so never run it yourself)
 - Reverse-dependency runs (heavy/external): `/rforge:r:revdep`
 - Dependency patch writes: `/rforge:r:deps-sync --write`
 - Site deploy (MUTATING + NETWORK — pushes to a remote branch via

@@ -23,6 +23,32 @@ def _guard(pkg_name: str, body: str) -> str:
     )
 
 
+def _guard_all(pkg_names: list, body: str) -> str:
+    """Prefix that emits engine_missing JSON naming EVERY absent package.
+
+    Unlike ``_guard`` (one engine plus jsonlite) this takes the full list, so a
+    caller that needs several R packages (the macbuilder kinds need devtools,
+    httr2 and jsonlite) gets one ``{"engine_missing":[...]}`` line listing each
+    missing one. The line is written with plain ``cat`` (jsonlite may be the
+    missing package) and the script exits 0 before running ``body``.
+    """
+    names = ", ".join(f'"{n}"' for n in pkg_names)
+    return (
+        f'.rf_pkgs <- c({names}); '
+        '.rf_miss <- .rf_pkgs[!vapply(.rf_pkgs, requireNamespace, logical(1), '
+        'quietly=TRUE)]; '
+        'if (length(.rf_miss)) {'
+        'cat(paste0(\'{"engine_missing":[\', '
+        'paste0(\'"\', .rf_miss, \'"\', collapse=","), \']}\')); quit(status=0)}; '
+        + body
+    )
+
+
+# Macbuilder (issue #161): the R functions live in lib/r/macbuilder.R.
+MAC_FLAVORS = ("release", "devel")
+MAC_ENGINES = ["devtools", "httr2", "jsonlite"]
+
+
 # CRAN-incoming `_R_CHECK_*` env bundles for the strict check flavors.
 #
 # Each maps to a named-character `env=` vector passed straight into
@@ -106,7 +132,8 @@ def r_snippet(kind: str, path: str, *, as_cran: bool = False, preview: bool = Fa
               devel: bool = False, flavor: str | None = None,
               incoming: bool = False, platform: str = "all",
               platforms: list | None = None, rc_mode: bool = False,
-              tidy: bool = False, apply: bool = False) -> str:
+              tidy: bool = False, apply: bool = False,
+              mac_flavor: str = "release", approved_digest: str | None = None) -> str:
     """Build the R one-liner for engine ``kind``, emitting JSON on stdout.
 
     For ``kind="check"``, ``flavor`` in {None, "depends", "suggests"} selects a
@@ -373,6 +400,27 @@ def r_snippet(kind: str, path: str, *, as_cran: bool = False, preview: bool = Fa
             'error=function(e) list(messages=paste('
             '"s7runtime load/introspection failed:", conditionMessage(e)))); '
             'cat(jsonlite::toJSON(res, auto_unbox=TRUE, null="list"))')
+    if kind in ("macbuilder-preview", "macbuilder"):
+        # lib/r/macbuilder.R owns every upload-side safeguard (build once, hash the
+        # tarball, re-verify the digest at upload time, quiet handling). This
+        # branch only source()s it, calls one function and prints one JSON line
+        # last (a build log may precede it; rcmd._parse_json takes the last
+        # parseable line). It never passes quiet = TRUE and never calls
+        # devtools::check_mac_* itself.
+        script = json.dumps(str(Path(__file__).parent / "r" / "macbuilder.R"))
+        if kind == "macbuilder-preview":
+            call = f"mac_preview({p})"
+        else:
+            if mac_flavor not in MAC_FLAVORS:
+                raise ValueError(f"unknown mac_flavor: {mac_flavor!r}")
+            if not isinstance(approved_digest, str) or not re.fullmatch(
+                    r"[0-9A-Fa-f]+", approved_digest):
+                raise ValueError("approved_digest must be a hex string")
+            call = (f"mac_submit({p}, {json.dumps(mac_flavor)}, "
+                    f"{json.dumps(approved_digest)})")
+        return _guard_all(MAC_ENGINES,
+            f'source({script}); '
+            f'cat(jsonlite::toJSON({call}, auto_unbox = TRUE, null = "list"))')
     raise ValueError(f"unknown kind: {kind}")
 
 
