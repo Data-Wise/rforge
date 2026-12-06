@@ -34,6 +34,16 @@ def test_classify_maps_known_check_names(name, output, expected):
     assert cc.classify(name, output) == expected
 
 
+@pytest.mark.parametrize("name, expected", [
+    ("examples with --run-donttest", "examples"),
+    ("package vignettes in 'inst/doc'", "vignettes"),
+    ("checking\xa0tests ...", "tests"),
+    ("for unstated dependencies in examples", "other"),
+])
+def test_classify_prefix_and_whitespace_edges(name, expected):
+    assert cc.classify(name) == expected
+
+
 def test_classify_install_from_output_when_name_differs():
     assert cc.classify("package dependencies", "Installation failed.\n") == "install"
 
@@ -85,6 +95,17 @@ def test_classify_row_first_failing_entry_breaks_ties():
     assert cc.classify_row(row)["class"] == "examples"
 
 
+def test_classify_row_passes_over_unnamed_failing_entry():
+    row = _row("r-devel-windows-x86_64", "ERROR", checks=[
+        {"check": "", "result": "FAIL", "output": ""},
+        {"check": "tests", "result": "ERROR", "output": ""}])
+    assert cc.classify_row(row)["class"] == "tests"
+
+
+def test_classify_row_non_dict_row_fails_closed():
+    assert cc.classify_row(None) == {"class": "unclassified"}
+
+
 @pytest.mark.parametrize("checks", [None, [], "garbage", [None, "x"],
                                     [{"check": "Rd files", "result": "NOTE", "output": ""}],
                                     [{"check": "", "result": "ERROR", "output": ""}]])
@@ -117,6 +138,9 @@ def test_classify_row_does_not_mutate_input():
     out = cc.classify_row(row)
     assert row == before
     assert out is not row
+    out["checks"].append({"check": "examples", "result": "ERROR", "output": ""})
+    out["checks"][0]["class"] = "tests"
+    assert row == before
 
 
 # --- slow_flags -----------------------------------------------------------
@@ -161,6 +185,21 @@ def test_slow_flags_lone_row_never_flagged():
 
 def test_slow_flags_zero_minimum_never_divides():
     rows = [_row("lin-a", t_check=0.0), _row("lin-b", t_check=500.0)]
+    assert cc.slow_flags(rows) == set()
+
+
+def test_slow_flags_nonpositive_time_does_not_hide_group():
+    rows = [_row("mac-zero", os_type="macOS", t_check=0.0),
+            _row("mac-neg", os_type="macOS", t_check=-1.0),
+            _row("mac-arm", os_type="macOS", t_check=93.0),
+            _row("mac-x86", os_type="macOS", t_check=877.0)]
+    assert cc.slow_flags(rows) == {"mac-x86"}
+
+
+def test_slow_flags_skips_not_rechecked_rows():
+    rows = [_row("win-stale", os_type="Windows", t_check=50.0, state="not-rechecked"),
+            _row("win-a", os_type="Windows", t_check=220.0),
+            _row("win-b", os_type="Windows", t_check=230.0)]
     assert cc.slow_flags(rows) == set()
 
 
