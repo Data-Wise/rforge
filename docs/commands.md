@@ -22,7 +22,7 @@ Pick the family, then the command. Each family starts with a one-line TL;DR.
 | [Health Checks](#health-checks) | [`health`](#rforgehealth) · [`r:check`](#rforgercheck) |
 | [R Development Cycle](#r-development-cycle) | [`r:load`](#rforgerload) · [`r:document`](#rforgerdocument) · [`r:test`](#rforgertest) · [`r:coverage`](#rforgercoverage) · [`r:build`](#rforgerbuild) · [`r:install`](#rforgerinstall) · [`r:site`](#rforgersite) · [`r:cycle`](#rforgercycle) |
 | [R Quality](#r-quality) | [`r:lint`](#rforgerlint) · [`r:tidy`](#rforgertidy) · [`r:s7-review`](#rforgers7-review) · [`r:spell`](#rforgerspell) · [`r:urlcheck`](#rforgerurlcheck) · [`r:style`](#rforgerstyle) |
-| [CRAN Submission](#cran-submission) | [`r:revdep`](#rforgerrevdep) · [`r:goodpractice`](#rforgergoodpractice) · [`r:winbuilder`](#rforgerwinbuilder) · [`r:rhub`](#rforgerrhub) · [`r:cran-prep`](#rforgercran-prep) · [`r:submit`](#rforgersubmit) · [`r:cran-status`](#rforgercran-status) |
+| [CRAN Submission](#cran-submission) | [`r:revdep`](#rforgerrevdep) · [`r:goodpractice`](#rforgergoodpractice) · [`r:winbuilder`](#rforgerwinbuilder) · [`r:rhub`](#rforgerrhub) · [`r:cran-prep`](#rforgercran-prep) · [`r:submit`](#rforgersubmit) · [`r:cran-status`](#rforgercran-status) · [`r:macbuilder`](#rforgermacbuilder) |
 | [R Authoring](#r-authoring) | [`r:use-test`](#rforgeruse-test) · [`r:use-package`](#rforgeruse-package) · [`r:use-vignette`](#rforgeruse-vignette) · [`r:use-data`](#rforgeruse-data) · [`r:use-citation`](#rforgeruse-citation) |
 
 Looking for something else? [By time budget](#by-time-budget), [by use case](#by-use-case) and [global flags](#global-flags) are at the bottom of the page.
@@ -37,7 +37,7 @@ Looking for something else? [By time budget](#by-time-budget), [by use case](#by
 - [Health Checks](#health-checks) (2 commands)
 - [R Development Cycle](#r-development-cycle) (8 commands)
 - [R Quality](#r-quality) (6 commands)
-- [CRAN Submission](#cran-submission) (7 commands)
+- [CRAN Submission](#cran-submission) (8 commands)
 - [R Authoring](#r-authoring) (5 commands)
 
 ---
@@ -1677,6 +1677,51 @@ saved baseline. Network read only: it never writes to the package repo and never
 **CLI:** `python3 -m lib.cranstatus [--package NAME] [--baseline [FILE]] [--save-baseline [--accept]] [--format text|json]`
 
 **Related commands:** `/rforge:r:check`, `/rforge:r:rhub`, `/rforge:r:winbuilder`, `/rforge:r:submit`
+
+---
+
+### /rforge:r:macbuilder
+
+Submit the package to CRAN's macOS builder after a preview and an explicit confirmation. Network and upload: it sends
+the package source to a public service, so it never runs without your yes.
+
+**Usage:**
+
+```bash
+/rforge:r:macbuilder [package] [--release | --devel]
+```
+
+**Parameters:**
+
+| Flag | Required | What it does |
+|---|---|---|
+| `package` | no | Package directory (default: current directory; must be a directory, not a `.tar.gz`) |
+| `--release` | no | Submit to the R-release builder (the default) |
+| `--devel` | no | Submit to the R-devel builder; mutually exclusive with `--release` |
+
+**Examples:**
+
+```bash
+# Preview, confirm, then submit to the R-release builder
+/rforge:r:macbuilder
+
+# The same against R-devel
+/rforge:r:macbuilder --devel
+```
+
+**Executes:**
+
+- Preview: `python3 -m lib.rcmd --kind macbuilder-preview --path <P>` builds the tarball once and prints the package, version, maintainer, member listing and a manifest digest (read-only except a temporary tarball)
+- Confirmation: Claude shows the preview and the public-exposure notice, then asks for an explicit yes naming package, version and maintainer; there is no bypass flag
+- Submit: `python3 -m lib.rcmd --kind macbuilder --path <P> --mac-flavor <release|devel> --approved-digest <D>` re-checks the tarball about to be uploaded against the previewed digest at the moment of upload and refuses on any difference; nothing is sent in that case
+- Result: status `dispatched` only when the upload happened and a `https://mac.r-project.org/` URL came back; the URL is printed first, never hidden
+- The builder exposes uploaded files to anyone who knows or guesses the job directory; the manual is built too, so LaTeX is required
+- Needs `devtools`, `httr2` and `jsonlite`; a missing one reports a warning with the install hint
+- V1 does not poll or classify the result: a pass is weak evidence for older macOS, so run `/rforge:r:cran-status` to see which OS and CPU CRAN's failing flavors use, and read the OS the builder's own log reports
+
+**CLI:** `python3 -m lib.rcmd --kind macbuilder-preview|macbuilder --path P [--mac-flavor release|devel] [--approved-digest D]`
+
+**Related commands:** `/rforge:r:cran-status`, `/rforge:r:winbuilder`, `/rforge:r:rhub`, `/rforge:r:cran-prep`
 
 ---
 

@@ -23,7 +23,7 @@ Do not expand this adapter into website generation or a full Claude command port
 
 ## Current state (2026-11-30)
 
-**Unreleased on dev (2026-12-06, 46 commands):** `/rforge:r:cran-status` (#160, PRs #168-#173) reads CRAN's check pages, joins flavors to OS and CPU, classifies failures and diffs against a saved baseline via public `lib/cranstatus.py` over five internal `_cran*` modules; exit 0 clean or no regression, 1 failing or regression, 2 incomplete, 3 not on CRAN; `--save-baseline` never advances past a regression without `--accept`. Records: `.STATUS`, CHANGELOG `[Unreleased]`.
+**Unreleased on dev (2026-12-06, 47 commands):** `/rforge:r:macbuilder` (#161) submits to CRAN's macOS builder only after a preview and an explicit yes, bound to a manifest digest re-verified at upload; never auto-run. `/rforge:r:cran-status` (#160, PRs #168-#173) reads CRAN's check pages, joins flavors to OS and CPU, classifies failures and diffs against a saved baseline via public `lib/cranstatus.py` over five internal `_cran*` modules; exit 0 clean or no regression, 1 failing or regression, 2 incomplete, 3 not on CRAN; `--save-baseline` never advances past a regression without `--accept`. Records: `.STATUS`, CHANGELOG `[Unreleased]`.
 
 **v2.25.0 (2026-12-01, minor, 45 commands, no command-surface change):** `/rforge:docs:check --release-docs` (#121) adds opt-in advisory release-docs drift rules via the new internal module `lib/_docrelease.py`; CI is shortened with pytest-xdist groups and two 3.11 shards on dev pushes (#158); `scripts/goal-check.sh` checks the local-first CI goals (read-only). Records: `.STATUS`, CHANGELOG `[2.25.0]`.
 
@@ -154,7 +154,7 @@ The `lib/` directory is a Python package (has `__init__.py`). Modules use relati
 - **Auto-generated reference docs**: `docs/reference/{discovery,deps,status,init,rcmd,cranlint,deps_sync,ghrelease,runiverse,s7review,changed,scaffold}.md` are produced by `scripts/gen_lib_reference.py`
 - **CI gate**: `scripts/gen_lib_reference.py --check` compares regenerated output against committed files; any drift fails CI
 
-## Command-file conventions (all 46 commands)
+## Command-file conventions (all 47 commands)
 
 Every `commands/*.md` has structured frontmatter:
 
