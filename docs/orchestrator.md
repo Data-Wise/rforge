@@ -34,7 +34,7 @@ flowchart TD
 
 ### Step 1 — Recognize the intent
 
-The agent maps your request to exactly one of seven intents:
+The agent maps your request to exactly one of eight intents:
 
 | Intent | You say something like… |
 |--------|--------------------------|
@@ -45,6 +45,7 @@ The agent maps your request to exactly one of seven intents:
 | **QUALITY** | "coverage", "lint", "spelling", "code quality" |
 | **CRAN_READINESS** | "is this CRAN-ready", "prep for CRAN" |
 | **ECOSYSTEM_HEALTH** | "status", "health", "overview" |
+| **DOCS_AUDIT** | "docs", "documentation", "readme", "vignette", "docs drift" |
 
 If your request is ambiguous, the agent states its best-guess intent and the exact
 commands it will run **before** running them.
@@ -64,6 +65,9 @@ synthesis step can parse them; `rcmd`/`cranlint` emit JSON unconditionally.
 | QUALITY | `lib.rcmd --kind coverage` · `lib.rcmd --kind lint` · `lib.rcmd --kind spell` |
 | CRAN_READINESS | `lib.rcmd --kind check` · `lib.cranlint` · `lib.runiverse --format json` |
 | ECOSYSTEM_HEALTH | `lib.status --format json` · `lib.discovery --format json` · `lib.deps --format json` |
+| DOCS_AUDIT | `lib.docaudit --format json` |
+
+`lib.docaudit` (the DOCS_AUDIT row) is static and read-only: the agent runs only the default invocation, optionally with `--eco`. Its `info` findings need `--detailed`, and `status: warn` can hide an `error`, so read `max_severity`.
 
 ### Step 3 — The safety boundary (recommend-only)
 
@@ -76,7 +80,7 @@ synthesis step can parse them; `rcmd`/`cranlint` emit JSON unconditionally.
 | Regenerate / format / build | `/rforge:r:document`, `/rforge:r:style`, `/rforge:r:build`, `/rforge:r:install`, `/rforge:r:site`, `/rforge:r:cycle` |
 | CRAN gate (writes `cran-comments.md`) | `/rforge:r:cran-prep` |
 | CRAN / GitHub handoff | `/rforge:r:submit` (`--promote`, `--universe`) |
-| External uploads / network | `/rforge:r:winbuilder`, `/rforge:r:rhub`, `/rforge:r:urlcheck` |
+| External uploads / network | `/rforge:r:winbuilder`, `/rforge:r:rhub`, `/rforge:r:macbuilder` (uploads the package to a public service), `/rforge:r:urlcheck`, `/rforge:r:cran-status` (a network read of CRAN's check pages; `--save-baseline` writes a snapshot file) |
 | Reverse-dependency (heavy/external) | `/rforge:r:revdep` |
 | Dependency patch writes | `/rforge:r:deps-sync --write` |
 

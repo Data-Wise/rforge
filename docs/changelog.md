@@ -13,6 +13,15 @@ The full changelog lives in the repository:
 
 ---
 
+## 2.25.0 — 2026-12-01
+
+Adds `/rforge:docs:check --release-docs`, an opt-in check that reports release documentation
+drifting from the package's own version and changelog (#121). CI is faster: pytest runs in
+parallel with pytest-xdist, pushes to `dev` run as two shards on Python 3.11, and
+`scripts/local-ci.sh` writes `.local-ci/evidence.json`. 45 commands.
+
+---
+
 ## 2.24.0 — 2026-11-30
 
 Adds `/rforge:announce`, which drafts LinkedIn, Bluesky and Mastodon posts for an R package

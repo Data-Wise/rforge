@@ -74,6 +74,8 @@ Handy one-line descriptions grouped by purpose.
 | `/rforge:r:rhub` | Dispatch multi-platform check |
 | `/rforge:r:revdep` | Run reverse-dependency checks |
 | `/rforge:r:submit` | GitHub pre-release + CRAN handoff |
+| `/rforge:r:macbuilder` | Submit to the macOS builder after a preview and your yes; shows the result URL |
+| `/rforge:r:cran-status` | Read CRAN's check results per OS and CPU; diff against a saved baseline |
 
 ## S7 review
 
@@ -96,6 +98,7 @@ Handy one-line descriptions grouped by purpose.
 | Command | What it does |
 |---------|-------------|
 | `/rforge:docs:check` | Audit README/vignette calls and signatures against the exports |
+| `/rforge:announce` | Draft release posts and check every claim against the release tag (never posts) |
 | `/rforge:r:site` | Build the pkgdown site; `--check-leaks` lints the render surface, `--deploy` is recommend-only |
 
 ## Ecosystem

@@ -1907,10 +1907,11 @@ Scaffold `inst/CITATION` from `DESCRIPTION`: parses `Title`, `Authors@R` (or fal
 | Time | Commands |
 |------|----------|
 | <10s | `status`, `quick`, `detect`, `deps` (visual), `next`, `r:s7-review`, `r:use-test`/`r:use-package`/`r:use-vignette`/`r:use-data`/`r:use-citation` (dry-run) |
-| <30s | `analyze` (default), `cascade`, `impact`, `docs:check` |
+| <30s | `analyze` (default), `cascade`, `impact`, `docs:check`, `r:cran-status` (network read) |
 | <1min | `r:load`, `r:document`, `r:lint`, `r:spell`, `r:urlcheck`, `r:style` |
 | <2min | `analyze` (debug/optimize), `r:test`, `r:coverage`, `r:build`, `r:install` |
 | <5min | `thorough`, `analyze` (release), `r:check`, `r:site`, `r:cycle` |
+| Async | `r:winbuilder`, `r:rhub`, `r:macbuilder` return at once; results arrive by email, the Actions tab, or a result URL |
 
 ### By Use Case
 
@@ -1945,6 +1946,11 @@ Scaffold `inst/CITATION` from `DESCRIPTION`: parses `Title`, `Authors@R` (or fal
 - `/rforge:r:check` - R CMD check execution
 - `/rforge:r:build` - Build source tarball
 - `/rforge:r:site` - Build pkgdown website
+- `/rforge:r:cran-prep` - Full CRAN readiness gate
+- `/rforge:r:winbuilder`, `/rforge:r:rhub`, `/rforge:r:macbuilder` - Remote platform checks (async)
+- `/rforge:r:submit` - Pre-release and CRAN handoff
+- `/rforge:r:cran-status` - Read CRAN's results after submission
+- `/rforge:announce` - Draft release posts
 
 **Ecosystem Management:**
 - `/rforge:detect` - Understand structure
