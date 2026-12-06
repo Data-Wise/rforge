@@ -60,7 +60,7 @@ extra:
     version: "2.25.0"
     prev_version: "2.24.0"
     release_date: "2026-12-01"
-    command_count: 45
+    command_count: 46
 
 plugins:
   - search
@@ -166,6 +166,7 @@ nav:
       - tidyaudit: reference/tidyaudit.md
       - docaudit: reference/docaudit.md
       - announce: reference/announce.md
+      - cranstatus: reference/cranstatus.md
       - s7review: reference/s7review.md
       - changed: reference/changed.md
     - "API: build and ship":

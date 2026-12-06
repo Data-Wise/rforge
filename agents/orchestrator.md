@@ -86,7 +86,8 @@ principle.
 - CRAN gate (writes `cran-comments.md`, runs `document`): `/rforge:r:cran-prep`
 - CRAN/GitHub handoff: `/rforge:r:submit` (and `--promote`, `--universe`)
 - External uploads / network: `/rforge:r:winbuilder`, `/rforge:r:rhub`,
-  `/rforge:r:urlcheck`
+  `/rforge:r:urlcheck`, `/rforge:r:cran-status` (a network read of CRAN's check
+  pages; `--save-baseline` writes a snapshot file)
 - Reverse-dependency runs (heavy/external): `/rforge:r:revdep`
 - Dependency patch writes: `/rforge:r:deps-sync --write`
 - Site deploy (MUTATING + NETWORK — pushes to a remote branch via

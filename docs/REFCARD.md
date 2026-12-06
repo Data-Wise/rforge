@@ -87,6 +87,7 @@ The slash commands below are for Claude Code.
 │    /rforge:r:rhub         Multi-platform checks via R-hub v2 — async        │
 │    /rforge:r:cran-prep    Full CRAN gate + strict passes + cran-comments.md │
 │    /rforge:r:submit       Pre-release of tarball + CRAN submit handoff      │
+│    /rforge:r:cran-status  CRAN check results per OS/CPU + baseline diff     │
 │                                                                             │
 │  CRAN-INCOMING STRICT (v2.3.0)                                              │
 │    r:check --strict       Both Suggests-withholding flavor passes           │

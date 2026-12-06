@@ -120,6 +120,7 @@ PUBLIC_MODULES=(
     lib.sitelint
     lib.docaudit
     lib.announce
+    lib.cranstatus
 )
 
 for mod in "${PUBLIC_MODULES[@]}"; do
