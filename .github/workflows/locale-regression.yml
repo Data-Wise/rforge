@@ -26,7 +26,7 @@ jobs:
         with:
           use-public-rspm: true
       - run: python -m pip install 'pytest==8.4.2'
-      - run: Rscript --vanilla -e 'p <- c("testthat", "pkgload", "jsonlite"); install.packages(p); stopifnot(all(vapply(p, requireNamespace, logical(1), quietly=TRUE)))'
+      - run: Rscript --vanilla -e 'p <- c("testthat", "pkgload", "jsonlite"); install.packages(p, repos=Sys.getenv("RSPM", unset="https://cloud.r-project.org")); stopifnot(all(vapply(p, requireNamespace, logical(1), quietly=TRUE)))'
       - name: Prove both failing fixtures and the guarded control
         env:
           RFORGE_E2E: '1'
@@ -58,7 +58,7 @@ jobs:
           use-public-rspm: true
       - run: python -m pip install 'pytest==8.4.2'
       - name: Install medfit imports and test engines
-        run: Rscript --vanilla -e 'p <- c("S7", "checkmate", "generics", "lifecycle", "MASS", "nloptr", "rlang", "testthat", "pkgload", "jsonlite", "withr", "tibble", "yaml"); install.packages(p); stopifnot(all(vapply(p, requireNamespace, logical(1), quietly=TRUE)))'
+        run: Rscript --vanilla -e 'p <- c("S7", "checkmate", "generics", "lifecycle", "MASS", "nloptr", "rlang", "testthat", "pkgload", "jsonlite", "withr", "tibble", "yaml"); install.packages(p, repos=Sys.getenv("RSPM", unset="https://cloud.r-project.org")); stopifnot(all(vapply(p, requireNamespace, logical(1), quietly=TRUE)))'
       - name: Reproduce original failure and verify fixed release
         env:
           RFORGE_MEDFIT_SMOKE: historical
