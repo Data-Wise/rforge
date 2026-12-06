@@ -14,6 +14,10 @@ Two commands and one module: `/rforge:harness:review` (read-only), `/rforge:harn
 
 A version bump and release (`dev` to `main`) are separate and are not part of this plan.
 
+Command counts in this plan (46 to 47 to 48) are relative to `dev` at 2026-12-06. Another planned command
+(`r:macbuilder`, #161, see `PLAN-macbuilder-2026-12-06.md`) also adds one; whichever merges second takes the next number, so
+T11 and T15 read the live count from `mkdocs.yml` `command_count` instead of trusting these figures.
+
 ## Architecture decisions
 
 - One module, `lib/harness.py`, public (reference page, nav, lib-modules, CLAUDE.md/AGENTS.md lists, `PUBLIC_MODULES`).
