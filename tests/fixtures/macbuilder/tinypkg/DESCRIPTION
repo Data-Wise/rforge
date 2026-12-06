@@ -1,0 +1,10 @@
+Package: tinypkg
+Type: Package
+Title: Tiny Fixture Package for the macbuilder Tests
+Version: 0.1.0
+Authors@R: person("Fixture", "Maintainer", email = "fixture@example.invalid",
+    role = c("aut", "cre"))
+Description: A minimal valid R package used only to exercise the manifest and
+    guarded submit logic in rforge. It is never uploaded anywhere.
+License: GPL-3
+Encoding: UTF-8
