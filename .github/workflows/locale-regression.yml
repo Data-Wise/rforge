@@ -1,0 +1,31 @@
+name: Locale collation regression
+
+on:
+  pull_request:
+    branches: [dev, main]
+    paths:
+      - 'lib/_locale.py'
+      - 'lib/r/emulate-locale.R'
+      - 'lib/rcmd.py'
+      - 'tests/test_locale_collation.py'
+      - 'tests/fixtures/locale/**'
+      - '.github/workflows/locale-regression.yml'
+  workflow_dispatch:
+
+jobs:
+  locale-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+      - run: python -m pip install 'pytest==8.4.2'
+      - run: Rscript --vanilla -e 'install.packages(c("testthat", "pkgload", "jsonlite"), repos="https://cloud.r-project.org")'
+      - name: Prove both failing fixtures and the guarded control
+        env:
+          RFORGE_E2E: '1'
+        run: python -m pytest tests/test_locale_collation.py -q
