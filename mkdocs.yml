@@ -60,7 +60,7 @@ extra:
     version: "2.25.0"
     prev_version: "2.24.0"
     release_date: "2026-12-01"
-    command_count: 46
+    command_count: 47
 
 plugins:
   - search

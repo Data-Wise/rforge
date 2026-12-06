@@ -42,6 +42,7 @@ during) CRAN's review. They fall into four tiers:
 | `r:goodpractice` | advisory | no | `goodpractice` via `lib.rcmd` |
 | `r:winbuilder` | dispatch (async) | no — returns `dispatched` | `lib.rcmd` when available; devtools fallback when `lib.rcmd` is not importable |
 | `r:rhub` | dispatch (async) | no — returns `dispatched` | `rhub::rhub_check` via `lib.rcmd` |
+| `r:macbuilder` | dispatch (async, upload) | no — returns `dispatched` only after a preview and your yes | `devtools::check_mac_*` via `lib.rcmd` |
 | `r:cran-prep` | gate (full per-package) | yes — strict ERROR blocks `ready` | `lib.rcmd` (`cran-prep`) + `lib.cranlint` (Tier 4) |
 | `r:submit` | handoff | no — **never auto-submits** | `lib.ghrelease` (+ `lib.runiverse` for `--universe`) |
 
@@ -133,6 +134,31 @@ after a clean `r:check --as-cran`. Missing `devtools` → 🟡 + hint.
 
 **Output / status:** `🚀 dispatched` plus `winbuilder.note`. For `all`, each flavor
 dispatches in turn — check your inbox for results emails.
+
+## `r:macbuilder` — macOS builder, after a preview and your yes
+
+Submits the package to [CRAN's macOS builder](https://mac.r-project.org/macbuilder/submit.html).
+Unlike `r:winbuilder`, this **uploads your package source to a public service** whose job
+directories are reachable by anyone who knows or guesses the name, so it runs in three steps:
+a read-only preview (package, version, maintainer, the full member listing and a digest), an
+explicit yes from you, then the submit. The submit re-checks the tarball it is about to upload
+against the digest you approved and refuses on any difference, so a package edited after the
+preview is never sent. The command prints the result URL first and does not poll for the result.
+
+| Flag | Type | Default | Effect |
+|------|------|---------|--------|
+| `package` | string | current dir | Package path to submit |
+| `--release` | boolean | on | R-release builder; mutually exclusive with `--devel` |
+| `--devel` | boolean | off | R-devel builder |
+
+```bash
+/rforge:r:macbuilder            # preview, confirm, then R-release
+/rforge:r:macbuilder --devel    # preview, confirm, then R-devel
+```
+
+!!! warning "A pass here is weak evidence for older macOS"
+    To see which OS and CPU CRAN's failing flavors use, run `r:cran-status`, and read the OS the
+    builder's own log reports. The manual is built too, so LaTeX must be installed.
 
 ## `r:rhub` — async R-hub v2 dispatch
 
@@ -355,6 +381,7 @@ Everything in this family that **writes a file or reaches the network** is
 | `r:submit` | Cuts a GitHub release **and** hands off the CRAN upload |
 | `r:winbuilder` | Network dispatch to win-builder (emails the Maintainer) |
 | `r:rhub` | Network dispatch to R-hub; first run commits a workflow file |
+| `r:macbuilder` | Uploads the package source to a public service (job directories are reachable by anyone who guesses the name); needs a preview and your explicit yes |
 | `r:revdep` | Builds downstream packages (slow, side-effecting) |
 | `r:urlcheck` | Network requests to every package URL |
 
@@ -365,9 +392,9 @@ build-on-push) and the active channel (CRAN submission) never share a trigger, s
 explicit" is structurally guaranteed.
 
 !!! warning "Async dispatch is not verification"
-    `r:winbuilder` and `r:rhub` return `🚀 dispatched` the instant they fire — that is **not**
+    `r:winbuilder`, `r:rhub` and `r:macbuilder` return `🚀 dispatched` the instant they fire — that is **not**
     a pass. Results arrive out-of-band: win-builder by **email** (~30 min), R-hub in the
-    repo's **Actions tab**. If the local gate is already green you need not wait for them to
+    repo's **Actions tab**, the macOS builder at the **result URL** the command prints. If the local gate is already green you need not wait for them to
     proceed, but you must read the results before relying on multi-platform coverage.
 
 ## `r:cran-status` — what CRAN's checks say now
