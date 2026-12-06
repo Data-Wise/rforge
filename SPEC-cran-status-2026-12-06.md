@@ -41,8 +41,8 @@ format, designed so #73 can adopt it later); following each flavor's full `-00ch
 ## Interface
 
 ```
-/rforge:r:cran-status [package] [--path PATH] [--baseline FILE] [--save-baseline] [--fail-on none|error] [--format text|json]
-python3 -m lib.cranstatus [--package NAME | --path PATH] [same flags]
+/rforge:r:cran-status [--package NAME] [--path PATH] [--baseline [FILE]] [--save-baseline [--accept]] [--fail-on error|none] [--format text|json]
+python3 -m lib.cranstatus [same flags]
 ```
 
 - `package` defaults to `Package:` in `DESCRIPTION` at `--path` (default cwd). A name that is not on CRAN (HTTP 404) is
@@ -52,6 +52,9 @@ python3 -m lib.cranstatus [--package NAME | --path PATH] [same flags]
   `--save-baseline`. **Grill D4:** a run that finds `new-failing` or `worsened` rows does **not** advance the baseline
   (it says so); `--save-baseline --accept` advances it on purpose, so a regression keeps exiting `1` on every poll until
   accepted.
+- **As built:** `--baseline` takes an optional `FILE`; the bare flag uses the default path. `--accept` is a parser error
+  without `--save-baseline`. `--fail-on none` turns exit `1` into `0` only (the facade does it; `_crandiff.exit_code`
+  applies `fail_on` without a baseline); it never hides `2` or `3`. The package is `--package`, not a positional.
 - JSON is the stable machine form; text is the default and is ADHD-shaped: failing rows first, one line each.
 
 ## Data model and rules
@@ -98,7 +101,12 @@ never by position or by flattening to text (grill D6).
 ## Project structure
 
 ```
-lib/cranstatus.py                 engine: fetch(), parse_package_page(), parse_flavors(), classify(), diff(), main()
+lib/cranstatus.py                 public facade: fetch_status(), render_text(), main(); wires the five modules below
+lib/_cranio.py                    transport (two GETs, generic User-Agent) and the atomic baseline store
+lib/_cranparse.py                 html.parser readers: parse_flavors(), parse_package_page()
+lib/_cranstate.py                 current version, per-row state, counts
+lib/_cranclassify.py              failure class per row, slow-builder flag
+lib/_crandiff.py                  diff against a baseline, exit-code rules (internal modules do not import each other)
 commands/r/cran-status.md         command file (frontmatter arguments: kept in sync with ## Usage)
 tests/test_cranstatus.py          unit + fixture tests; network injected as fetch=callable, never real in tests
 tests/fixtures/cranstatus/        trimmed page and flavors fixtures (shape of the CRAN pages, capture date in a header)
@@ -109,8 +117,8 @@ docs/commands.md                  new section; must contain every --flag literal
 Adding a public module also touches (per CLAUDE.md): `scripts/gen_lib_reference.py` `MODULES`, `mkdocs.yml` nav,
 `docs/lib-modules.md`, `tests/cli/automated-tests.sh` `PUBLIC_MODULES`, the public-module list in `CLAUDE.md` and
 `AGENTS.md`, the hard-coded `test-all.sh` check count if a check is added, and the command count 45 to 46
-(`mkdocs.yml` `command_count`, then `scripts/version_sync.py`). A guide page under `docs/guides/` is wanted but its nav
-placement is a plan-phase decision.
+(`mkdocs.yml` `command_count`, then `scripts/version_sync.py`). The guide is a section in `docs/guides/cran-submission.md`
+(no new nav entry). The A2 rehash step reported "nodes unchanged": the count bump did not stale `tests/a2/test_docs.py`.
 
 ## Code style
 

@@ -370,6 +370,29 @@ explicit" is structurally guaranteed.
     repo's **Actions tab**. If the local gate is already green you need not wait for them to
     proceed, but you must read the results before relying on multi-platform coverage.
 
+## `r:cran-status` — what CRAN's checks say now
+
+After a submission is accepted (or any time CRAN re-checks), `r:cran-status` reads CRAN's own check
+pages for the package and tells you which flavors are red, on which OS and CPU, and what changed
+since your last look. It is a read: it never edits the package and never submits.
+
+| Headline | Meaning | Exit |
+|---|---|---|
+| `CLEAN` | every flavor is OK at the current version | 0 |
+| `WARNINGS (n ...)` | WARN or NOTE rows only | 0 |
+| `PENDING (n flavors not rechecked)` | some flavors still report an older version; their stale status is shown but not counted as failing | 0 |
+| `FAILING` | at least one ERROR or FAIL row at the current version (with a baseline, exit 1 only for a regression) | 1 |
+| `INCOMPLETE` | a fetch or parse problem, or a baseline flavor vanished without CRAN retiring it | 2 |
+| `NOT-ON-CRAN` | no check page for that name | 3 |
+
+For a mac-only failure, the OS Info and CPU Info on each failing row tell you whether it is the
+arm64 or the x86_64 builder, and the slow-builder flag marks flavors whose check time is at least 4
+times the fastest of the same OS type. Reproduce with `r:rhub` or `r:winbuilder`.
+
+!!! warning "A baseline never forgets a regression by accident"
+    `--save-baseline` does not advance past a new or worsened failure. The regression keeps
+    exiting 1 until you review it and run `--save-baseline --accept`.
+
 ## Next steps
 
 - [CRAN submission with rforge](../tutorials/cran-submission-with-rforge.md) — the single-package submission walkthrough

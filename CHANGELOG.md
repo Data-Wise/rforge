@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `/rforge:r:cran-status` (#160, 46 commands): reads CRAN's check pages for a package (`check_results_<pkg>.html` and `check_flavors.html`), joins each flavor to its OS and CPU, classifies failures (`tests`, `install`, `examples`, `vignettes`, `other`, `unclassified`), flags slow builders, and diffs against a saved baseline (`--baseline`, `--save-baseline`, `--accept`). Headline `INCOMPLETE > NOT-ON-CRAN > FAILING > PENDING > WARNINGS > CLEAN`; exit `0` clean or no regression, `1` failing or regression, `2` incomplete, `3` not on CRAN. Fails closed: any row that does not parse makes the report INCOMPLETE, and a baseline never advances after INCOMPLETE or NOT-ON-CRAN or past a regression without `--accept`. New public module `lib/cranstatus.py` over five internal modules (`_cranio`, `_cranparse`, `_cranstate`, `_cranclassify`, `_crandiff`).
+
 ## [2.25.0] - 2026-12-01
 
 Adds `/rforge:docs:check --release-docs` and shortens CI with pytest-xdist and sharding.

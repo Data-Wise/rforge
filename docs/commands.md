@@ -22,7 +22,7 @@ Pick the family, then the command. Each family starts with a one-line TL;DR.
 | [Health Checks](#health-checks) | [`health`](#rforgehealth) · [`r:check`](#rforgercheck) |
 | [R Development Cycle](#r-development-cycle) | [`r:load`](#rforgerload) · [`r:document`](#rforgerdocument) · [`r:test`](#rforgertest) · [`r:coverage`](#rforgercoverage) · [`r:build`](#rforgerbuild) · [`r:install`](#rforgerinstall) · [`r:site`](#rforgersite) · [`r:cycle`](#rforgercycle) |
 | [R Quality](#r-quality) | [`r:lint`](#rforgerlint) · [`r:tidy`](#rforgertidy) · [`r:s7-review`](#rforgers7-review) · [`r:spell`](#rforgerspell) · [`r:urlcheck`](#rforgerurlcheck) · [`r:style`](#rforgerstyle) |
-| [CRAN Submission](#cran-submission) | [`r:revdep`](#rforgerrevdep) · [`r:goodpractice`](#rforgergoodpractice) · [`r:winbuilder`](#rforgerwinbuilder) · [`r:rhub`](#rforgerrhub) · [`r:cran-prep`](#rforgercran-prep) · [`r:submit`](#rforgersubmit) |
+| [CRAN Submission](#cran-submission) | [`r:revdep`](#rforgerrevdep) · [`r:goodpractice`](#rforgergoodpractice) · [`r:winbuilder`](#rforgerwinbuilder) · [`r:rhub`](#rforgerrhub) · [`r:cran-prep`](#rforgercran-prep) · [`r:submit`](#rforgersubmit) · [`r:cran-status`](#rforgercran-status) |
 | [R Authoring](#r-authoring) | [`r:use-test`](#rforgeruse-test) · [`r:use-package`](#rforgeruse-package) · [`r:use-vignette`](#rforgeruse-vignette) · [`r:use-data`](#rforgeruse-data) · [`r:use-citation`](#rforgeruse-citation) |
 
 Looking for something else? [By time budget](#by-time-budget), [by use case](#by-use-case) and [global flags](#global-flags) are at the bottom of the page.
@@ -37,7 +37,7 @@ Looking for something else? [By time budget](#by-time-budget), [by use case](#by
 - [Health Checks](#health-checks) (2 commands)
 - [R Development Cycle](#r-development-cycle) (8 commands)
 - [R Quality](#r-quality) (6 commands)
-- [CRAN Submission](#cran-submission) (6 commands)
+- [CRAN Submission](#cran-submission) (7 commands)
 - [R Authoring](#r-authoring) (5 commands)
 
 ---
@@ -1628,6 +1628,55 @@ prints the manual `gh` recipe instead of failing. Backed by `lib/ghrelease.py` (
 `lib/runiverse.py` (R-universe status).
 
 **Related commands:** `/rforge:r:cran-prep` (upstream gate), `/rforge:r:build` (the tarball), `/rforge:release`
+
+---
+
+### /rforge:r:cran-status
+
+Read CRAN's check results for a package, join each flavor to its OS and CPU, classify failures, and diff against a
+saved baseline. Network read only: it never writes to the package repo and never submits anything.
+
+**Usage:**
+
+```bash
+/rforge:r:cran-status [--package NAME] [--path DIR] [--baseline [FILE]] [--save-baseline [--accept]] [--fail-on error|none] [--format text|json]
+```
+
+**Parameters:**
+
+| Flag | Required | What it does |
+|---|---|---|
+| `--package` | no | CRAN package name (default: `Package` in `DESCRIPTION` at `--path`) |
+| `--path` | no | Package root holding `DESCRIPTION` (default: current directory) |
+| `--baseline` | no | Diff against a saved snapshot; give a `FILE`, or the bare flag for `~/.rforge/cran-status/<package>.json` |
+| `--save-baseline` | no | Write the current snapshot after a complete run (the only write); never after INCOMPLETE or NOT-ON-CRAN, never past a regression |
+| `--accept` | no | With `--save-baseline`, advance the baseline past a regression |
+| `--fail-on` | no | `error` (default) exits 1 on failing rows or a regression; `none` never exits 1 (2 and 3 still apply) |
+| `--format` | no | `text` (default) or `json` |
+
+**Examples:**
+
+```bash
+# What is red on CRAN right now, and on which OS and CPU?
+/rforge:r:cran-status --package medfit
+
+# Poll: diff against the last snapshot, then remember this one
+/rforge:r:cran-status --package medfit --baseline --save-baseline
+
+# A regression keeps exiting 1 until you accept it
+/rforge:r:cran-status --package medfit --baseline --save-baseline --accept
+```
+
+**Executes:**
+
+- Two requests: the package's `check_results_<pkg>.html` and CRAN's `check_flavors.html` (generic `User-Agent`)
+- Headline `INCOMPLETE > NOT-ON-CRAN > FAILING > PENDING > WARNINGS > CLEAN`; counts line `failing / warning / pending / ok`
+- Failing rows first, each with OS Info, CPU Info, failure class (`tests`, `install`, `examples`, `vignettes`, `other`, `unclassified`) and a slow-builder flag
+- Exit codes: `0` clean or no regression, `1` failing (no baseline) or regression, `2` incomplete, `3` not on CRAN
+
+**CLI:** `python3 -m lib.cranstatus [--package NAME] [--baseline [FILE]] [--save-baseline [--accept]] [--format text|json]`
+
+**Related commands:** `/rforge:r:check`, `/rforge:r:rhub`, `/rforge:r:winbuilder`, `/rforge:r:submit`
 
 ---
 
