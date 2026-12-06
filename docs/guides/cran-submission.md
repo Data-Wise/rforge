@@ -425,6 +425,9 @@ times the fastest of the same OS type. Reproduce with `r:rhub` or `r:winbuilder`
 - [CRAN submission with rforge](../tutorials/cran-submission-with-rforge.md) — the single-package submission walkthrough
 - [CRAN release prep](../tutorials/cran-release-prep.md) — the ecosystem-level release workflow + submission ordering
 - [R-universe early-access](../tutorials/r-universe-early-access.md) — ship binaries to users *while* CRAN reviews
+- [Read CRAN's check results](../tutorials/read-cran-check-results.md) — `r:cran-status`: which flavors are red, on which OS and CPU
+- [Check on the macOS builder](../tutorials/macbuilder-safely.md) — `r:macbuilder`: preview, confirm, submit
+- [Release announcements](announce.md) — `announce`: draft release posts and check every claim against the tag
 
 Engine details: [`rcmd`](../reference/rcmd.md), [`cranlint`](../reference/cranlint.md),
 [`ghrelease`](../reference/ghrelease.md) and [`runiverse`](../reference/runiverse.md) references;

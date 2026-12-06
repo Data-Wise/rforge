@@ -128,6 +128,8 @@ nav:
       - CRAN release prep: tutorials/cran-release-prep.md
       - CRAN submission walkthrough: tutorials/cran-submission-with-rforge.md
       - Win-builder + tarball: tutorials/cran-winbuilder-tarball-check.md
+      - Read CRAN's check results (r:cran-status): tutorials/read-cran-check-results.md
+      - macOS builder (r:macbuilder): tutorials/macbuilder-safely.md
       - R-universe early access: tutorials/r-universe-early-access.md
   - Reference:
     - Quick lookup:
@@ -145,6 +147,7 @@ nav:
       - Diff-aware (--changed): guides/diff-aware.md
     - "Guides: ship and audit":
       - CRAN submission: guides/cran-submission.md
+      - Release announcements (announce): guides/announce.md
       - Website (r:site): guides/website.md
       - Ecosystem analysis: guides/ecosystem-analysis.md
       - Docs audit (docs:check): guides/docs-audit.md
