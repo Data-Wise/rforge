@@ -1,0 +1,65 @@
+name: Locale collation regression
+
+on:
+  pull_request:
+    branches: [dev, main]
+    paths:
+      - 'lib/_locale.py'
+      - 'lib/r/emulate-locale.R'
+      - 'lib/rcmd.py'
+      - 'tests/test_locale_collation.py'
+      - 'tests/fixtures/locale/**'
+      - '.github/workflows/locale-regression.yml'
+  workflow_dispatch:
+
+jobs:
+  locale-regression:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Install system dependencies
+        run: sudo apt-get update && sudo apt-get install -y libuv1-dev libnlopt-dev
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+      - run: python -m pip install 'pytest==8.4.2'
+      - run: Rscript --vanilla -e 'p <- c("testthat", "pkgload", "jsonlite"); install.packages(p, repos=Sys.getenv("RSPM", unset="https://cloud.r-project.org")); stopifnot(all(vapply(p, requireNamespace, logical(1), quietly=TRUE)))'
+      - name: Prove both failing fixtures and the guarded control
+        env:
+          RFORGE_E2E: '1'
+        run: python -m pytest tests/test_locale_collation.py -q
+
+  medfit-historical-smoke:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: Data-Wise/medfit
+          ref: 1570f2207f19b3cf8c2444ff84dd04ab0b0fa6ce # v0.21.3
+          path: historical/v0.21.3
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: Data-Wise/medfit
+          ref: 8473a63f580fe32d39690cad6d215d10c0e22954 # v0.22.2
+          path: historical/v0.22.2
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Install system dependencies
+        run: sudo apt-get update && sudo apt-get install -y libuv1-dev libnlopt-dev
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+      - run: python -m pip install 'pytest==8.4.2'
+      - name: Install medfit imports and test engines
+        run: Rscript --vanilla -e 'p <- c("S7", "checkmate", "generics", "lifecycle", "MASS", "nloptr", "rlang", "testthat", "pkgload", "jsonlite", "withr", "tibble", "yaml"); install.packages(p, repos=Sys.getenv("RSPM", unset="https://cloud.r-project.org")); stopifnot(all(vapply(p, requireNamespace, logical(1), quietly=TRUE)))'
+      - name: Reproduce original failure and verify fixed release
+        env:
+          RFORGE_MEDFIT_SMOKE: historical
+        run: python -m pytest tests/test_locale_collation.py -q -k historical_medfit
