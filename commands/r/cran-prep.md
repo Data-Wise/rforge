@@ -106,7 +106,9 @@ incomplete check without adding a release blocker. Review the row's
   No R, missing engines, timeout, or unavailable UTF-8 locale are explicit
   incomplete outcomes, not passes. The run has a 15-minute timeout.
   This reproduces the accepted-but-not-honored failure mode, not the
-  complete CRAN macOS environment. It does not emulate ICU/stringi
+  complete CRAN macOS environment. Historical smoke tests target the original
+  medfit v0.21.3 and corrected v0.22.2 test file, pinned by commit; the normal
+  CRAN-prep stage always runs the full suite. It does not emulate ICU/stringi
   collation or environment-variable changes in other processes.
 
 CRAN flavors use several locales (e.g. en_US.UTF-8, en_GB.UTF-8, C.UTF-8

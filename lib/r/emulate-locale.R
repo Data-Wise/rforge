@@ -1,14 +1,14 @@
 # Emulate accepted-but-ignored collation changes in an isolated R process.
 # Reference: Data-Wise/medfit scripts/emulate-locale.R (issue #162).
-# Usage: Rscript --vanilla lib/r/emulate-locale.R <package-source-directory>
+# Usage: Rscript --vanilla lib/r/emulate-locale.R <package-source-directory> [testthat-filter]
 # Exit: 0 pass, 1 test failure, 2 incomplete/unavailable.
 args <- commandArgs(trailingOnly = TRUE)
-if (length(args) != 1L) {
-  message("Usage: Rscript --vanilla emulate-locale.R <package-source-directory>")
+if (!length(args) %in% c(1L, 2L)) {
+  message("Usage: Rscript --vanilla emulate-locale.R <package-source-directory> [testthat-filter]")
   quit(status = 2L)
 }
 if (!requireNamespace("jsonlite", quietly = TRUE)) {
-  message("Missing jsonlite; locale emulation unavailable")
+  cat('RFORGE_LOCALE_RESULT {"outcome":"incomplete","messages":["Missing jsonlite; locale emulation unavailable"],"engine_missing":["jsonlite"]}', "\n", sep = "")
   quit(status = 2L)
 }
 
@@ -45,7 +45,7 @@ if (!identical(Sys.getlocale("LC_COLLATE"), "C") ||
 locale <- list(collate = Sys.getlocale("LC_COLLATE"),
                ctype = Sys.getlocale("LC_CTYPE"), utf8 = TRUE)
 
-run <- function(path) {
+run <- function(path, filter = NULL) {
   original <- base::Sys.setlocale
   locked <- bindingIsLocked("Sys.setlocale", baseenv())
   if (locked) unlockBinding("Sys.setlocale", baseenv())
@@ -68,18 +68,20 @@ run <- function(path) {
   requested <- "en_US.UTF-8"
   if (!identical(base::Sys.setlocale("LC_COLLATE", requested), requested) ||
       !identical(Sys.getlocale("LC_COLLATE"), "C") ||
+      !identical(sort(c("a", "B"), method = "shell"), c("B", "a")) ||
       !isTRUE(l10n_info()[["UTF-8"]])) {
     stop("Locale mask self-check failed")
   }
 
   testthat::test_local(
-    path, load_package = "source", reporter = "list",
+    path, filter = filter, load_package = "source", reporter = "list",
     stop_on_failure = FALSE, stop_on_warning = FALSE
   )
 }
 
 tryCatch({
-  df <- as.data.frame(run(normalizePath(args[[1L]], mustWork = TRUE)))
+  filter <- if (length(args) == 2L) args[[2L]] else NULL
+  df <- as.data.frame(run(normalizePath(args[[1L]], mustWork = TRUE), filter))
   if (!nrow(df)) emit("incomplete", "No test results were returned.", locale = locale)
   failed <- df$failed > 0L | df$error
   skipped <- df$skipped & !failed

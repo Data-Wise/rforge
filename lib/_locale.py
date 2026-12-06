@@ -28,7 +28,7 @@ _CHANGE = re.compile(
 )
 _GUARD = re.compile(
     r'(?<![\w.])(?:skip_if\s*\(\s*|skip_if_not\s*\(\s*!\s*)'
-    r'(?:[\w.]+:::{0,1})?collation_is_c\s*\('
+    r'(?:[\w.]+:::{0,1})?collation_is_c\s*\(\s*\)\s*(?=[,)])'
 )
 _SORT = re.compile(
     r'(?<![\w.])(?:sort|sort\.list|order|rank|str_sort|str_order|'
@@ -103,8 +103,11 @@ def scan(path="."):
     return _envelope("locale-use", outcome, findings=findings, messages=messages)
 
 
-def emulate(path=".", *, timeout=900):
-    """Run the testthat suite with a simulated ignored collation setter."""
+def emulate(path=".", *, timeout=900, test_filter=None):
+    """Run the testthat suite with a simulated ignored collation setter.
+
+    test_filter is for targeted smoke tests; cran-prep always runs the full suite.
+    """
     kind = "locale-emul"
     try:
         if not _files(path):
@@ -119,8 +122,11 @@ def emulate(path=".", *, timeout=900):
         # setting LC_ALL=C (which disables UTF-8 on many platforms).
         env.pop("LC_ALL", None)
         env["LC_COLLATE"] = "C"
+        args = [rscript, "--vanilla", str(script), str(Path(path).resolve())]
+        if test_filter is not None:
+            args.append(test_filter)
         proc = subprocess.run(
-            [rscript, "--vanilla", str(script), str(Path(path).resolve())],
+            args,
             env=env, capture_output=True, encoding="utf-8", errors="replace",
             timeout=timeout,
         )

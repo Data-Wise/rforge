@@ -57,6 +57,12 @@ def test_scan_fixture(tmp_path, name, outcome, label):
      "guarded", "locale-change"),
     ('x <- "# rforge: locale-exempt: fake"; Sys.setlocale("LC_COLLATE", "C")',
      "unguarded", "locale-change"),
+    ('skip_if(collation_is_c() == FALSE); Sys.setlocale("LC_COLLATE", "C")',
+     "unguarded", "locale-change"),
+    ('skip_if(collation_is_c() && FALSE); Sys.setlocale("LC_COLLATE", "C")',
+     "unguarded", "locale-change"),
+    ('skip_if_not(!collation_is_c() || TRUE); Sys.setlocale("LC_COLLATE", "C")',
+     "unguarded", "locale-change"),
 ])
 def test_scan_lexical_controls(tmp_path, source, label, risk):
     pkg = _fixture(tmp_path, "guarded")
@@ -150,3 +156,41 @@ def test_real_r_ignored_locale(tmp_path, monkeypatch, name, outcome):
         assert env["counts"]["failed"] == 0
         assert env["counts"]["skipped"] == 1
         assert env["counts"]["passed"] == 1
+
+
+def test_target_filter_is_forwarded(tmp_path, monkeypatch):
+    pkg = _fixture(tmp_path, "guarded")
+    monkeypatch.setattr(_locale.shutil, "which", lambda _: "Rscript")
+    def fake_run(args, **kwargs):
+        assert args[-1] == "^sem-product-token$"
+        return subprocess.CompletedProcess(args, 2,
+            stdout='RFORGE_LOCALE_RESULT {"outcome":"incomplete","messages":["No results"]}',
+            stderr="")
+    monkeypatch.setattr(_locale.subprocess, "run", fake_run)
+    assert _locale.emulate(pkg, test_filter="^sem-product-token$")["outcome"] == "incomplete"
+
+
+@pytest.mark.skipif(not os.environ.get("RFORGE_MEDFIT_SMOKE"),
+                    reason="set RFORGE_MEDFIT_SMOKE to a directory containing the two pinned medfit sources")
+@pytest.mark.parametrize("release,outcome,classification", [
+    ("v0.21.3", "fail", "unguarded"), ("v0.22.2", "pass", "guarded"),
+])
+def test_historical_medfit_locale_regression(release, outcome, classification):
+    # Use the actual historical package and original test file, not a copy of
+    # the assertion or an independently written stand-in.
+    path = Path(os.environ["RFORGE_MEDFIT_SMOKE"]) / release
+    assert (path / "DESCRIPTION").is_file(), path
+    static = _locale.scan(path)
+    row = next(f for f in static["findings"] if f["file"] == "test-sem-product-token.R")
+    assert row["classification"] == classification, row
+    env = _locale.emulate(path, test_filter="^sem-product-token$")
+    assert env["outcome"] == outcome, env
+    assert env["locale"]["utf8"] is True
+    assert env["counts"]["passed"] > 0, env
+    if outcome == "fail":
+        assert env["counts"]["failed"] == 1, env
+        assert env["findings"][0]["file"] == "test-sem-product-token.R"
+        assert "sorting in the session locale instead of C" in env["findings"][0]["test"]
+    else:
+        assert env["counts"]["failed"] == 0, env
+        assert env["counts"]["skipped"] >= 1, env
