@@ -314,7 +314,7 @@ filtered out by tests/testthat.R), 12 of 1344 tests skipped, 8.3 s` (illustrativ
 runs them on CRAN. It never changes the `ready` verdict.
 
 **When it is `incomplete`.** No XML or unparsable XML, an install failure, a timeout (15
-minutes), a missing engine (testthat, pkgbuild, jsonlite or R), or a package that overrides
+minutes), a missing engine (testthat, pkgbuild, jsonlite, xml2 or R), or a package that overrides
 the reporter. `incomplete` is never a pass. A failing test in this run is reported in counts
 only; the `check` stage owns the failure.
 

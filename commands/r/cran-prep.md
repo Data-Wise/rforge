@@ -105,7 +105,7 @@ temporary library, and runs `tests/testthat.R` under `Rscript --vanilla` with `N
 - It warns when files are filtered out, when any file is all-skipped, when no file ran, or
   when `tests/testthat/` has files but `tests/testthat.R` never calls `test_check()`.
 - It fails closed: no or unparsable XML, an install failure, a timeout (15 minutes), a
-  missing engine (testthat, pkgbuild, jsonlite, R), or a package that overrides the reporter
+  missing engine (testthat, pkgbuild, jsonlite, xml2, R), or a package that overrides the reporter
   is `incomplete` with a reason, never a pass. A failing test is reported in counts only;
   the `check` stage owns the failure.
 - The stage executes package code, so it is recommend-only for the orchestrator. Direct use:

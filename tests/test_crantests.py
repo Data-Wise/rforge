@@ -159,6 +159,16 @@ def test_no_test_check_gets_its_specific_finding():
     assert "testthat files exist, but nothing in tests/ runs them on CRAN" in msg
 
 
+def test_no_test_check_is_not_reported_as_filtered():
+    # The real script lists every present file as "filtered" when test_check()
+    # is never called; the report must say "nothing runs them", not "filtered
+    # out by tests/testthat.R", and must not add redundant findings.
+    env = _env("no_test_check")
+    assert _kinds(env) == ["no_test_check"]
+    assert "filtered out" not in env["text"]
+    assert "never calls test_check()" in env["text"]
+
+
 def test_failed_tests_are_counted_not_blocking():
     env = _env("failed_tests")
     assert env["status"] == "ok"           # filtering/skips drive status, not failures

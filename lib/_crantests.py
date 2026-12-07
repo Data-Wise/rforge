@@ -172,7 +172,9 @@ def _text(clean):
     present, ran = clean["files_present"], clean["files_run"]
     filtered = len(clean["files_filtered"])
     out = f"CRAN-mode tests: {ran} of {present} files ran"
-    if filtered:
+    if clean["no_test_check"]:
+        out += " (none run: tests/testthat.R never calls test_check())"
+    elif filtered:
         out += f" ({filtered} filtered out by tests/testthat.R)"
     out += (f", {clean['tests_skipped']} of {clean['tests_run']} tests skipped, "
             f"{clean['elapsed_seconds']:.1f} s. {_LOCAL_TIME_NOTE}")
@@ -202,7 +204,10 @@ def interpret(result):
                          text=f"CRAN-mode tests: not applicable ({messages[0]})")
 
     findings = []
-    if clean["files_filtered"]:
+    # With no test_check() call the script lists every file as "filtered", but
+    # nothing runs them at all: the no_test_check finding says so, so the
+    # filtered / none-ran findings would only repeat it with a wrong reason.
+    if clean["files_filtered"] and not clean["no_test_check"]:
         shown, more = _cap(clean["files_filtered"])
         findings.append({
             "kind": "files_filtered", "count": len(clean["files_filtered"]),
@@ -220,14 +225,15 @@ def interpret(result):
                 f"{len(clean['files_all_skipped'])} test file(s) ran but skipped "
                 "every test in CRAN mode", clean["files_all_skipped"]),
         })
-    if clean["files_present"] > 0 and clean["files_run"] == 0:
+    if (clean["files_present"] > 0 and clean["files_run"] == 0
+            and not clean["no_test_check"]):
         findings.append({
             "kind": "none_ran",
             "message": (f"None of the {clean['files_present']} test file(s) ran "
                         "in CRAN mode."),
         })
     unaccounted = clean["files_present"] - clean["files_run"] - len(clean["files_filtered"])
-    if unaccounted > 0:
+    if unaccounted > 0 and not clean["no_test_check"]:
         findings.append({
             "kind": "unaccounted_files", "count": unaccounted,
             "message": (f"{unaccounted} test file(s) are neither in the run nor "
