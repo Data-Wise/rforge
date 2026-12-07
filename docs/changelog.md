@@ -17,7 +17,7 @@ The full changelog lives in the repository:
 
 Adds `/rforge:r:cran-status` (CRAN check results by flavor, OS and CPU, with a baseline diff) and
 `/rforge:r:macbuilder` (a guarded submit to CRAN's macOS builder), plus an advisory `cran-tests`
-stage in `r:cran-prep` that reports which tests run in CRAN mode. CI gains a job that runs the
+stage in `r:cran-prep` that reports which tests run in CRAN mode, and advisory locale-collation stages (`locale-use`, `locale-emul`, #162). CI gains a job that runs the
 real-R tests. 47 commands.
 
 ---
