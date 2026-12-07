@@ -103,7 +103,8 @@ temporary library, and runs `tests/testthat.R` under `Rscript --vanilla` with `N
   line: `CRAN-mode tests: N of M files ran (K filtered out by tests/testthat.R), S of T
   tests skipped, X.X s`.
 - It warns when files are filtered out, when any file is all-skipped, when no file ran, or
-  when `tests/testthat/` has files but `tests/testthat.R` never calls `test_check()`.
+  when `tests/testthat/` has files but `tests/testthat.R` never calls `test_check()`, or
+  when `tests/testthat.R` exits with an error although no test failed (`driver_error`).
 - It fails closed: no or unparsable XML, an install failure, a timeout (15 minutes), a
   missing engine (testthat, pkgbuild, jsonlite, xml2, R), or a package that overrides the reporter
   is `incomplete` with a reason, never a pass. A failing test is reported in counts only;
@@ -133,7 +134,8 @@ incomplete check without adding a release blocker. Review the row's
   `Sys.setlocale` for LC_COLLATE and LC_ALL only. Other locale categories
   retain their normal behavior. It reports failed tests, skips and passes.
   No R, missing engines, timeout, or unavailable UTF-8 locale are explicit
-  incomplete outcomes, not passes. The run has a 15-minute timeout.
+  incomplete outcomes, not passes, and so is a run where every test skips (no
+  passing test means the emulation exercised nothing). The run has a 15-minute timeout.
   This reproduces the accepted-but-not-honored failure mode, not the
   complete CRAN macOS environment. Historical smoke tests target the original
   medfit v0.21.3 and corrected v0.22.2 test file, pinned by commit; the normal

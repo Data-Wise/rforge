@@ -16,18 +16,21 @@ The contract with the R script (the only coupling between the two):
      "files_filtered": [names], "files_all_skipped": [names],
      "tests_run": int, "tests_skipped": int, "tests_failed": int,
      "elapsed_seconds": number, "no_test_check": bool,
+     "driver_error": bool (optional, default false),
      "messages": [str], "engine_missing": [str]}
 
 * exit 0 when it measured, 2 when it could not (this side also tolerates 1 for
   a measured run, e.g. failing tests, and treats any other exit with a
-  measured/not_applicable line as not measured). Counts are integers and names
+  measured/not_applicable line as not measured). ``driver_error`` is true when
+  tests/testthat.R exited nonzero although no test failed (it stopped outside
+  the tests); the stage then warns. Counts are integers and names
   are strings, never null; ``incomplete`` always carries a message.
 
 The envelope is ``{kind: "cran-tests", status, outcome, counts, findings,
 messages, engine_missing, text}``. ``status`` is ``ok`` or ``warn`` and nothing
 else: the stage is advisory and never blocks. ``ok`` needs a parsed result line
-AND nothing filtered out, all-skipped, none-ran, unaccounted for or
-``no_test_check``. A missing
+AND nothing filtered out, all-skipped, none-ran, unaccounted for,
+``no_test_check`` or ``driver_error``. A missing
 or unparsable line, a nonzero exit without a line, a timeout, a script that
 disagrees with its own exit code, or an ``incomplete`` outcome is ``warn`` with
 the reason, never ``ok``.
@@ -154,6 +157,11 @@ def _validate(result):
         problems.append("no_test_check is not a boolean")
     else:
         clean["no_test_check"] = flag
+    driver = result.get("driver_error", False)
+    if not isinstance(driver, bool):
+        problems.append("driver_error is not a boolean")
+    else:
+        clean["driver_error"] = driver
     return (None, problems) if problems else (clean, [])
 
 
@@ -244,6 +252,14 @@ def interpret(result):
             "kind": "no_test_check",
             "message": ("testthat files exist, but nothing in tests/ runs them "
                         "on CRAN (tests/testthat.R never calls test_check())."),
+        })
+
+    if clean["driver_error"]:
+        findings.append({
+            "kind": "driver_error",
+            "message": ("tests/testthat.R exited with an error although no test "
+                        "failed (it stopped outside the tests); R CMD check "
+                        "would fail this package."),
         })
 
     text = _text(clean)

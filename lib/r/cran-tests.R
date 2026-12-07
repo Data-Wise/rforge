@@ -84,7 +84,8 @@ as_names <- function(x) as.list(as.character(x))
 emit <- function(outcome, messages = character(), present = character(),
                  run = 0L, filtered = character(), all_skipped = character(),
                  tests_run = 0L, tests_skipped = 0L, tests_failed = 0L,
-                 elapsed = 0, no_test_check = FALSE, engine_missing = character()) {
+                 elapsed = 0, no_test_check = FALSE, driver_error = FALSE,
+                 engine_missing = character()) {
   cleanup()
   cat("RFORGE_CRANTESTS_RESULT ", jsonlite::toJSON(
     list(outcome = outcome,
@@ -97,6 +98,7 @@ emit <- function(outcome, messages = character(), present = character(),
          tests_failed = as.integer(tests_failed),
          elapsed_seconds = round(as.numeric(elapsed), 2),
          no_test_check = isTRUE(no_test_check),
+         driver_error = isTRUE(driver_error),
          messages = as_names(messages),
          engine_missing = as_names(engine_missing)),
     auto_unbox = TRUE, digits = NA), "\n", sep = "")
@@ -341,10 +343,20 @@ tests <- vapply(named_t, function(t) as.numeric(t$n), numeric(1))
 skipped <- vapply(named_t, function(t) as.numeric(t$skipped), numeric(1))
 unknown_t <- tally[is_unknown]
 notes <- character()
-if (!identical(as.integer(child$status), 0L)) {
+failed_total <- total(named_t, "failed") + total(unknown_t, "failed")
+nonzero_exit <- !identical(as.integer(child$status), 0L)
+# A nonzero exit with no failed test means the driver stopped for another reason (an error after
+# test_check(), say): R CMD check would fail it, so flag it rather than report a clean run.
+driver_error <- nonzero_exit && failed_total == 0
+if (nonzero_exit && !driver_error) {
   notes <- c(notes, sprintf(paste("The CRAN-mode run exited with status %s (failing tests are",
                                   "counted in tests_failed; the check stage owns them)."),
                             child$status))
+}
+if (driver_error) {
+  notes <- c(notes, sprintf(paste("The CRAN-mode run exited with status %s although no test failed:",
+                                  "tests/testthat.R stopped outside the tests. Last output: %s"),
+                            child$status, tail_text(child_log)))
 }
 if (total(unknown_t, "n") > total(unknown_t, "skipped")) {
   notes <- c(notes, paste("Some results outside test_that() could not be attributed to a",
@@ -357,5 +369,5 @@ emit("measured", messages = notes,
      all_skipped = sort(c(named[tests > 0 & tests == skipped], toplevel)),
      tests_run = total(named_t, "n") + total(unknown_t, "n"),
      tests_skipped = total(named_t, "skipped") + total(unknown_t, "skipped"),
-     tests_failed = total(named_t, "failed") + total(unknown_t, "failed"),
-     elapsed = elapsed, no_test_check = FALSE)
+     tests_failed = failed_total,
+     elapsed = elapsed, no_test_check = FALSE, driver_error = driver_error)

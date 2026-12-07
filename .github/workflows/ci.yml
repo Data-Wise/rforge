@@ -208,7 +208,8 @@ jobs:
         run: |
           set -o pipefail
           python3 -m pytest tests/test_crantests_r.py tests/test_crantests_integration.py \
-            tests/test_macbuilder_r.py tests/test_macbuilder_integration.py -q -rs | tee real-r.log
+            tests/test_macbuilder_r.py tests/test_macbuilder_integration.py \
+            tests/test_locale_emulation_r.py -q -rs | tee real-r.log
           if grep -E '[0-9]+ skipped' real-r.log; then
             echo "A real-R test skipped; an R engine is missing on this runner."
             exit 1
