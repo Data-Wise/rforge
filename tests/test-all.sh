@@ -485,9 +485,9 @@ if 'status' not in d:
 " 2>&1
 }
 
-# The shipped R programs (s7runtime, docexamples, macbuilder) parse; developer R absence is optional, A2 release is not.
+# The shipped R programs (s7runtime, docexamples, macbuilder, cran-tests) parse; developer R absence is optional, A2 release is not.
 lib_s7runtime_r_ships() {
-    for script in lib/r/s7runtime.R lib/r/docexamples.R lib/r/macbuilder.R; do
+    for script in lib/r/s7runtime.R lib/r/docexamples.R lib/r/macbuilder.R lib/r/cran-tests.R; do
         if [ ! -f "$script" ]; then
             echo "$script missing" >&2
             return 1
