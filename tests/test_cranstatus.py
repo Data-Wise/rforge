@@ -341,6 +341,29 @@ def test_save_baseline_does_not_advance_past_a_regression(tmp_path):
     assert path.read_bytes() == before
 
 
+def test_save_alone_does_not_overwrite_a_clean_baseline_with_a_regression(tmp_path):
+    path = _healthy_baseline(tmp_path)
+    before = path.read_bytes()
+    r = run(save=True, baseline_path=path)          # no --baseline flag
+    assert r["exit_code"] == 1 and r["baseline"]["saved"] is False
+    assert "--accept" in r["baseline"]["note"]
+    assert path.read_bytes() == before
+
+
+def test_save_alone_replaces_a_corrupt_baseline(tmp_path):
+    path = tmp_path / "b.json"
+    path.write_text("{not json")
+    r = run(save=True, baseline_path=path)
+    assert r["baseline"]["saved"] is True and json.loads(path.read_text())
+
+
+def test_save_alone_with_accept_still_advances(tmp_path):
+    path = _healthy_baseline(tmp_path)
+    before = path.read_bytes()
+    r = run(save=True, accept=True, baseline_path=path)
+    assert r["baseline"]["saved"] is True and path.read_bytes() != before
+
+
 def test_accept_advances_past_a_regression(tmp_path):
     path = _healthy_baseline(tmp_path)
     before = path.read_bytes()

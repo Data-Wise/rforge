@@ -262,12 +262,17 @@ def interpret(result):
                         "would fail this package."),
         })
 
+    if clean["tests_failed"]:
+        findings.append({
+            "kind": "tests_failed", "count": clean["tests_failed"],
+            "message": (f"{clean['tests_failed']} test(s) failed in the CRAN-mode "
+                        "run (NOT_CRAN and CI removed). Earlier stages may have "
+                        "run with NOT_CRAN=true and passed, so a CRAN-only "
+                        "failure would not show there."),
+        })
+
     text = _text(clean)
     messages = [text] + [f["message"] for f in findings]
-    if clean["tests_failed"]:
-        messages.append(f"{clean['tests_failed']} test(s) failed in the CRAN-mode "
-                        "run; the check stage owns test failures, this report "
-                        "only counts them.")
     messages.extend(clean["messages"])
     counts = {
         "files_present": clean["files_present"], "files_run": clean["files_run"],

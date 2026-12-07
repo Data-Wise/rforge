@@ -204,9 +204,15 @@ def fetch_status(
     regression = False
     incomplete_reason: Optional[str] = None
 
-    if use_baseline:
+    # --save-baseline reads the existing snapshot too, so a save alone cannot
+    # overwrite a clean baseline with a regression without --accept.
+    if use_baseline or save:
         loaded = _io.load_baseline(path, package)
-        if not loaded["ok"]:
+        if not loaded["ok"] and not use_baseline:
+            # Save-only: an unreadable snapshot has nothing to compare, and
+            # refusing here would trap the user with a corrupt file.
+            base_info["note"] = f"existing baseline unreadable, replaced if the run is complete: {loaded['error']}"
+        elif not loaded["ok"]:
             incomplete_reason = f"baseline {path}: {loaded['error']}"
         elif loaded["snapshot"] is None:
             base_info["note"] = "no baseline yet; this run is not a diff"
