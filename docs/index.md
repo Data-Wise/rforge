@@ -159,11 +159,14 @@ Restart Claude Code so the commands register, then verify with `/help` (look for
 
 ## 🆕 What's new in {{ rforge.version }}
 
-- **`/rforge:r:cran-status`.** Reads CRAN's check pages for a package, joins each flavor to its OS and CPU, classifies failures, and diffs against a saved baseline (#160). See [commands](commands.md).
-- **`/rforge:r:macbuilder`.** Submits to CRAN's macOS builder only after a preview and an explicit yes, bound to a manifest digest that is re-verified at upload (#161).
-- **CRAN-mode test report.** `r:cran-prep` reports which test files run when `NOT_CRAN` is unset, which are filtered out and how many tests skip, as an advisory stage (#163).
-- **Locale-collation stages.** `r:cran-prep` adds advisory `locale-use` and `locale-emul` rows that flag locale-sensitive tests and rerun them under C collation (#162).
-- **Real-R tests in CI.** A dedicated job runs them with R installed.
+- **`r:cran-prep --submission-holds`.** An opt-in, read-only check of CRAN's submission rules: a tarball already in an incoming queue, a package published under 48 hours or 30 days ago, a version that does not increase. Advisory only, and it never blocks `ready`. See [commands](commands.md).
+- **CRAN policy watch.** `python3 -m lib._cransubmit policy` compares CRAN's policy page against a saved snapshot and reports when a pinned rule phrase goes missing.
+
+??? note "From 2.26.0"
+    - **`/rforge:r:cran-status`.** Reads CRAN's check pages for a package, joins each flavor to its OS and CPU, classifies failures, and diffs against a saved baseline (#160).
+    - **`/rforge:r:macbuilder`.** Submits to CRAN's macOS builder only after a preview and an explicit yes, bound to a manifest digest that is re-verified at upload (#161).
+    - **CRAN-mode test report and locale stages.** `r:cran-prep` reports which test files run when `NOT_CRAN` is unset, and adds advisory `locale-use` and `locale-emul` rows (#162, #163).
+    - **Real-R tests in CI.** A dedicated job runs them with R installed.
 
 ??? note "From 2.25.0"
     - 📋 **`/rforge:docs:check --release-docs`.** Checks release documentation for drift against the package's own version and changelog (#121). Opt-in and advisory. See [`/rforge:docs:check`](commands.md).

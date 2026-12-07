@@ -13,6 +13,14 @@ The full changelog lives in the repository:
 
 ---
 
+## 2.27.0 — 2026-12-07
+
+Adds an opt-in `r:cran-prep --submission-holds` check of CRAN's submission rules (a tarball already
+in an incoming queue, the 48-hour settle time, the 1-2 month spacing guidance, a version that does
+not increase) and a CRAN policy-change watch. Otherwise docs only. 47 commands.
+
+---
+
 ## 2.26.0 — 2026-12-06
 
 Adds `/rforge:r:cran-status` (CRAN check results by flavor, OS and CPU, with a baseline diff) and

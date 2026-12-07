@@ -23,6 +23,11 @@ adapter release or a port of the Claude command catalog and hooks.
 Start with the [Codex installation and checks guide](docs/guides/codex-checks.md). Claude
 marketplace and Homebrew installation below do not install these Codex skills.
 
+## What's new in v2.27.0
+
+- **`r:cran-prep --submission-holds`.** An opt-in, read-only check of CRAN's submission rules: a tarball already in an incoming queue, a package published under 48 hours or 30 days ago, a version that does not increase. Advisory only, and it never blocks `ready`. The 1-2 month spacing is CRAN's guidance, not a block.
+- **CRAN policy watch.** `python3 -m lib._cransubmit policy` compares CRAN's policy page against a saved snapshot and reports when a pinned rule phrase goes missing.
+
 ## What's new in v2.26.0
 
 - **`/rforge:r:cran-status`.** Reads CRAN's check pages for a package, joins each flavor to its OS and CPU, classifies failures, and diffs against a saved baseline (#160).
@@ -492,6 +497,6 @@ MIT
 
 ---
 
-**Version:** 2.26.0
+**Version:** 2.27.0
 **Status:** Active development
 **Compatibility:** Claude Code 0.1.0+
