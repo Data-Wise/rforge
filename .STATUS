@@ -1,3 +1,15 @@
+# CRAN-mode test report (cran-tests stage) merged to dev — 2026-12-06
+# Issue #163: an advisory Tier 4 `cran-tests` stage in r:cran-prep (default on, --no-cran-tests skips; recommend-only for the
+# orchestrator; no command-count change). Spec/plan/tasks PR #183, then three /batch units: #186 lib/r/cran-tests.R (squash
+# b0c3f1e), #185 lib/_crantests.py + rcmd wiring (8e2d105), #184 docs (cbfaa7d); integration #187 (4af9e43) and CI job #188
+# (f8b3e91). Live check on a read-only copy of medfit: 49 of 250 files run, 201 filtered, 11 all-skipped, 48 of 1861 tests
+# skipped, 8.5 s locally (the issue's 49 of 250 and about 8 s). Integration found two bugs the units missed: a top-level
+# skip_on_cran() is reported inside the PRECEDING file's suite (10 medfit files showed as filtered), and no_test_check double
+# reporting. The new `real-r-tests` CI job found a third, in merged macbuilder code: Sys.readlink() is NA for a missing path
+# and nzchar(NA) is TRUE, so mac_preview never wrote its record on a fresh machine; stale local records had masked it.
+# R CMD check's test environment (R 4.6.2 source): LANGUAGE=C, R_TESTS=startup.Rs, _R_CHECK_*; LC_COLLATE is not set.
+# Unreleased: CHANGELOG [Unreleased] only. Not verified: builder-speed behavior (local time only).
+
 # /rforge:r:macbuilder V1 merged to dev — 2026-12-06
 # Issue #161 stays open: V1 (submit) is on dev, V2 (result classification) is deferred until real mac-builder logs exist as
 # fixtures. Planning PR #175 (9fe96d8), then three /batch units merged in order: #179 R manifest and guarded submit (02d9645),
@@ -305,7 +317,7 @@ in_progress: none. Unreleased on dev (47 commands): /rforge:r:macbuilder V1 (#16
   in the record); live smoke supported-site is r-hub/cranlogs only (no Data-Wise/tidyverse package is checkable by --site).
   Planning files stay at repo root (tests/a2/requirements.json and scripts/verify_a2_release.py reference them).
 next: optional hardening, root-relative link checking in scripts/a2_observations.py inspect_pages (rejected for v2.23.0, no issue filed); redirects/overrides follow-up #123; delete stale local branches and worktrees (user); brew upgrade rforge (user); optional real-package Codex rforge-lint CI-parity check.
-version: 2.25.0 (released 2026-12-01, c281f46; previous release v2.24.0 2026-11-30, e6cb301)
+version: 2.26.0 (prepared 2026-12-06, release to main pending; previous release v2.25.0 2026-12-01, c281f46)
 last_release: 2026-11-30 v2.24.0 (minor, 45 commands; PR #151 dev to main merge e6cb301; tag v2.24.0; release https://github.com/Data-Wise/rforge/releases/tag/v2.24.0; tap PR #257 merge 606d4bd, generate.py --diff IDENTICAL, brew audit --strict rc 0). Prior: 2026-11-18 v2.23.1 (patch, 44 commands, no surface change; PR #140 dev to main merge b558c8f; tag v2.23.1; tap PR #255 merge 0bb1de4). Prior: 2026-11-17 v2.23.0 (minor, 44 commands, no surface change; PR #127 dev to main merge 239e2f1; tag v2.23.0; release https://github.com/Data-Wise/rforge/releases/tag/v2.23.0; tap PR #254 merge df85c64, generate.py --diff IDENTICAL, brew audit --strict rc 0). Prior: 2026-10-31 v2.22.2 (patch, 44 commands, no surface change; PR #119 dev to main merge bcbfa57; tag v2.22.2; tap PR #248 merged). Prior: 2026-10-25 v2.22.0 (minor, 44 commands, no surface change; PR #100 dev→main merge d36cee7; tag v2.22.0; release https://github.com/Data-Wise/rforge/releases/tag/v2.22.0; tap PR #245 merge 699b59a; brew audit --strict clean, 2.22.0 installed). Prior: 2026-10-11 v2.21.0 (minor, 44 commands, no surface change — PR #91 dev→main merge 7387a05; tag v2.21.0; release https://github.com/Data-Wise/rforge/releases/tag/v2.21.0. Ships /rforge:docs:check content audit (lib.docaudit, A1), tests/harness, #84 fix (#85/#86), docs gap-fill (#89/#90). Gates: test-all 47/47, pytest 899+4 skipped, CI green on main (RForge CI + Deploy Documentation). Tap Data-Wise/homebrew-tap#244 squash 09bc9c3 — formula+manifest → v2.21.0 sha256 f376d0da…, stale revision dropped, generate.py --diff IDENTICAL; brew audit by path unavailable. Aggregator claude-plugins#74 auto-merged. Pending: user runs `brew upgrade rforge`.)
 last_release_prior_v2_20_1: 2026-09-23 v2.20.1 (patch, 44 commands, no surface change — PR #83 dev→main merge
   9d0b01a; tag v2.20.1; release https://github.com/Data-Wise/rforge/releases/tag/v2.20.1. Ships

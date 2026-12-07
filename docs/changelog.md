@@ -13,6 +13,15 @@ The full changelog lives in the repository:
 
 ---
 
+## 2.26.0 — 2026-12-06
+
+Adds `/rforge:r:cran-status` (CRAN check results by flavor, OS and CPU, with a baseline diff) and
+`/rforge:r:macbuilder` (a guarded submit to CRAN's macOS builder), plus an advisory `cran-tests`
+stage in `r:cran-prep` that reports which tests run in CRAN mode. CI gains a job that runs the
+real-R tests. 47 commands.
+
+---
+
 ## 2.25.0 — 2026-12-01
 
 Adds `/rforge:docs:check --release-docs`, an opt-in check that reports release documentation
