@@ -1534,7 +1534,7 @@ Per-package CRAN-readiness gate — runs the full pre-submission sequence and ge
 **Usage:**
 
 ```bash
-/rforge:r:cran-prep [package] [--incoming] [--goodpractice] [--multi-platform] [--no-revdep]
+/rforge:r:cran-prep [package] [--incoming] [--goodpractice] [--multi-platform] [--no-revdep] [--no-cran-tests]
 ```
 
 **Parameters:**
@@ -1546,6 +1546,7 @@ Per-package CRAN-readiness gate — runs the full pre-submission sequence and ge
 | `--goodpractice` | optional | Also run the advisory goodpractice bundle (default: false) |
 | `--multi-platform` | optional | Dispatch win-builder + R-hub async checks (default: false) |
 | `--no-revdep` | optional | Skip the reverse-dependency check (default: false) |
+| `--no-cran-tests` | optional | Skip the advisory CRAN-mode test report, which runs the package tests once more (default: false) |
 
 **Examples:**
 
@@ -1564,6 +1565,9 @@ Per-package CRAN-readiness gate — runs the full pre-submission sequence and ge
 
     # Skip revdep (e.g., first CRAN submission with no dependents)
     /rforge:r:cran-prep --no-revdep
+
+    # Skip the CRAN-mode test report (it runs the package tests once more)
+    /rforge:r:cran-prep --no-cran-tests
     ```
 
 **Executes:**
@@ -1573,6 +1577,7 @@ Per-package CRAN-readiness gate — runs the full pre-submission sequence and ge
 - **Strict passes run by default** (v2.3.0): `check (noSuggests)` + `check (suggests-only)`, each with `--run-donttest`. A strict **ERROR blocks the `ready` verdict** (catches the medfit-class Suggests misuse). Plus a Tier 1b PDF-manual check (warns, never blocks if no LaTeX).
 - **Tarball check** (v2.17.0): `devtools::build()` → inspect tarball contents → `rcmdcheck::rcmdcheck(tarball, --as-cran)`. Catches vignette/build leaks and `VignetteBuilder` misconfiguration that a source-tree check hides. **Errors/warnings/real NOTEs block `ready`.**
 - **Tier 4 (advisory, NEVER blocks `ready`)** — stages backed by `lib/cranlint.py` and `lib/sitelint.py` (pure Python, no R): `description` (DESCRIPTION incoming nits), `build-hygiene` (planning/dev docs and tarball build artifacts that would ship), `docs-consistency` (lightweight advisory), `test_config`, `site-leaks`. Build-hygiene findings still block indirectly via the matching real R CMD check NOTE once R runs.
+- **CRAN-mode test report** (#163, advisory, NEVER blocks `ready`): the `cran-tests` stage runs after `locale-emul` and before `revdep`. It builds the tarball, installs it to a temporary library and runs `tests/testthat.R` with `NOT_CRAN` and `CI` removed, then reports files present, run and filtered out, tests skipped and local elapsed time. A filtered-out file, an all-skipped file, no file run, or a `tests/testthat.R` that never calls `test_check()` gives `warn`. A missing engine, install failure, timeout (15 minutes), bad XML or an overridden reporter is `incomplete`, never a pass. Skip it with `--no-cran-tests`.
 - Generates `cran-comments.md` with a `ready` / `warn` / `blocked` verdict
 - Returns a stage-by-stage status table; lists blockers that must be fixed before submission
 - Composes with `/rforge:release` (this = single-package gate; release = cross-package submission ordering)
