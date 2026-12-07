@@ -181,6 +181,19 @@ def test_top_level_skip_on_cran_file_is_run_and_all_skipped(pkg: Path) -> None:
     assert res["tests_skipped"] == 2
 
 
+def test_top_level_skip_after_another_file_is_still_found(pkg: Path) -> None:
+    # testthat reports a top-level skip inside the PRECEDING file's suite (not an
+    # "(unknown)" suite) when another file ran first: seen on medfit, where 10 selected
+    # files were wrongly reported as filtered out.
+    beta = pkg / "tests" / "testthat" / "test-beta.R"
+    beta.write_text("skip_on_cran()\n" + beta.read_text())
+    _, res = _run(pkg)
+    assert res["outcome"] == "measured"
+    assert res["files_run"] == 2
+    assert res["files_filtered"] == ["gamma"]
+    assert res["files_all_skipped"] == ["beta"]
+
+
 def test_counts_are_testcases_not_blocks(pkg: Path) -> None:
     (pkg / "tests" / "testthat" / "test-alpha.R").write_text(
         'test_that("three expectations", {\n  expect_equal(1, 1)\n  expect_equal(2, 2)\n'

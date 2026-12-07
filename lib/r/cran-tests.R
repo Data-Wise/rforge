@@ -315,9 +315,12 @@ tally <- lapply(suites, function(s) {
 is_unknown <- !is.na(suite_names) & suite_names == "(unknown)"
 named <- suite_names[!is_unknown]
 
-# Files skipped at top level appear only as "(unknown)" skips citing 'test-<file>.R:line:col'.
+# Files skipped at top level appear only as skips citing 'test-<file>.R:line:col'. testthat puts
+# them in an "(unknown)" suite for the first file but inside the PRECEDING file's suite
+# otherwise (seen on a real package), so scan the skip messages of every suite; a file that has
+# no suite of its own and is cited by a skip was skipped wholesale.
 toplevel <- character()
-for (t in tally[is_unknown]) {
+for (t in tally) {
   msgs <- t$messages[!is.na(t$messages)]
   hit <- regmatches(msgs, regexpr("test[^' ]*\\.[rR]:[0-9]+:[0-9]+", msgs))
   toplevel <- c(toplevel, sub("\\.[rR]$", "", sub("^test[-_]?", "", sub(":[0-9]+:[0-9]+$", "", hit))))
