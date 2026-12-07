@@ -103,6 +103,8 @@ Warnings and pending rows never change the exit status.
 
 - `--baseline` diffs against the saved snapshot; the bare flag uses
   `~/.rforge/cran-status/<package>.json`. No file yet means this run is not a diff.
+- `--save-baseline` reads the existing snapshot even without `--baseline`, so a save alone cannot
+  overwrite a clean baseline with a regression. An unreadable snapshot is replaced.
 - `--save-baseline` writes after a complete, validated run only. It never writes after
   `INCOMPLETE` or `NOT-ON-CRAN`, and it does not advance past a regression: the regression keeps
   exiting 1 until you look at it and run `--save-baseline --accept`.

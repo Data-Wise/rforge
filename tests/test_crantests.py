@@ -187,11 +187,13 @@ def test_no_test_check_is_not_reported_as_filtered():
     assert "never calls test_check()" in env["text"]
 
 
-def test_failed_tests_are_counted_not_blocking():
+def test_failed_tests_warn_even_when_nothing_else_is_wrong():
+    # CRAN mode drops NOT_CRAN/CI, so a failure here can be CRAN-only: never ok.
     env = _env("failed_tests")
-    assert env["status"] == "ok"           # filtering/skips drive status, not failures
+    assert env["status"] == "warn"
+    assert _kinds(env) == ["tests_failed"]
     assert env["counts"]["tests_failed"] == 2
-    assert any("check stage owns" in m for m in env["messages"])
+    assert any("CRAN-mode run" in m and "NOT_CRAN" in m for m in env["messages"])
 
 
 # --- interpret: not applicable / incomplete ----------------------------

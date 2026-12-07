@@ -104,11 +104,13 @@ temporary library, and runs `tests/testthat.R` under `Rscript --vanilla` with `N
   tests skipped, X.X s`.
 - It warns when files are filtered out, when any file is all-skipped, when no file ran, or
   when `tests/testthat/` has files but `tests/testthat.R` never calls `test_check()`, or
-  when `tests/testthat.R` exits with an error although no test failed (`driver_error`).
+  when `tests/testthat.R` exits with an error although no test failed (`driver_error`), or
+  when any test fails (`tests_failed`; the run drops `NOT_CRAN` and `CI`, so earlier stages that ran
+  with `NOT_CRAN=true` can pass while a CRAN-only test fails).
 - It fails closed: no or unparsable XML, an install failure, a timeout (15 minutes), a
   missing engine (testthat, pkgbuild, jsonlite, xml2, R), or a package that overrides the reporter
-  is `incomplete` with a reason, never a pass. A failing test is reported in counts only;
-  the `check` stage owns the failure.
+  is `incomplete` with a reason, never a pass. A failing test is a `tests_failed`
+  warning; the `check` stage still decides `ready`.
 - The stage executes package code, so it is recommend-only for the orchestrator. Direct use:
   `python3 -m lib.rcmd --kind cran-tests --path <path>`.
 - The elapsed time is local. It says little about CRAN's builders.

@@ -28,6 +28,8 @@ Adds `/rforge:r:cran-status` and `/rforge:r:macbuilder` (45 to 47 commands), adv
 - `r:cran-prep` `cran-tests` stage: a top-level `skip_on_cran()` in a file that follows another file is now found (testthat reports it inside the preceding file's suite), so such files are no longer listed as filtered out; a package whose `tests/testthat.R` never calls `test_check()` reports only that finding (#187).
 - `r:cran-prep` `cran-tests` stage: a `tests/testthat.R` that exits with an error although no test failed (for example a statement after `test_check()` that stops) is now a `driver_error` finding and `warn`, not `ok`; the result line gains an optional `driver_error` field.
 - `r:cran-prep` `locale-emul` stage: a run where every test skips is now `incomplete` (`warn`), not `pass`, because no test exercised the emulated collation.
+- `r:cran-prep` `cran-tests` stage: failing tests in the CRAN-mode run now give a `tests_failed` finding and `warn`, not `ok`; the run drops `NOT_CRAN` and `CI`, so a CRAN-only failure passes the earlier stages.
+- `r:cran-status --save-baseline` without `--baseline` now reads the existing snapshot and refuses to overwrite it with a regression unless `--accept` is given; an unreadable snapshot is replaced.
 
 ## [2.25.0] - 2026-12-01
 

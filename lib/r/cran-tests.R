@@ -41,7 +41,7 @@
 #      includes a package that passes its own `reporter=` to test_check(), which bypasses the
 #      injected option), testsuites that match no file (testthat 2e context() renames), or a
 #      timeout is outcome `incomplete` with a message. Never "all ran" without a parsed XML.
-#   7. Failing tests are reported in tests_failed, never turned into an error (check owns them).
+#   7. Failing tests are reported in tests_failed, never turned into an error here (the Python side reports them as a warn finding).
 #   8. Writes only to temporary directories and never modifies the package.
 #
 # Name convention (identical for files_present, files_filtered and files_all_skipped): the test
@@ -350,7 +350,7 @@ nonzero_exit <- !identical(as.integer(child$status), 0L)
 driver_error <- nonzero_exit && failed_total == 0
 if (nonzero_exit && !driver_error) {
   notes <- c(notes, sprintf(paste("The CRAN-mode run exited with status %s (failing tests are",
-                                  "counted in tests_failed; the check stage owns them)."),
+                                  "counted in tests_failed)."),
                             child$status))
 }
 if (driver_error) {
