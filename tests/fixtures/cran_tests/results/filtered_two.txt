@@ -1,0 +1,1 @@
+RFORGE_CRANTESTS_RESULT {"outcome": "measured", "files_present": 5, "files_run": 3, "files_filtered": ["test-d.R", "test-e.R"], "files_all_skipped": [], "tests_run": 6, "tests_skipped": 1, "tests_failed": 0, "elapsed_seconds": 8.3, "no_test_check": false, "messages": [], "engine_missing": []}

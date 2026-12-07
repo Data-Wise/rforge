@@ -27,6 +27,7 @@ from pathlib import Path
 
 from . import changed
 from . import cranlint
+from . import _crantests
 from . import _locale
 from . import sitelint
 from . import tidyaudit
@@ -762,6 +763,10 @@ def run(kind: str, path: str = ".", *, as_cran: bool = False, preview: bool = Fa
         if bad:
             return {"kind": kind, "status": "error", "engine_missing": [],
                     "messages": [bad]}
+    if kind == "cran-tests":
+        # Executes package code and writes temp dirs: recommend-only, never in
+        # SAFE_AUTORUN. Advisory (warn/ok only); the measuring is lib/r/cran-tests.R.
+        return _crantests.run(path)
     if kind == "rhub":
         # Lazy import keeps the rcmd→rhub edge off the module top (acyclic:
         # rhub imports rsnippets + lazily imports rcmd envelope helpers).
@@ -1054,7 +1059,8 @@ _STRICT_HINT = ("A Suggests package is used unconditionally. Move it to Imports,
 
 def _run_cran_prep(path: str = ".", *, no_revdep: bool = False,
                    goodpractice: bool = False, multi_platform: bool = False,
-                   strict: bool = True, incoming: bool = False) -> dict:
+                   strict: bool = True, incoming: bool = False,
+                   no_cran_tests: bool = False) -> dict:
     pkg = find_package(path)
     if pkg is None:
         return {"kind": "cran-prep", "status": "blocked", "engine_missing": [],
@@ -1157,6 +1163,19 @@ def _run_cran_prep(path: str = ".", *, no_revdep: bool = False,
     for env in (_locale.scan(path), _locale.emulate(path)):
         stages.append(env)
         messages.extend(f"[{env['kind']}] {msg}" for msg in env["messages"])
+
+    # CRAN-mode test report (#163): measures which test files run on CRAN.
+    # Tier 4 advisory like the locale rows: it can warn, never adds a blocker.
+    if no_cran_tests:
+        env = {"kind": "cran-tests", "status": "skipped", "outcome": "skipped",
+               "messages": ["CRAN-mode test report skipped (--no-cran-tests); "
+                            "run `--kind cran-tests` to measure which test "
+                            "files run on CRAN."],
+               "engine_missing": []}
+    else:
+        env = _crantests.run(path)
+    stages.append(env)
+    messages.extend(f"[cran-tests] {msg}" for msg in env["messages"])
 
     # revdep (skip if opted out)
     if not no_revdep:
@@ -1284,7 +1303,7 @@ def main(argv: list[str] | None = None) -> int:
                              "install", "site", "cycle", "lint", "spell", "urlcheck", "style",
                              "winbuilder", "rhub", "revdep", "goodpractice", "cran-prep",
                              "s7runtime", "deploy", "tidy", "tidydesc",
-                             "macbuilder-preview", "macbuilder"])
+                             "macbuilder-preview", "macbuilder", "cran-tests"])
     ap.add_argument("--path", default=".")
     ap.add_argument("--as-cran", action="store_true")
     ap.add_argument("--preview", action="store_true")
@@ -1294,6 +1313,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--goodpractice", action="store_true")
     ap.add_argument("--multi-platform", action="store_true")
     ap.add_argument("--no-revdep", action="store_true")
+    ap.add_argument("--no-cran-tests", action="store_true",
+                    help="cran-prep: skip the CRAN-mode test report (it runs "
+                         "the package's tests once more)")
     ap.add_argument("--platform",
                     choices=list(_WIN_FN.keys()) + ["all"], default="all",
                     help="winbuilder: platform(s) to submit to "
@@ -1369,7 +1391,8 @@ def main(argv: list[str] | None = None) -> int:
         env = _run_cran_prep(ns.path, no_revdep=ns.no_revdep,
                              goodpractice=ns.goodpractice,
                              multi_platform=ns.multi_platform,
-                             incoming=ns.incoming)
+                             incoming=ns.incoming,
+                             no_cran_tests=ns.no_cran_tests)
     elif ns.kind == "lint" and ns.set_lintr:
         env = write_lintr_file(ns.path)
     elif ns.changed:
