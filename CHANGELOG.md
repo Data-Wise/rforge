@@ -26,6 +26,8 @@ Adds `/rforge:r:cran-status` and `/rforge:r:macbuilder` (45 to 47 commands), adv
 
 - `/rforge:r:macbuilder`: the preview now writes the manifest record that lets a refusal name the changed files on a fresh machine. `Sys.readlink()` is `NA` for a missing path and `nzchar(NA)` is `TRUE`, so the record was never written and `differing` was always empty; stale records from earlier local runs had hidden it (#188).
 - `r:cran-prep` `cran-tests` stage: a top-level `skip_on_cran()` in a file that follows another file is now found (testthat reports it inside the preceding file's suite), so such files are no longer listed as filtered out; a package whose `tests/testthat.R` never calls `test_check()` reports only that finding (#187).
+- `r:cran-prep` `cran-tests` stage: a `tests/testthat.R` that exits with an error although no test failed (for example a statement after `test_check()` that stops) is now a `driver_error` finding and `warn`, not `ok`; the result line gains an optional `driver_error` field.
+- `r:cran-prep` `locale-emul` stage: a run where every test skips is now `incomplete` (`warn`), not `pass`, because no test exercised the emulated collation.
 
 ## [2.25.0] - 2026-12-01
 

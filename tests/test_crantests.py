@@ -150,6 +150,24 @@ def test_no_files_present_is_not_none_ran():
     assert env["status"] == "ok" and env["findings"] == []
 
 
+def test_driver_error_warns_even_when_everything_else_is_clean():
+    line = json.loads(_stdout("measured_all_ran").splitlines()[-1].split(" ", 1)[1])
+    line["driver_error"] = True
+    env = _crantests.interpret(line)
+    assert env["status"] == "warn" and env["outcome"] == "measured"
+    assert _kinds(env) == ["driver_error"]
+    assert "although no test failed" in env["findings"][0]["message"]
+
+
+def test_driver_error_defaults_to_false_and_must_be_a_boolean():
+    line = json.loads(_stdout("measured_all_ran").splitlines()[-1].split(" ", 1)[1])
+    assert "driver_error" not in line
+    assert _crantests.interpret(line)["status"] == "ok"
+    line["driver_error"] = "true"
+    env = _crantests.interpret(line)
+    assert env["status"] == "warn" and env["outcome"] == "incomplete"
+
+
 def test_no_test_check_gets_its_specific_finding():
     env = _env("no_test_check")
     assert env["status"] == "warn"

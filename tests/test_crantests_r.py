@@ -27,7 +27,7 @@ ENGINES = ("testthat", "pkgbuild", "jsonlite", "xml2")
 
 INT_KEYS = {"files_present", "files_run", "tests_run", "tests_skipped", "tests_failed"}
 LIST_KEYS = {"files_filtered", "files_all_skipped", "messages", "engine_missing"}
-ALL_KEYS = INT_KEYS | LIST_KEYS | {"outcome", "elapsed_seconds", "no_test_check"}
+ALL_KEYS = INT_KEYS | LIST_KEYS | {"outcome", "elapsed_seconds", "no_test_check", "driver_error"}
 
 
 def _skip_reason() -> str | None:
@@ -122,6 +122,7 @@ def test_result_line_is_last_and_typed(pkg: Path) -> None:
         assert all(isinstance(item, str) for item in res[key]), key
     assert isinstance(res["elapsed_seconds"], (int, float))
     assert isinstance(res["no_test_check"], bool)
+    assert isinstance(res["driver_error"], bool)
     assert res["elapsed_seconds"] > 0
 
 
@@ -230,6 +231,38 @@ def test_failing_tests_are_counted_not_errors(pkg: Path) -> None:
     assert res["outcome"] == "measured"
     assert res["tests_failed"] == 1
     assert res["files_run"] == 2
+
+
+def _unfiltered_driver(pkg: Path, trailer: str = "") -> None:
+    (pkg / "tests" / "testthat.R").write_text(
+        'library(testthat)\nlibrary(crantestsfix)\ntest_check("crantestsfix")\n' + trailer
+    )
+
+
+def test_driver_error_after_passing_tests_is_flagged(pkg: Path) -> None:
+    _unfiltered_driver(pkg, 'stop("driver failed after the tests finished")\n')
+    proc, res = _run(pkg)
+    assert proc.returncode == 0
+    assert res["outcome"] == "measured"
+    assert res["tests_failed"] == 0
+    assert res["files_run"] == 3
+    assert res["driver_error"] is True
+    assert any("although no test failed" in m for m in res["messages"])
+
+
+def test_clean_unfiltered_driver_is_not_a_driver_error(pkg: Path) -> None:
+    _unfiltered_driver(pkg)
+    _, res = _run(pkg)
+    assert res["driver_error"] is False
+
+
+def test_failing_tests_are_not_a_driver_error(pkg: Path) -> None:
+    (pkg / "tests" / "testthat" / "test-alpha.R").write_text(
+        'test_that("fails", {\n  expect_equal(fixture_value(), 2)\n})\n'
+    )
+    _, res = _run(pkg)
+    assert res["tests_failed"] == 1
+    assert res["driver_error"] is False
 
 
 def test_no_test_check_call_sets_no_test_check(pkg: Path) -> None:

@@ -94,6 +94,11 @@ tryCatch({
   messages <- c(sprintf("FAIL %d | SKIP %d | PASS %d | WARN %d",
                         counts$failed, counts$skipped, counts$passed, counts$warnings),
                 vapply(findings, function(f) paste("FAILED", f$message), character(1)))
+  # Skips are not passes: with no passing test the emulated collation was never exercised.
+  if (!any(failed) && counts$passed == 0L) {
+    emit("incomplete", c(messages, "No test passed (every test skipped), so the locale emulation exercised nothing."),
+         findings, counts, locale)
+  }
   emit(if (any(failed)) "fail" else "pass", messages, findings, counts, locale)
 }, error = function(e) {
   emit("incomplete", paste("Locale emulation error:", conditionMessage(e)), locale = locale)
