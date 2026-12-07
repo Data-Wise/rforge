@@ -13,6 +13,24 @@ The full changelog lives in the repository:
 
 ---
 
+## 2.26.0 — 2026-12-06
+
+Adds `/rforge:r:cran-status` (CRAN check results by flavor, OS and CPU, with a baseline diff) and
+`/rforge:r:macbuilder` (a guarded submit to CRAN's macOS builder), plus an advisory `cran-tests`
+stage in `r:cran-prep` that reports which tests run in CRAN mode, and advisory locale-collation stages (`locale-use`, `locale-emul`, #162). CI gains a job that runs the
+real-R tests. 47 commands.
+
+---
+
+## 2.25.0 — 2026-12-01
+
+Adds `/rforge:docs:check --release-docs`, an opt-in check that reports release documentation
+drifting from the package's own version and changelog (#121). CI is faster: pytest runs in
+parallel with pytest-xdist, pushes to `dev` run as two shards on Python 3.11, and
+`scripts/local-ci.sh` writes `.local-ci/evidence.json`. 45 commands.
+
+---
+
 ## 2.24.0 — 2026-11-30
 
 Adds `/rforge:announce`, which drafts LinkedIn, Bluesky and Mastodon posts for an R package

@@ -57,10 +57,10 @@ extra_css:
 # scripts/version_sync.py — do not hand-edit version/prev_version/release_date.
 extra:
   rforge:
-    version: "2.25.0"
-    prev_version: "2.24.0"
-    release_date: "2026-12-01"
-    command_count: 45
+    version: "2.26.0"
+    prev_version: "2.25.0"
+    release_date: "2026-12-06"
+    command_count: 47
 
 plugins:
   - search
@@ -128,6 +128,8 @@ nav:
       - CRAN release prep: tutorials/cran-release-prep.md
       - CRAN submission walkthrough: tutorials/cran-submission-with-rforge.md
       - Win-builder + tarball: tutorials/cran-winbuilder-tarball-check.md
+      - Read CRAN's check results (r:cran-status): tutorials/read-cran-check-results.md
+      - macOS builder (r:macbuilder): tutorials/macbuilder-safely.md
       - R-universe early access: tutorials/r-universe-early-access.md
   - Reference:
     - Quick lookup:
@@ -145,6 +147,7 @@ nav:
       - Diff-aware (--changed): guides/diff-aware.md
     - "Guides: ship and audit":
       - CRAN submission: guides/cran-submission.md
+      - Release announcements (announce): guides/announce.md
       - Website (r:site): guides/website.md
       - Ecosystem analysis: guides/ecosystem-analysis.md
       - Docs audit (docs:check): guides/docs-audit.md
@@ -166,6 +169,7 @@ nav:
       - tidyaudit: reference/tidyaudit.md
       - docaudit: reference/docaudit.md
       - announce: reference/announce.md
+      - cranstatus: reference/cranstatus.md
       - s7review: reference/s7review.md
       - changed: reference/changed.md
     - "API: build and ship":

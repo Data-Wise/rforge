@@ -1,6 +1,6 @@
 # 📦 CRAN submission commands
 
-⏱️ **12 minutes** • 🔴 Advanced • ✓ 6 commands
+⏱️ **12 minutes** • 🔴 Advanced • ✓ 7 commands
 
 !!! tip "TL;DR (30 seconds)"
     - **What:** The `r:` commands that take a package from "code complete" to "live on
@@ -25,7 +25,7 @@
 
 ## What this family covers
 
-These six commands cover the **submission stretch** of the package lifecycle — after the
+These seven commands cover the **submission stretch** of the package lifecycle — after the
 inner [dev cycle](dev-cycle.md) and the [quality](quality.md) passes, but before (and
 during) CRAN's review. They fall into four tiers:
 
@@ -42,6 +42,7 @@ during) CRAN's review. They fall into four tiers:
 | `r:goodpractice` | advisory | no | `goodpractice` via `lib.rcmd` |
 | `r:winbuilder` | dispatch (async) | no — returns `dispatched` | `lib.rcmd` when available; devtools fallback when `lib.rcmd` is not importable |
 | `r:rhub` | dispatch (async) | no — returns `dispatched` | `rhub::rhub_check` via `lib.rcmd` |
+| `r:macbuilder` | dispatch (async, upload) | no — returns `dispatched` only after a preview and your yes | `devtools::check_mac_*` via `lib.rcmd` |
 | `r:cran-prep` | gate (full per-package) | yes — strict ERROR blocks `ready` | `lib.rcmd` (`cran-prep`) + `lib.cranlint` (Tier 4) |
 | `r:submit` | handoff | no — **never auto-submits** | `lib.ghrelease` (+ `lib.runiverse` for `--universe`) |
 
@@ -134,6 +135,31 @@ after a clean `r:check --as-cran`. Missing `devtools` → 🟡 + hint.
 **Output / status:** `🚀 dispatched` plus `winbuilder.note`. For `all`, each flavor
 dispatches in turn — check your inbox for results emails.
 
+## `r:macbuilder` — macOS builder, after a preview and your yes
+
+Submits the package to [CRAN's macOS builder](https://mac.r-project.org/macbuilder/submit.html).
+Unlike `r:winbuilder`, this **uploads your package source to a public service** whose job
+directories are reachable by anyone who knows or guesses the name, so it runs in three steps:
+a read-only preview (package, version, maintainer, the full member listing and a digest), an
+explicit yes from you, then the submit. The submit re-checks the tarball it is about to upload
+against the digest you approved and refuses on any difference, so a package edited after the
+preview is never sent. The command prints the result URL first and does not poll for the result.
+
+| Flag | Type | Default | Effect |
+|------|------|---------|--------|
+| `package` | string | current dir | Package path to submit |
+| `--release` | boolean | on | R-release builder; mutually exclusive with `--devel` |
+| `--devel` | boolean | off | R-devel builder |
+
+```bash
+/rforge:r:macbuilder            # preview, confirm, then R-release
+/rforge:r:macbuilder --devel    # preview, confirm, then R-devel
+```
+
+!!! warning "A pass here is weak evidence for older macOS"
+    To see which OS and CPU CRAN's failing flavors use, run `r:cran-status`, and read the OS the
+    builder's own log reports. The manual is built too, so LaTeX must be installed.
+
 ## `r:rhub` — async R-hub v2 dispatch
 
 Runs `rhub::rhub_check(platforms=...)` — an **async dispatch** to R-hub v2, which triggers
@@ -181,7 +207,7 @@ cross-package ordering).
 **Default stage sequence (in order):** `document` → `lint` → `spell` → `urlcheck` → `test` →
 `coverage` → `check` (`--as-cran` + NOTE classifier) → `check (noSuggests)` → `check
 (suggests-only)` → `tarball-check` → `description` / `build-hygiene` / `docs-consistency` /
-`test_config` / `site-leaks` (Tier 4) → `revdep`.
+`test_config` / `site-leaks` / `locale-use` / `locale-emul` / `cran-tests` (Tier 4) → `revdep`.
 
 It also verifies the PDF reference manual builds (Tier 1b) — `warn` (never block) if no
 LaTeX is available.
@@ -208,6 +234,7 @@ LaTeX is available.
 | `--goodpractice` | boolean | `false` | Also run the advisory `goodpractice` bundle |
 | `--multi-platform` | boolean | `false` | Dispatch win-builder + R-hub (async) |
 | `--no-revdep` | boolean | `false` | Skip the reverse-dependency check |
+| `--no-cran-tests` | boolean | `false` | Skip the advisory CRAN-mode test report (it runs the package tests once more) |
 | `--incoming` | boolean | `false` | Add the opt-in `check (incoming)` CRAN-incoming `_R_CHECK_*` pass on top of the default strict passes |
 
 ```bash
@@ -215,6 +242,7 @@ LaTeX is available.
 /rforge:r:cran-prep --no-revdep        # first submission, no dependents
 /rforge:r:cran-prep --multi-platform   # also dispatch win-builder + R-hub
 /rforge:r:cran-prep --incoming         # add the CRAN-incoming check pass
+/rforge:r:cran-prep --no-cran-tests    # skip the CRAN-mode test report
 ```
 
 ### Verdicts
@@ -251,6 +279,59 @@ surface as `warn` only. `build-hygiene` scans both the source tree and, when a t
 built, the tarball itself for planning/dev docs and build artifacts (``.quarto/``, ``_freeze/``,
 ``.html``, ``*_files/``) that would ship. (A `build-hygiene` finding can still block *indirectly*
 once R's own "non-standard top-level files" NOTE fires in the `check` stage.)
+
+### The CRAN-mode test report (`cran-tests`)
+
+!!! tip "TL;DR (30 seconds)"
+    `cran-tests` runs your tests the way CRAN does and counts which files ran. It warns when
+    your `tests/testthat.R` filters files out. It never blocks `ready`.
+
+**Why it exists.** medfit 0.22.2's `tests/testthat.R` ran a 49-file smoke subset (of 250
+files) when `NOT_CRAN` is unset. The test that failed on CRAN's macOS builders was outside
+the subset, so it never ran there, and nothing said so.
+
+**What it does.** It builds the tarball (so `.Rbuildignore`d test files are not counted),
+installs it to a temporary library, and runs `tests/testthat.R` under `Rscript --vanilla`
+with `NOT_CRAN` and `CI` removed from the child's environment. A JUnit reporter is injected
+through `options(testthat.default_check_reporter = ...)`; the package is not edited.
+
+**What it reports.**
+
+| Field | Meaning |
+|-------|---------|
+| `files_present` | Test files in the tarball's `tests/testthat/` |
+| `files_run` | Files that appear in the JUnit XML |
+| `files_filtered` | Present but not run (names, capped at 20 plus a count) |
+| `files_all_skipped` | Files where every test was skipped |
+| `tests_run`, `tests_skipped` | Test and skip totals from the XML |
+| `elapsed_seconds` | Local run time |
+
+The report ends with one line, for example `CRAN-mode tests: 49 of 250 files ran (201
+filtered out by tests/testthat.R), 12 of 1344 tests skipped, 8.3 s` (illustrative numbers).
+
+**When it warns.** Files are filtered out, any file is all-skipped, no file ran, or
+`tests/testthat/` has files but `tests/testthat.R` never calls `test_check()`, so nothing
+runs them on CRAN. It never changes the `ready` verdict.
+
+**When it is `incomplete`.** No XML or unparsable XML, an install failure, a timeout (15
+minutes), a missing engine (testthat, pkgbuild, jsonlite, xml2 or R), or a package that overrides
+the reporter. `incomplete` is never a pass. A failing test in this run is reported in counts
+only; the `check` stage owns the failure.
+
+!!! note "Why `NOT_CRAN` matters"
+    rforge itself never sets `NOT_CRAN`, so its other stages inherit whatever your shell has,
+    and `devtools::check()` forces `NOT_CRAN = "true"`. A shell with `NOT_CRAN=true` (common in
+    `.Renviron`) runs tests in "local" mode, the mode CRAN does not use. This stage removes
+    `NOT_CRAN` and `CI` from its child process, so your shell does not change its result.
+
+!!! warning "Elapsed time is local, not CRAN's"
+    medfit's CRAN-mode run took about 8 s locally, while the check took 780 to 803 s on
+    CRAN's Intel macOS builders. Local time says little about the builders, and builder speed
+    is not reproducible locally.
+
+The stage runs your tests once more, which can be slow (15-minute timeout); skip it with
+`--no-cran-tests`. It executes package code, so the orchestrator only recommends it. For
+direct use: `python3 -m lib.rcmd --kind cran-tests --path <path>`.
 
 ## `r:submit` — GitHub pre-release + CRAN submit handoff
 
@@ -355,6 +436,7 @@ Everything in this family that **writes a file or reaches the network** is
 | `r:submit` | Cuts a GitHub release **and** hands off the CRAN upload |
 | `r:winbuilder` | Network dispatch to win-builder (emails the Maintainer) |
 | `r:rhub` | Network dispatch to R-hub; first run commits a workflow file |
+| `r:macbuilder` | Uploads the package source to a public service (job directories are reachable by anyone who guesses the name); needs a preview and your explicit yes |
 | `r:revdep` | Builds downstream packages (slow, side-effecting) |
 | `r:urlcheck` | Network requests to every package URL |
 
@@ -365,16 +447,42 @@ build-on-push) and the active channel (CRAN submission) never share a trigger, s
 explicit" is structurally guaranteed.
 
 !!! warning "Async dispatch is not verification"
-    `r:winbuilder` and `r:rhub` return `🚀 dispatched` the instant they fire — that is **not**
+    `r:winbuilder`, `r:rhub` and `r:macbuilder` return `🚀 dispatched` the instant they fire — that is **not**
     a pass. Results arrive out-of-band: win-builder by **email** (~30 min), R-hub in the
-    repo's **Actions tab**. If the local gate is already green you need not wait for them to
+    repo's **Actions tab**, the macOS builder at the **result URL** the command prints. If the local gate is already green you need not wait for them to
     proceed, but you must read the results before relying on multi-platform coverage.
+
+## `r:cran-status` — what CRAN's checks say now
+
+After a submission is accepted (or any time CRAN re-checks), `r:cran-status` reads CRAN's own check
+pages for the package and tells you which flavors are red, on which OS and CPU, and what changed
+since your last look. It is a read: it never edits the package and never submits.
+
+| Headline | Meaning | Exit |
+|---|---|---|
+| `CLEAN` | every flavor is OK at the current version | 0 |
+| `WARNINGS (n ...)` | WARN or NOTE rows only | 0 |
+| `PENDING (n flavors not rechecked)` | some flavors still report an older version; their stale status is shown but not counted as failing | 0 |
+| `FAILING` | at least one ERROR or FAIL row at the current version (with a baseline, exit 1 only for a regression) | 1 |
+| `INCOMPLETE` | a fetch or parse problem, or a baseline flavor vanished without CRAN retiring it | 2 |
+| `NOT-ON-CRAN` | no check page for that name | 3 |
+
+For a mac-only failure, the OS Info and CPU Info on each failing row tell you whether it is the
+arm64 or the x86_64 builder, and the slow-builder flag marks flavors whose check time is at least 4
+times the fastest of the same OS type. Reproduce with `r:rhub` or `r:winbuilder`.
+
+!!! warning "A baseline never forgets a regression by accident"
+    `--save-baseline` does not advance past a new or worsened failure. The regression keeps
+    exiting 1 until you review it and run `--save-baseline --accept`.
 
 ## Next steps
 
 - [CRAN submission with rforge](../tutorials/cran-submission-with-rforge.md) — the single-package submission walkthrough
 - [CRAN release prep](../tutorials/cran-release-prep.md) — the ecosystem-level release workflow + submission ordering
 - [R-universe early-access](../tutorials/r-universe-early-access.md) — ship binaries to users *while* CRAN reviews
+- [Read CRAN's check results](../tutorials/read-cran-check-results.md) — `r:cran-status`: which flavors are red, on which OS and CPU
+- [Check on the macOS builder](../tutorials/macbuilder-safely.md) — `r:macbuilder`: preview, confirm, submit
+- [Release announcements](announce.md) — `announce`: draft release posts and check every claim against the tag
 
 Engine details: [`rcmd`](../reference/rcmd.md), [`cranlint`](../reference/cranlint.md),
 [`ghrelease`](../reference/ghrelease.md) and [`runiverse`](../reference/runiverse.md) references;

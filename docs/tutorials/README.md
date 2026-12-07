@@ -28,6 +28,8 @@ scenario and walks through the exact commands and expected output.
 | Running the full per-package CRAN gate | [CRAN submission with rforge](cran-submission-with-rforge.md) | ~15 min |
 | Catching win-builder and CRAN-incoming failures before you submit | [Win-builder + tarball-check](cran-winbuilder-tarball-check.md) | ~10 min |
 | Shipping early-access binaries while CRAN reviews | [R-universe early-access](r-universe-early-access.md) | ~10 min |
+| Seeing which CRAN check flavors are red, on which OS and CPU, and what changed | [Read CRAN's check results](read-cran-check-results.md) | ~10 min |
+| Reproducing a macOS failure on the macOS builder without a surprise upload | [Check on the macOS builder](macbuilder-safely.md) | ~8 min |
 | Coming from `rforge-mcp` (the deprecated MCP server) | [Migrating from rforge-mcp](migrate-from-mcp.md) | ~5 min |
 | Upgrading from v1.x and hit a renamed-command error | [v2.0.0 rename migration](../migration/v2.0.0-rename.md) | ~2 min |
 | Seeing what real command sessions look like | [Example sessions](example-sessions.md) (6 transcripts) | read-only |
@@ -91,6 +93,11 @@ flowchart LR
   → review `cran-comments.md` → `/rforge:release`. ~15 min.
 - **[Win-builder + tarball-check](cran-winbuilder-tarball-check.md)** — catch the
   failures CRAN's incoming checks and win-builder see before you submit. ~10 min.
+- **[Read CRAN's check results](read-cran-check-results.md)** — `/rforge:r:cran-status`:
+  which flavors are red and on which OS and CPU, then poll with a baseline and be told only
+  what changed. ~10 min.
+- **[Check on the macOS builder](macbuilder-safely.md)** — `/rforge:r:macbuilder`: preview
+  the tarball, confirm, submit, and what the digest check does if the package changes. ~8 min.
 - **[Example sessions](example-sessions.md)** — six real transcripts of rforge
   commands in practice.
 - **[Migrating from rforge-mcp](migrate-from-mcp.md)** — For users

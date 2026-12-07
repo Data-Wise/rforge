@@ -1,0 +1,3 @@
+Installing package into temporary library
+* DONE (tp3)
+RFORGE_CRANTESTS_RESULT {"outcome": "measured", 

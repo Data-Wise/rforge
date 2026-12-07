@@ -7,7 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [Unreleased]
+## [2.26.0] - 2026-12-06
+
+Adds `/rforge:r:cran-status` and `/rforge:r:macbuilder` (45 to 47 commands), advisory locale-collation and CRAN-mode test stages in `r:cran-prep`, and a CI job that runs the real-R tests.
+
+### Added
+
+- `/rforge:r:cran-prep` locale-collation advisory stages (#162, PR #167): `locale-use` scans for executable locale setters and likely collation-sensitive calls, and `locale-emul` reproduces accepted-but-ignored `LC_COLLATE`/`LC_ALL` changes in a separate R process under C collation with a UTF-8 `LC_CTYPE`, reporting test failures, skips, passes and incomplete runs separately. Both are advisory and keep the ready/blocker contract. The scan is file-level and heuristic, not a control-flow proof, and the emulator uses source testthat tests, not CRAN's builders or ICU collation.
+- `/rforge:r:cran-prep` CRAN-mode test report (#163, no command-count change): an advisory Tier 4 stage `cran-tests`, run by default after `locale-emul` and before `revdep`, builds the tarball, installs it to a temporary library and runs the package's own `tests/testthat.R` with `NOT_CRAN` and `CI` removed and a JUnit reporter injected, then reports files present, files run, files filtered out, tests skipped and local elapsed time. It warns (never blocks `ready`) when files are filtered out, a file is all-skipped, no file ran, or `tests/testthat.R` never calls `test_check()`; it is `incomplete`, never a pass, on missing engines, install failure, timeout (15 minutes), unparsable XML or an overridden reporter. `--no-cran-tests` skips it; `python3 -m lib.rcmd --kind cran-tests --path P` runs it alone. Recommend-only for the orchestrator. Documented in the cran-prep command, `docs/commands.md` and the CRAN submission guide.
+- `/rforge:r:macbuilder` (#161, 47 commands): submits the package to CRAN's macOS builder (`devtools::check_mac_release()` or `check_mac_devel()`) only after a preview and an explicit yes, and always prints the result URL. The preview lists the package, version, maintainer, every tarball member and a manifest digest; the submit takes `--approved-digest` and refuses, sending nothing, if the tarball about to be uploaded differs from the previewed one. States that the builder exposes uploads to anyone who guesses the job directory, makes no claim about the builder's OS, and points to `/rforge:r:cran-status` for the OS and CPU of CRAN's failing flavors. Recommend-only for the orchestrator; no bypass flag; V1 does not poll or classify the result.
+- `/rforge:r:cran-status` (#160, 46 commands): reads CRAN's check pages for a package (`check_results_<pkg>.html` and `check_flavors.html`), joins each flavor to its OS and CPU, classifies failures (`tests`, `install`, `examples`, `vignettes`, `other`, `unclassified`), flags slow builders, and diffs against a saved baseline (`--baseline`, `--save-baseline`, `--accept`). Headline `INCOMPLETE > NOT-ON-CRAN > FAILING > PENDING > WARNINGS > CLEAN`; exit `0` clean or no regression, `1` failing or regression, `2` incomplete, `3` not on CRAN. Fails closed: any row that does not parse makes the report INCOMPLETE, and a baseline never advances after INCOMPLETE or NOT-ON-CRAN or past a regression without `--accept`. New public module `lib/cranstatus.py` over five internal modules (`_cranio`, `_cranparse`, `_cranstate`, `_cranclassify`, `_crandiff`).
+
+### Changed
+
+- CI: a dedicated `real-r-tests` job installs R with `testthat`, `pkgbuild`, `jsonlite`, `xml2`, `httr2` and `devtools` and runs the cran-tests and macbuilder real-R tests; it fails if any of them skips. The main matrix has no R, so these tests skipped there before (#188).
+
+### Fixed
+
+- `/rforge:r:macbuilder`: the preview now writes the manifest record that lets a refusal name the changed files on a fresh machine. `Sys.readlink()` is `NA` for a missing path and `nzchar(NA)` is `TRUE`, so the record was never written and `differing` was always empty; stale records from earlier local runs had hidden it (#188).
+- `r:cran-prep` `cran-tests` stage: a top-level `skip_on_cran()` in a file that follows another file is now found (testthat reports it inside the preceding file's suite), so such files are no longer listed as filtered out; a package whose `tests/testthat.R` never calls `test_check()` reports only that finding (#187).
+- `r:cran-prep` `cran-tests` stage: a `tests/testthat.R` that exits with an error although no test failed (for example a statement after `test_check()` that stops) is now a `driver_error` finding and `warn`, not `ok`; the result line gains an optional `driver_error` field.
+- `r:cran-prep` `locale-emul` stage: a run where every test skips is now `incomplete` (`warn`), not `pass`, because no test exercised the emulated collation.
+- `r:cran-prep` `cran-tests` stage: failing tests in the CRAN-mode run now give a `tests_failed` finding and `warn`, not `ok`; the run drops `NOT_CRAN` and `CI`, so a CRAN-only failure passes the earlier stages.
+- `r:cran-status --save-baseline` without `--baseline` now reads the existing snapshot and refuses to overwrite it with a regression unless `--accept` is given; an unreadable snapshot is replaced.
 
 ## [2.25.0] - 2026-12-01
 

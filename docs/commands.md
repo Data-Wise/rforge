@@ -22,7 +22,7 @@ Pick the family, then the command. Each family starts with a one-line TL;DR.
 | [Health Checks](#health-checks) | [`health`](#rforgehealth) · [`r:check`](#rforgercheck) |
 | [R Development Cycle](#r-development-cycle) | [`r:load`](#rforgerload) · [`r:document`](#rforgerdocument) · [`r:test`](#rforgertest) · [`r:coverage`](#rforgercoverage) · [`r:build`](#rforgerbuild) · [`r:install`](#rforgerinstall) · [`r:site`](#rforgersite) · [`r:cycle`](#rforgercycle) |
 | [R Quality](#r-quality) | [`r:lint`](#rforgerlint) · [`r:tidy`](#rforgertidy) · [`r:s7-review`](#rforgers7-review) · [`r:spell`](#rforgerspell) · [`r:urlcheck`](#rforgerurlcheck) · [`r:style`](#rforgerstyle) |
-| [CRAN Submission](#cran-submission) | [`r:revdep`](#rforgerrevdep) · [`r:goodpractice`](#rforgergoodpractice) · [`r:winbuilder`](#rforgerwinbuilder) · [`r:rhub`](#rforgerrhub) · [`r:cran-prep`](#rforgercran-prep) · [`r:submit`](#rforgersubmit) |
+| [CRAN Submission](#cran-submission) | [`r:revdep`](#rforgerrevdep) · [`r:goodpractice`](#rforgergoodpractice) · [`r:winbuilder`](#rforgerwinbuilder) · [`r:rhub`](#rforgerrhub) · [`r:cran-prep`](#rforgercran-prep) · [`r:submit`](#rforgersubmit) · [`r:cran-status`](#rforgercran-status) · [`r:macbuilder`](#rforgermacbuilder) |
 | [R Authoring](#r-authoring) | [`r:use-test`](#rforgeruse-test) · [`r:use-package`](#rforgeruse-package) · [`r:use-vignette`](#rforgeruse-vignette) · [`r:use-data`](#rforgeruse-data) · [`r:use-citation`](#rforgeruse-citation) |
 
 Looking for something else? [By time budget](#by-time-budget), [by use case](#by-use-case) and [global flags](#global-flags) are at the bottom of the page.
@@ -37,7 +37,7 @@ Looking for something else? [By time budget](#by-time-budget), [by use case](#by
 - [Health Checks](#health-checks) (2 commands)
 - [R Development Cycle](#r-development-cycle) (8 commands)
 - [R Quality](#r-quality) (6 commands)
-- [CRAN Submission](#cran-submission) (6 commands)
+- [CRAN Submission](#cran-submission) (8 commands)
 - [R Authoring](#r-authoring) (5 commands)
 
 ---
@@ -1534,7 +1534,7 @@ Per-package CRAN-readiness gate — runs the full pre-submission sequence and ge
 **Usage:**
 
 ```bash
-/rforge:r:cran-prep [package] [--incoming] [--goodpractice] [--multi-platform] [--no-revdep]
+/rforge:r:cran-prep [package] [--incoming] [--goodpractice] [--multi-platform] [--no-revdep] [--no-cran-tests]
 ```
 
 **Parameters:**
@@ -1546,6 +1546,7 @@ Per-package CRAN-readiness gate — runs the full pre-submission sequence and ge
 | `--goodpractice` | optional | Also run the advisory goodpractice bundle (default: false) |
 | `--multi-platform` | optional | Dispatch win-builder + R-hub async checks (default: false) |
 | `--no-revdep` | optional | Skip the reverse-dependency check (default: false) |
+| `--no-cran-tests` | optional | Skip the advisory CRAN-mode test report, which runs the package tests once more (default: false) |
 
 **Examples:**
 
@@ -1564,6 +1565,9 @@ Per-package CRAN-readiness gate — runs the full pre-submission sequence and ge
 
     # Skip revdep (e.g., first CRAN submission with no dependents)
     /rforge:r:cran-prep --no-revdep
+
+    # Skip the CRAN-mode test report (it runs the package tests once more)
+    /rforge:r:cran-prep --no-cran-tests
     ```
 
 **Executes:**
@@ -1573,6 +1577,7 @@ Per-package CRAN-readiness gate — runs the full pre-submission sequence and ge
 - **Strict passes run by default** (v2.3.0): `check (noSuggests)` + `check (suggests-only)`, each with `--run-donttest`. A strict **ERROR blocks the `ready` verdict** (catches the medfit-class Suggests misuse). Plus a Tier 1b PDF-manual check (warns, never blocks if no LaTeX).
 - **Tarball check** (v2.17.0): `devtools::build()` → inspect tarball contents → `rcmdcheck::rcmdcheck(tarball, --as-cran)`. Catches vignette/build leaks and `VignetteBuilder` misconfiguration that a source-tree check hides. **Errors/warnings/real NOTEs block `ready`.**
 - **Tier 4 (advisory, NEVER blocks `ready`)** — stages backed by `lib/cranlint.py` and `lib/sitelint.py` (pure Python, no R): `description` (DESCRIPTION incoming nits), `build-hygiene` (planning/dev docs and tarball build artifacts that would ship), `docs-consistency` (lightweight advisory), `test_config`, `site-leaks`. Build-hygiene findings still block indirectly via the matching real R CMD check NOTE once R runs.
+- **CRAN-mode test report** (#163, advisory, NEVER blocks `ready`): the `cran-tests` stage runs after `locale-emul` and before `revdep`. It builds the tarball, installs it to a temporary library and runs `tests/testthat.R` with `NOT_CRAN` and `CI` removed, then reports files present, run and filtered out, tests skipped and local elapsed time. A filtered-out file, an all-skipped file, no file run, or a `tests/testthat.R` that never calls `test_check()` gives `warn`. A missing engine, install failure, timeout (15 minutes), bad XML or an overridden reporter is `incomplete`, never a pass. Skip it with `--no-cran-tests`.
 - Generates `cran-comments.md` with a `ready` / `warn` / `blocked` verdict
 - Returns a stage-by-stage status table; lists blockers that must be fixed before submission
 - Composes with `/rforge:release` (this = single-package gate; release = cross-package submission ordering)
@@ -1628,6 +1633,100 @@ prints the manual `gh` recipe instead of failing. Backed by `lib/ghrelease.py` (
 `lib/runiverse.py` (R-universe status).
 
 **Related commands:** `/rforge:r:cran-prep` (upstream gate), `/rforge:r:build` (the tarball), `/rforge:release`
+
+---
+
+### /rforge:r:cran-status
+
+Read CRAN's check results for a package, join each flavor to its OS and CPU, classify failures, and diff against a
+saved baseline. Network read only: it never writes to the package repo and never submits anything.
+
+**Usage:**
+
+```bash
+/rforge:r:cran-status [--package NAME] [--path DIR] [--baseline [FILE]] [--save-baseline [--accept]] [--fail-on error|none] [--format text|json]
+```
+
+**Parameters:**
+
+| Flag | Required | What it does |
+|---|---|---|
+| `--package` | no | CRAN package name (default: `Package` in `DESCRIPTION` at `--path`) |
+| `--path` | no | Package root holding `DESCRIPTION` (default: current directory) |
+| `--baseline` | no | Diff against a saved snapshot; give a `FILE`, or the bare flag for `~/.rforge/cran-status/<package>.json` |
+| `--save-baseline` | no | Write the current snapshot after a complete run (the only write); never after INCOMPLETE or NOT-ON-CRAN, never past a regression |
+| `--accept` | no | With `--save-baseline`, advance the baseline past a regression |
+| `--fail-on` | no | `error` (default) exits 1 on failing rows or a regression; `none` never exits 1 (2 and 3 still apply) |
+| `--format` | no | `text` (default) or `json` |
+
+**Examples:**
+
+```bash
+# What is red on CRAN right now, and on which OS and CPU?
+/rforge:r:cran-status --package medfit
+
+# Poll: diff against the last snapshot, then remember this one
+/rforge:r:cran-status --package medfit --baseline --save-baseline
+
+# A regression keeps exiting 1 until you accept it
+/rforge:r:cran-status --package medfit --baseline --save-baseline --accept
+```
+
+**Executes:**
+
+- Two requests: the package's `check_results_<pkg>.html` and CRAN's `check_flavors.html` (generic `User-Agent`)
+- Headline `INCOMPLETE > NOT-ON-CRAN > FAILING > PENDING > WARNINGS > CLEAN`; counts line `failing / warning / pending / ok`
+- Failing rows first, each with OS Info, CPU Info, failure class (`tests`, `install`, `examples`, `vignettes`, `other`, `unclassified`) and a slow-builder flag
+- Exit codes: `0` clean or no regression, `1` failing (no baseline) or regression, `2` incomplete, `3` not on CRAN
+
+**CLI:** `python3 -m lib.cranstatus [--package NAME] [--baseline [FILE]] [--save-baseline [--accept]] [--format text|json]`
+
+**Related commands:** `/rforge:r:check`, `/rforge:r:rhub`, `/rforge:r:winbuilder`, `/rforge:r:submit`
+
+---
+
+### /rforge:r:macbuilder
+
+Submit the package to CRAN's macOS builder after a preview and an explicit confirmation. Network and upload: it sends
+the package source to a public service, so it never runs without your yes.
+
+**Usage:**
+
+```bash
+/rforge:r:macbuilder [package] [--release | --devel]
+```
+
+**Parameters:**
+
+| Flag | Required | What it does |
+|---|---|---|
+| `package` | no | Package directory (default: current directory; must be a directory, not a `.tar.gz`) |
+| `--release` | no | Submit to the R-release builder (the default) |
+| `--devel` | no | Submit to the R-devel builder; mutually exclusive with `--release` |
+
+**Examples:**
+
+```bash
+# Preview, confirm, then submit to the R-release builder
+/rforge:r:macbuilder
+
+# The same against R-devel
+/rforge:r:macbuilder --devel
+```
+
+**Executes:**
+
+- Preview: `python3 -m lib.rcmd --kind macbuilder-preview --path <P>` builds the tarball once and prints the package, version, maintainer, member listing and a manifest digest (read-only except a temporary tarball)
+- Confirmation: Claude shows the preview and the public-exposure notice, then asks for an explicit yes naming package, version and maintainer; there is no bypass flag
+- Submit: `python3 -m lib.rcmd --kind macbuilder --path <P> --mac-flavor <release|devel> --approved-digest <D>` re-checks the tarball about to be uploaded against the previewed digest at the moment of upload and refuses on any difference; nothing is sent in that case
+- Result: status `dispatched` only when the upload happened and a `https://mac.r-project.org/` URL came back; the URL is printed first, never hidden
+- The builder exposes uploaded files to anyone who knows or guesses the job directory; the manual is built too, so LaTeX is required
+- Needs `devtools`, `httr2` and `jsonlite`; a missing one reports a warning with the install hint
+- V1 does not poll or classify the result: a pass is weak evidence for older macOS, so run `/rforge:r:cran-status` to see which OS and CPU CRAN's failing flavors use, and read the OS the builder's own log reports
+
+**CLI:** `python3 -m lib.rcmd --kind macbuilder-preview|macbuilder --path P [--mac-flavor release|devel] [--approved-digest D]`
+
+**Related commands:** `/rforge:r:cran-status`, `/rforge:r:winbuilder`, `/rforge:r:rhub`, `/rforge:r:cran-prep`
 
 ---
 
@@ -1813,10 +1912,11 @@ Scaffold `inst/CITATION` from `DESCRIPTION`: parses `Title`, `Authors@R` (or fal
 | Time | Commands |
 |------|----------|
 | <10s | `status`, `quick`, `detect`, `deps` (visual), `next`, `r:s7-review`, `r:use-test`/`r:use-package`/`r:use-vignette`/`r:use-data`/`r:use-citation` (dry-run) |
-| <30s | `analyze` (default), `cascade`, `impact`, `docs:check` |
+| <30s | `analyze` (default), `cascade`, `impact`, `docs:check`, `r:cran-status` (network read) |
 | <1min | `r:load`, `r:document`, `r:lint`, `r:spell`, `r:urlcheck`, `r:style` |
 | <2min | `analyze` (debug/optimize), `r:test`, `r:coverage`, `r:build`, `r:install` |
 | <5min | `thorough`, `analyze` (release), `r:check`, `r:site`, `r:cycle` |
+| Async | `r:winbuilder`, `r:rhub`, `r:macbuilder` return at once; results arrive by email, the Actions tab, or a result URL |
 
 ### By Use Case
 
@@ -1851,6 +1951,11 @@ Scaffold `inst/CITATION` from `DESCRIPTION`: parses `Title`, `Authors@R` (or fal
 - `/rforge:r:check` - R CMD check execution
 - `/rforge:r:build` - Build source tarball
 - `/rforge:r:site` - Build pkgdown website
+- `/rforge:r:cran-prep` - Full CRAN readiness gate
+- `/rforge:r:winbuilder`, `/rforge:r:rhub`, `/rforge:r:macbuilder` - Remote platform checks (async)
+- `/rforge:r:submit` - Pre-release and CRAN handoff
+- `/rforge:r:cran-status` - Read CRAN's results after submission
+- `/rforge:announce` - Draft release posts
 
 **Ecosystem Management:**
 - `/rforge:detect` - Understand structure

@@ -173,6 +173,48 @@ jobs:
         if: matrix.shard != 2
         run: bash tests/cli/e2e-tests.sh
 
+  real-r-tests:
+    # The main matrix has no R, so the real-R cases skip there with a reason.
+    # This job runs them for real and fails if any of them still skips, so a
+    # missing engine cannot hide as a green skip.
+    name: Real-R tests (cran-tests, macbuilder)
+    runs-on: ubuntu-24.04
+    needs: validate
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Install system dependencies
+        run: sudo apt-get update && sudo apt-get install -y libuv1-dev libnlopt-dev libxml2-dev libcurl4-openssl-dev
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - name: Install R engines
+        run: Rscript --vanilla -e 'p <- c("testthat", "pkgbuild", "jsonlite", "xml2", "httr2", "devtools"); install.packages(p, repos=Sys.getenv("RSPM", unset="https://cloud.r-project.org")); stopifnot(all(vapply(p, requireNamespace, logical(1), quietly=TRUE)))'
+
+      - name: Install test dependencies
+        run: python3 -m pip install 'pytest==8.4.2'
+
+      - name: Run the real-R tests, none may skip
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: |
+          set -o pipefail
+          python3 -m pytest tests/test_crantests_r.py tests/test_crantests_integration.py \
+            tests/test_macbuilder_r.py tests/test_macbuilder_integration.py \
+            tests/test_locale_emulation_r.py -q -rs | tee real-r.log
+          if grep -E '[0-9]+ skipped' real-r.log; then
+            echo "A real-R test skipped; an R engine is missing on this runner."
+            exit 1
+          fi
+
   docs:
     name: Docs Build Check
     runs-on: ubuntu-latest

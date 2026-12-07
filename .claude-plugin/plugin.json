@@ -1,7 +1,7 @@
 {
   "name": "rforge",
-  "version": "2.25.0",
-  "description": "RForge toolkit for Claude Code: 45 commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration",
+  "version": "2.26.0",
+  "description": "RForge toolkit for Claude Code: 47 commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration",
   "author": {
     "name": "Data-Wise",
     "email": "dt@stat-wise.com"

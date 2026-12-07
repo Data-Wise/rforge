@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/github/license/Data-Wise/rforge?color=green)](https://github.com/Data-Wise/rforge/blob/main/LICENSE)
 [![CI](https://github.com/Data-Wise/rforge/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Data-Wise/rforge/actions/workflows/ci.yml)
 
-**R package ecosystem orchestrator for Claude Code — 45 commands, R-aware hooks, validation skills.**
+**R package ecosystem orchestrator for Claude Code — 47 commands, R-aware hooks, validation skills.**
 
 Self-contained R package analysis for Claude Code. As of v1.3.0 the plugin is fully self-sufficient — pure-Python `lib/` modules handle discovery, dependencies, status, and init. No MCP server required.
 
@@ -22,6 +22,13 @@ adapter release or a port of the Claude command catalog and hooks.
 
 Start with the [Codex installation and checks guide](docs/guides/codex-checks.md). Claude
 marketplace and Homebrew installation below do not install these Codex skills.
+
+## What's new in v2.26.0
+
+- **`/rforge:r:cran-status`.** Reads CRAN's check pages for a package, joins each flavor to its OS and CPU, classifies failures, and diffs against a saved baseline (#160).
+- **`/rforge:r:macbuilder`.** Submits to CRAN's macOS builder only after a preview and an explicit yes, bound to a manifest digest that is re-verified at upload (#161).
+- **CRAN-mode test report.** `r:cran-prep` now reports which test files run when `NOT_CRAN` is unset, which are filtered out and how many tests skip, as an advisory stage (#163).
+- **Real-R tests in CI.** A dedicated job runs them with R installed, and it caught a macbuilder bug that stale local files had hidden.
 
 ## What's new in v2.25.0
 
@@ -484,6 +491,6 @@ MIT
 
 ---
 
-**Version:** 2.25.0
+**Version:** 2.26.0
 **Status:** Active development
 **Compatibility:** Claude Code 0.1.0+
