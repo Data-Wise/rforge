@@ -67,7 +67,11 @@ def run_r(pkg_dir, body):
     """Run R code after PRELUDE; return the parsed JSON of the RESULT: line."""
     script = pkg_dir.parent / "scenario.R"
     script.write_text(PRELUDE + textwrap.dedent(body))
-    env = {"MAC_PKG": str(pkg_dir), "MAC_R": str(MACR)}
+    # A per-test TMPDIR: the preview record lives beside R's tempdir, and stale records
+    # from earlier runs must not mask a missing write (they once hid a bug on fresh CI).
+    rtmp = pkg_dir.parent / "rtmp"
+    rtmp.mkdir(exist_ok=True)
+    env = {"MAC_PKG": str(pkg_dir), "MAC_R": str(MACR), "TMPDIR": str(rtmp)}
     full_env = {**os.environ, **env}
     full_env.pop("PYTEST_ADDOPTS", None)
     r = subprocess.run(

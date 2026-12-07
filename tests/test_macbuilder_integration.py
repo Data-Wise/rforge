@@ -73,6 +73,11 @@ def mock_env(tmp_path, monkeypatch):
         for key, value in env.items():
             monkeypatch.setenv(key, value)
         monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
+        # Per-test TMPDIR so a stale preview record from an earlier run cannot mask a
+        # missing write (the record sits beside R's tempdir).
+        rtmp = tmp_path / "rtmp"
+        rtmp.mkdir(exist_ok=True)
+        monkeypatch.setenv("TMPDIR", str(rtmp))
         return log
 
     return install
