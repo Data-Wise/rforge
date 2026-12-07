@@ -1,0 +1,8 @@
+Package: crantestsfix
+Title: Fixture for the CRAN-Mode Test Report
+Version: 0.0.1
+Description: A tiny package with three testthat files, used by the rforge tests.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Suggests: testthat (>= 3.0.0)
+Config/testthat/edition: 3
