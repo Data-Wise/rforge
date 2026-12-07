@@ -23,7 +23,7 @@ Do not expand this adapter into website generation or a full Claude command port
 
 ## Current state (2026-11-30)
 
-**Unreleased on dev (2026-12-06, 47 commands):** `/rforge:r:macbuilder` (#161) submits to CRAN's macOS builder only after a preview and an explicit yes, bound to a manifest digest re-verified at upload; never auto-run. `/rforge:r:cran-status` (#160, PRs #168-#173) reads CRAN's check pages, joins flavors to OS and CPU, classifies failures and diffs against a saved baseline via public `lib/cranstatus.py` over five internal `_cran*` modules; exit 0 clean or no regression, 1 failing or regression, 2 incomplete, 3 not on CRAN; `--save-baseline` never advances past a regression without `--accept`. Records: `.STATUS`, CHANGELOG `[Unreleased]`.
+**v2.26.0 (2026-12-06, minor, 47 commands; two new commands):** `/rforge:r:cran-prep` gains an advisory Tier 4 `cran-tests` stage (#163, PRs #183-#188; `--no-cran-tests` skips it; recommend-only): it builds the tarball, runs `tests/testthat.R` with `NOT_CRAN`/`CI` removed and a JUnit reporter injected, and reports files run, filtered out, all-skipped and tests skipped via `lib/r/cran-tests.R` and internal `lib/_crantests.py`; a `real-r-tests` CI job runs the real-R tests. `/rforge:r:macbuilder` (#161) submits to CRAN's macOS builder only after a preview and an explicit yes, bound to a manifest digest re-verified at upload; never auto-run. `/rforge:r:cran-status` (#160, PRs #168-#173) reads CRAN's check pages, joins flavors to OS and CPU, classifies failures and diffs against a saved baseline via public `lib/cranstatus.py` over five internal `_cran*` modules; exit 0 clean or no regression, 1 failing or regression, 2 incomplete, 3 not on CRAN; `--save-baseline` never advances past a regression without `--accept`. Records: `.STATUS`, CHANGELOG `[2.26.0]`.
 
 **v2.25.0 (2026-12-01, minor, 45 commands, no command-surface change):** `/rforge:docs:check --release-docs` (#121) adds opt-in advisory release-docs drift rules via the new internal module `lib/_docrelease.py`; CI is shortened with pytest-xdist groups and two 3.11 shards on dev pushes (#158); `scripts/goal-check.sh` checks the local-first CI goals (read-only). Records: `.STATUS`, CHANGELOG `[2.25.0]`.
 
@@ -58,6 +58,7 @@ Do not expand this adapter into website generation or a full Claude command port
 
 ### Release history — architecture deltas only (release mechanics live in CHANGELOG + git)
 
+- **v2.26.0** — `/rforge:r:cran-status` (#160, `lib/cranstatus.py`), `/rforge:r:macbuilder` (#161, `lib/r/macbuilder.R`), the `cran-tests` stage in `r:cran-prep` (#163, `lib/_crantests.py`, `lib/r/cran-tests.R`), CI `real-r-tests` job. 45→47 commands.
 - **v2.25.0** — `docs:check --release-docs` (#121, `lib/_docrelease.py`); xdist groups + dev-push shards (#158); `scripts/goal-check.sh`. 45 commands.
 - **v2.24.0** — `/rforge:announce` release-post drafts + accuracy gate (`lib/announce.py`; PRs #144/#148/#149); `scripts/local-ci.sh`; dev PRs run Python 3.11 + 3.15 (PR #145). 45 commands.
 - **v2.23.1** — docs-only ADHD-friendly site redesign: design system, regrouped nav, page pattern on tutorials/guides/top-level pages (PRs #129-#139). 44 commands.

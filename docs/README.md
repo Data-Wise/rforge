@@ -1,6 +1,6 @@
 # RForge Plugin - Documentation
 
-> **Complete documentation for the RForge Plugin 2.25.0**
+> **Complete documentation for the RForge Plugin 2.26.0**
 
 ---
 
@@ -80,7 +80,7 @@ Perfect for:
 ```
 rforge/
 ├── .claude-plugin/            # Claude Code plugin manifest + extras
-│   ├── plugin.json            # Plugin manifest (2.25.0)
+│   ├── plugin.json            # Plugin manifest (2.26.0)
 │   ├── marketplace.json       # Marketplace install metadata
 │   ├── config.json            # User-tunable options
 │   ├── hooks/
@@ -241,8 +241,8 @@ from a previous version, remove it (see
 ## 📝 Document Maintenance
 
 **Last Updated:** 2026-11-18
-**Plugin Version:** 2.25.0
-**Documentation Version:** 2.25.0
+**Plugin Version:** 2.26.0
+**Documentation Version:** 2.26.0
 
 **Releases:** https://github.com/Data-Wise/rforge/releases
 
