@@ -6626,7 +6626,7 @@ workflow scan is best effort.</p>
 <h3 id="rforgercran-prep">/rforge:r:cran-prep<a class="headerlink" href="#rforgercran-prep" title="Permanent link">&para;</a></h3>
 <p>Per-package CRAN-readiness gate — runs the full pre-submission sequence and generates <code>cran-comments.md</code>.</p>
 <p><strong>Usage:</strong></p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-74-1"><a id="__codelineno-74-1" name="__codelineno-74-1" href="#__codelineno-74-1"></a>/rforge:r:cran-prep<span class="w"> </span><span class="o">[</span>package<span class="o">]</span><span class="w"> </span><span class="o">[</span>--incoming<span class="o">]</span><span class="w"> </span><span class="o">[</span>--goodpractice<span class="o">]</span><span class="w"> </span><span class="o">[</span>--multi-platform<span class="o">]</span><span class="w"> </span><span class="o">[</span>--no-revdep<span class="o">]</span><span class="w"> </span><span class="o">[</span>--no-cran-tests<span class="o">]</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-74-1"><a id="__codelineno-74-1" name="__codelineno-74-1" href="#__codelineno-74-1"></a>/rforge:r:cran-prep<span class="w"> </span><span class="o">[</span>package<span class="o">]</span><span class="w"> </span><span class="o">[</span>--incoming<span class="o">]</span><span class="w"> </span><span class="o">[</span>--goodpractice<span class="o">]</span><span class="w"> </span><span class="o">[</span>--multi-platform<span class="o">]</span><span class="w"> </span><span class="o">[</span>--no-revdep<span class="o">]</span><span class="w"> </span><span class="o">[</span>--no-cran-tests<span class="o">]</span><span class="w"> </span><span class="o">[</span>--submission-holds<span class="o">]</span>
 </span></code></pre></div>
 <p><strong>Parameters:</strong></p>
 <table>
@@ -6668,6 +6668,11 @@ workflow scan is best effort.</p>
 <td>optional</td>
 <td>Skip the advisory CRAN-mode test report, which runs the package tests once more (default: false)</td>
 </tr>
+<tr>
+<td><code>--submission-holds</code></td>
+<td>optional</td>
+<td>Add the opt-in network check of CRAN's submission holds: incoming queue, settle time, spacing, version increase (default: false)</td>
+</tr>
 </tbody>
 </table>
 <p><strong>Examples:</strong></p>
@@ -6687,6 +6692,7 @@ workflow scan is best effort.</p>
 </span><span id="__span-75-12"><a id="__codelineno-75-12" name="__codelineno-75-12" href="#__codelineno-75-12"></a>
 </span><span id="__span-75-13"><a id="__codelineno-75-13" name="__codelineno-75-13" href="#__codelineno-75-13"></a><span class="c1"># Skip the CRAN-mode test report (it runs the package tests once more)</span>
 </span><span id="__span-75-14"><a id="__codelineno-75-14" name="__codelineno-75-14" href="#__codelineno-75-14"></a>/rforge:r:cran-prep<span class="w"> </span>--no-cran-tests
+</span><span id="__span-75-15"><a id="__codelineno-75-15" name="__codelineno-75-15" href="#__codelineno-75-15"></a>/rforge:r:cran-prep<span class="w"> </span>--submission-holds
 </span></code></pre></div>
 </details>
 <p><strong>Executes:</strong></p>
@@ -6697,6 +6703,7 @@ workflow scan is best effort.</p>
 <li><strong>Tarball check</strong> (v2.17.0): <code>devtools::build()</code> → inspect tarball contents → <code>rcmdcheck::rcmdcheck(tarball, --as-cran)</code>. Catches vignette/build leaks and <code>VignetteBuilder</code> misconfiguration that a source-tree check hides. <strong>Errors/warnings/real NOTEs block <code>ready</code>.</strong></li>
 <li><strong>Tier 4 (advisory, NEVER blocks <code>ready</code>)</strong> — stages backed by <code>lib/cranlint.py</code> and <code>lib/sitelint.py</code> (pure Python, no R): <code>description</code> (DESCRIPTION incoming nits), <code>build-hygiene</code> (planning/dev docs and tarball build artifacts that would ship), <code>docs-consistency</code> (lightweight advisory), <code>test_config</code>, <code>site-leaks</code>. Build-hygiene findings still block indirectly via the matching real R CMD check NOTE once R runs.</li>
 <li><strong>CRAN-mode test report</strong> (#163, advisory, NEVER blocks <code>ready</code>): the <code>cran-tests</code> stage runs after <code>locale-emul</code> and before <code>revdep</code>. It builds the tarball, installs it to a temporary library and runs <code>tests/testthat.R</code> with <code>NOT_CRAN</code> and <code>CI</code> removed, then reports files present, run and filtered out, tests skipped and local elapsed time. A filtered-out file, an all-skipped file, no file run, or a <code>tests/testthat.R</code> that never calls <code>test_check()</code> gives <code>warn</code>. A missing engine, install failure, timeout (15 minutes), bad XML or an overridden reporter is <code>incomplete</code>, never a pass. Skip it with <code>--no-cran-tests</code>.</li>
+<li><strong>Submission holds</strong> (advisory, opt-in, network): <code>--submission-holds</code> adds a <code>submission-holds</code> row that reads CRAN's public queue, package and archive pages and warns on a queued tarball, a package published under 48 hours (<code>settling</code>) or 30 days (<code>too_soon</code>) ago, or a version not above CRAN's. The 1-2 month spacing is CRAN's guidance, not a block. It never blocks <code>ready</code>; an unreadable page is <code>incomplete</code>.</li>
 <li>Generates <code>cran-comments.md</code> with a <code>ready</code> / <code>warn</code> / <code>blocked</code> verdict</li>
 <li>Returns a stage-by-stage status table; lists blockers that must be fixed before submission</li>
 <li>Composes with <code>/rforge:release</code> (this = single-package gate; release = cross-package submission ordering)</li>

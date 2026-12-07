@@ -2300,6 +2300,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#cran-submission-holds-submission-holds" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CRAN submission holds (submission-holds)
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3825,6 +3836,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#cran-submission-holds-submission-holds" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CRAN submission holds (submission-holds)
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -4304,7 +4326,7 @@ cross-package ordering).</p>
 <p><strong>Default stage sequence (in order):</strong> <code>document</code> → <code>lint</code> → <code>spell</code> → <code>urlcheck</code> → <code>test</code> →
 <code>coverage</code> → <code>check</code> (<code>--as-cran</code> + NOTE classifier) → <code>check (noSuggests)</code> → <code>check
 (suggests-only)</code> → <code>tarball-check</code> → <code>description</code> / <code>build-hygiene</code> / <code>docs-consistency</code> /
-<code>test_config</code> / <code>site-leaks</code> / <code>locale-use</code> / <code>locale-emul</code> / <code>cran-tests</code> (Tier 4) → <code>revdep</code>.</p>
+<code>test_config</code> / <code>site-leaks</code> / <code>locale-use</code> / <code>locale-emul</code> / <code>cran-tests</code> (Tier 4) → <code>submission-holds</code> (opt-in) → <code>revdep</code>.</p>
 <p>It also verifies the PDF reference manual builds (Tier 1b) — <code>warn</code> (never block) if no
 LaTeX is available.</p>
 <div class="admonition note">
@@ -4363,6 +4385,12 @@ proceed to submit — no link is actually broken.</p>
 <td>boolean</td>
 <td><code>false</code></td>
 <td>Skip the advisory CRAN-mode test report (it runs the package tests once more)</td>
+</tr>
+<tr>
+<td><code>--submission-holds</code></td>
+<td>boolean</td>
+<td><code>false</code></td>
+<td>Add the opt-in network check of CRAN's submission holds (queue, settle time, spacing, version increase); advisory</td>
 </tr>
 <tr>
 <td><code>--incoming</code></td>
@@ -4500,6 +4528,16 @@ is not reproducible locally.</p>
 <p>The stage runs your tests once more, which can be slow (15-minute timeout); skip it with
 <code>--no-cran-tests</code>. It executes package code, so the orchestrator only recommends it. For
 direct use: <code>python3 -m lib.rcmd --kind cran-tests --path &lt;path&gt;</code>.</p>
+<h3 id="cran-submission-holds-submission-holds">CRAN submission holds (<code>submission-holds</code>)<a class="headerlink" href="#cran-submission-holds-submission-holds" title="Permanent link">&para;</a></h3>
+<p>Opt-in with <code>--submission-holds</code>; it reads CRAN's public queue, package and archive pages. It warns
+when your tarball is already in an incoming queue (CRAN asks for no further submission while an
+upload is pending), when the package was published two days ago or less (wait at least 48 hours
+for the check page), when it was published under 30 days ago (CRAN's "no more than every 1-2
+months" is guidance for established packages, with fixes the usual exception), and when the
+DESCRIPTION version is not above CRAN's. It never blocks <code>ready</code>. An unreadable page is
+<code>incomplete</code>. The reviewer-named folders under <code>/incoming/</code> are not scanned and listings can lag a
+fresh upload, so an empty result is not proof that nothing is pending. Direct use:
+<code>python3 -m lib.rcmd --kind submission-holds --path &lt;path&gt;</code>.</p>
 <h2 id="rsubmit-github-pre-release-cran-submit-handoff"><code>r:submit</code> — GitHub pre-release + CRAN submit handoff<a class="headerlink" href="#rsubmit-github-pre-release-cran-submit-handoff" title="Permanent link">&para;</a></h2>
 <p>Wraps the <em>moment of submission</em>: it gates on <code>cran-prep</code>, builds the exact tarball, cuts a
 GitHub <strong>pre-release</strong> of it (not "Latest"), and prints the CRAN submit checklist. A second

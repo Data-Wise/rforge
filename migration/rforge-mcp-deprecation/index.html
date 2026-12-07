@@ -3342,17 +3342,6 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#tldr" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        TL;DR
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#what-changed" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3542,17 +3531,6 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#tldr" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        TL;DR
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#what-changed" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3699,19 +3677,22 @@
 
 
 <h1 id="rforge-mcp-is-deprecated">rforge-mcp is deprecated<a class="headerlink" href="#rforge-mcp-is-deprecated" title="Permanent link">&para;</a></h1>
+<p class="adhd-meta">⏱️ <strong>3 minutes</strong> • 🟢 Beginner • ✓ 4 steps</p>
 <blockquote>
 <p>This MCP server has been absorbed into the <code>rforge</code> Claude Code plugin
 as of plugin version 1.3.0 (released 2026-05-11). The functionality
 is now provided in pure Python under the plugin's <code>lib/</code> directory —
 no MCP server is required at runtime.</p>
 </blockquote>
-<h2 id="tldr">TL;DR<a class="headerlink" href="#tldr" title="Permanent link">&para;</a></h2>
+<div class="admonition tip">
+<p class="admonition-title">TL;DR (30 seconds)</p>
 <ul>
 <li>Update the <code>rforge</code> plugin to v1.3.0 or later.</li>
 <li>Remove the <code>mcpServers.rforge</code> entry from <code>~/.claude/settings.json</code>.</li>
 <li>Uninstall any local <code>rforge-mcp</code> package install.</li>
 <li>This repository is now archived (read-only).</li>
 </ul>
+</div>
 <h2 id="what-changed">What changed<a class="headerlink" href="#what-changed" title="Permanent link">&para;</a></h2>
 <p>The MCP tool surface previously exposed by <code>rforge-mcp</code> is now available
 directly inside the plugin. Each former tool maps cleanly onto a Python
@@ -3798,6 +3779,10 @@ reference the original MCP implementation.</p>
 <h2 id="final-version">Final version<a class="headerlink" href="#final-version" title="Permanent link">&para;</a></h2>
 <p>rforge-mcp's final version (whatever was in <code>main</code> at archive time) remains
 available via this repo's source history. No further releases are planned.</p>
+<div class="admonition success adhd-next">
+<p class="admonition-title">Next step</p>
+<p>Follow the <a href="../v1.3.0-post-merge-checklist/">v1.3.0 post-merge checklist</a> for the local cleanup, then check the <a href="../../installation/">installation guide</a>.</p>
+</div>
 
 
 

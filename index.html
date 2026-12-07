@@ -537,10 +537,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#whats-new-in-2260" class="md-nav__link">
+  <a href="#whats-new-in-2270" class="md-nav__link">
     <span class="md-ellipsis">
       
-        🆕 What's new in 2.26.0
+        🆕 What's new in 2.27.0
       
     </span>
   </a>
@@ -3666,10 +3666,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#whats-new-in-2260" class="md-nav__link">
+  <a href="#whats-new-in-2270" class="md-nav__link">
     <span class="md-ellipsis">
       
-        🆕 What's new in 2.26.0
+        🆕 What's new in 2.27.0
       
     </span>
   </a>
@@ -3908,11 +3908,27 @@ wraps the standard R toolchain; it doesn't replace it.</p>
 <p class="admonition-title">Migrating from v1.2.x?</p>
 <p>If <code>~/.claude/settings.json</code> still has an <code>mcpServers.rforge</code> entry, it's no longer needed; remove it. See the <a href="migration/rforge-mcp-deprecation/">migration guide</a>.</p>
 </div>
-<h2 id="whats-new-in-2260">🆕 What's new in 2.26.0<a class="headerlink" href="#whats-new-in-2260" title="Permanent link">&para;</a></h2>
+<h2 id="whats-new-in-2270">🆕 What's new in 2.27.0<a class="headerlink" href="#whats-new-in-2270" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong><code>r:cran-prep --submission-holds</code>.</strong> An opt-in, read-only check of CRAN's submission rules: a tarball already in an incoming queue, a package published under 48 hours or 30 days ago, a version that does not increase. Advisory only, and it never blocks <code>ready</code>. See <a href="commands/">commands</a>.</li>
+<li><strong>CRAN policy watch.</strong> <code>python3 -m lib._cransubmit policy</code> compares CRAN's policy page against a saved snapshot and reports when a pinned rule phrase goes missing.</li>
+</ul>
+<details class="note">
+<summary>From 2.26.0</summary>
+<ul>
+<li><strong><code>/rforge:r:cran-status</code>.</strong> Reads CRAN's check pages for a package, joins each flavor to its OS and CPU, classifies failures, and diffs against a saved baseline (#160).</li>
+<li><strong><code>/rforge:r:macbuilder</code>.</strong> Submits to CRAN's macOS builder only after a preview and an explicit yes, bound to a manifest digest that is re-verified at upload (#161).</li>
+<li><strong>CRAN-mode test report and locale stages.</strong> <code>r:cran-prep</code> reports which test files run when <code>NOT_CRAN</code> is unset, and adds advisory <code>locale-use</code> and <code>locale-emul</code> rows (#162, #163).</li>
+<li><strong>Real-R tests in CI.</strong> A dedicated job runs them with R installed.</li>
+</ul>
+</details>
+<details class="note">
+<summary>From 2.25.0</summary>
 <ul>
 <li>📋 <strong><code>/rforge:docs:check --release-docs</code>.</strong> Checks release documentation for drift against the package's own version and changelog (#121). Opt-in and advisory. See <a href="commands/"><code>/rforge:docs:check</code></a>.</li>
 <li>⚡ <strong>Faster CI.</strong> The pytest suite runs in parallel with pytest-xdist, pushes to <code>dev</code> run as two shards on Python 3.11, and <code>scripts/local-ci.sh</code> records <code>.local-ci/evidence.json</code>.</li>
 </ul>
+</details>
 <details class="note">
 <summary>From 2.24.0</summary>
 <ul>

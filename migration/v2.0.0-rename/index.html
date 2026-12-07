@@ -3733,6 +3733,16 @@
 
 
 <h1 id="migrating-to-rforge-v200">Migrating to rforge v2.0.0<a class="headerlink" href="#migrating-to-rforge-v200" title="Permanent link">&para;</a></h1>
+<p class="adhd-meta">⏱️ <strong>3 minutes</strong> • 🟢 Beginner • ✓ 2 steps</p>
+<div class="admonition tip">
+<p class="admonition-title">TL;DR (30 seconds)</p>
+<ul>
+<li><strong>What:</strong> Three commands were renamed: <code>doc-check</code> to <code>docs:check</code>, <code>ecosystem-health</code> to <code>health</code>, <code>rpkg-check</code> to <code>r:check</code>.</li>
+<li><strong>Why:</strong> The names now follow craft's hybrid scheme: flat for daily commands, a prefix only where there is a real group.</li>
+<li><strong>How:</strong> Find old names in your scripts with the <code>grep</code> below, then update them with the <code>sed</code> recipe.</li>
+<li><strong>Next:</strong> The old names still answer with a pointer until v3.0.0.</li>
+</ul>
+</div>
 <blockquote>
 <p><strong>3 commands renamed.</strong> Update your habits or scripts using the table below.
 The other 13 commands are unchanged.</p>
@@ -3839,6 +3849,10 @@ options, hook contracts, lib/* modules, and state files are unchanged
 from v1.3.0.</p>
 <p>For the full release notes, see the <a href="https://github.com/Data-Wise/rforge/blob/main/CHANGELOG.md">v2.0.0 entry in
 CHANGELOG.md</a>.</p>
+<div class="admonition success adhd-next">
+<p class="admonition-title">Next step</p>
+<p>Run <code>/rforge:status</code> on a package to confirm your setup, or open the <a href="../../quickstart/">Quick Start</a>.</p>
+</div>
 
 
 
