@@ -28,6 +28,7 @@ marketplace and Homebrew installation below do not install these Codex skills.
 - **`/rforge:r:cran-status`.** Reads CRAN's check pages for a package, joins each flavor to its OS and CPU, classifies failures, and diffs against a saved baseline (#160).
 - **`/rforge:r:macbuilder`.** Submits to CRAN's macOS builder only after a preview and an explicit yes, bound to a manifest digest that is re-verified at upload (#161).
 - **CRAN-mode test report.** `r:cran-prep` now reports which test files run when `NOT_CRAN` is unset, which are filtered out and how many tests skip, as an advisory stage (#163).
+- **Locale-collation stages.** `r:cran-prep` adds advisory `locale-use` and `locale-emul` rows that flag locale-sensitive tests and rerun them under C collation (#162).
 - **Real-R tests in CI.** A dedicated job runs them with R installed, and it caught a macbuilder bug that stale local files had hidden.
 
 ## What's new in v2.25.0

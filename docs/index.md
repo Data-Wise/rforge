@@ -159,8 +159,15 @@ Restart Claude Code so the commands register, then verify with `/help` (look for
 
 ## 🆕 What's new in {{ rforge.version }}
 
-- 📋 **`/rforge:docs:check --release-docs`.** Checks release documentation for drift against the package's own version and changelog (#121). Opt-in and advisory. See [`/rforge:docs:check`](commands.md).
-- ⚡ **Faster CI.** The pytest suite runs in parallel with pytest-xdist, pushes to `dev` run as two shards on Python 3.11, and `scripts/local-ci.sh` records `.local-ci/evidence.json`.
+- **`/rforge:r:cran-status`.** Reads CRAN's check pages for a package, joins each flavor to its OS and CPU, classifies failures, and diffs against a saved baseline (#160). See [commands](commands.md).
+- **`/rforge:r:macbuilder`.** Submits to CRAN's macOS builder only after a preview and an explicit yes, bound to a manifest digest that is re-verified at upload (#161).
+- **CRAN-mode test report.** `r:cran-prep` reports which test files run when `NOT_CRAN` is unset, which are filtered out and how many tests skip, as an advisory stage (#163).
+- **Locale-collation stages.** `r:cran-prep` adds advisory `locale-use` and `locale-emul` rows that flag locale-sensitive tests and rerun them under C collation (#162).
+- **Real-R tests in CI.** A dedicated job runs them with R installed.
+
+??? note "From 2.25.0"
+    - 📋 **`/rforge:docs:check --release-docs`.** Checks release documentation for drift against the package's own version and changelog (#121). Opt-in and advisory. See [`/rforge:docs:check`](commands.md).
+    - ⚡ **Faster CI.** The pytest suite runs in parallel with pytest-xdist, pushes to `dev` run as two shards on Python 3.11, and `scripts/local-ci.sh` records `.local-ci/evidence.json`.
 
 ??? note "From 2.24.0"
     - 📣 **`/rforge:announce` drafts and checks release posts.** Drafts LinkedIn, Bluesky and Mastodon posts for an R package release and checks every claim (version, exports, "New since" items, citation, install line, length, style) against the release tag. It never posts and never writes to the package repo; `--run` and `--network` are opt-in. See [`/rforge:announce`](commands.md) and the [`announce` reference](reference/announce.md). 45 commands.
