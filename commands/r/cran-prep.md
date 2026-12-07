@@ -1,7 +1,7 @@
 ---
 name: rforge:r:cran-prep
 description: Per-package CRAN gate — document→lint→spell→urlcheck→test→coverage→check (+strict noSuggests/suggests-only passes)→Tier 4 advisory→revdep, writes cran-comments.md
-argument-hint: "[package] [--goodpractice] [--multi-platform] [--no-revdep] [--no-cran-tests] [--incoming]"
+argument-hint: "[package] [--goodpractice] [--multi-platform] [--no-revdep] [--no-cran-tests] [--submission-holds] [--incoming]"
 arguments:
   - name: package
     description: Package path (defaults to current directory)
@@ -27,6 +27,11 @@ arguments:
     required: false
     type: boolean
     default: false
+  - name: submission-holds
+    description: Add the opt-in network check of CRAN's submission holds (incoming queue, settle time, spacing, version increase); advisory
+    required: false
+    type: boolean
+    default: false
   - name: incoming
     description: Add the opt-in CRAN-incoming check pass (check (incoming)) on top of the default strict flavor passes
     required: false
@@ -42,7 +47,7 @@ submission ordering).
 
 ## Process
 ```bash
-python3 -m lib.rcmd --kind cran-prep --path "<path>"   # + --goodpractice / --multi-platform / --no-revdep / --no-cran-tests / --incoming
+python3 -m lib.rcmd --kind cran-prep --path "<path>"   # + --goodpractice / --multi-platform / --no-revdep / --no-cran-tests / --submission-holds / --incoming
 ```
 
 ## Stage sequence
@@ -65,6 +70,7 @@ By default the gate runs (in order):
 | `locale-use` | scan testthat files for locale setters, guards, exemptions and possible collation-sensitive operations | **no — advisory** |
 | `locale-emul` | run testthat under C collation with accepted-but-ignored locale changes and UTF-8 character handling | **no — advisory** |
 | `cran-tests` | Tier 4 — builds the tarball and runs `tests/testthat.R` the way CRAN does (`NOT_CRAN` and `CI` removed), then reports files present, run and filtered out, and tests skipped (skip with `--no-cran-tests`) | **no — advisory** |
+| `submission-holds` | **opt-in (`--submission-holds`), network** — reads CRAN's public pages for your package: in an incoming queue, published under 48 hours or 30 days ago, version not above CRAN's | **no — advisory** |
 | `revdep` | reverse-dependency check (skip with `--no-revdep`) | yes |
 
 Also runs by default: **Tier 1b** — verify the PDF reference manual builds; `warn` (never
@@ -114,6 +120,27 @@ temporary library, and runs `tests/testthat.R` under `Rscript --vanilla` with `N
 - The stage executes package code, so it is recommend-only for the orchestrator. Direct use:
   `python3 -m lib.rcmd --kind cran-tests --path <path>`.
 - The elapsed time is local. It says little about CRAN's builders.
+
+### CRAN submission holds (advisory, opt-in)
+
+`--submission-holds` adds a `submission-holds` row after `cran-tests`. It makes read-only requests to
+`cran.r-project.org` (the `incoming/` queue listings, the package page and the `Archive/` listing),
+never submits anything and never blocks `ready`. Findings:
+
+- `queued`: the tarball is in an incoming queue; CRAN asks for no further submission of a package
+  while an upload is pending and you have no reply.
+- `settling`: published two days ago or less (the page has a date, not a time); CRAN asks you to wait
+  at least 48 hours for the check page to update before submitting corrections.
+- `too_soon`: published under 30 days ago. `within_guidance` (info, no warning): 30 to 59 days. CRAN's
+  "no more than every 1-2 months" is guidance for established packages, not a block, and fixes for
+  CRAN-reported problems are the usual exception.
+- `version_not_increased`: the DESCRIPTION version is not above CRAN's or the archive's.
+
+An unreachable or unparsable page is `incomplete`, never a pass. A package not yet on CRAN skips the
+date and version checks and says so. The reviewer-named folders under `/incoming/` are not scanned and
+the listings can lag a fresh upload, so an empty result is not proof that nothing is pending. Direct
+use: `python3 -m lib.rcmd --kind submission-holds --path <path>`. To see whether CRAN's wording has
+changed: `python3 -m lib._cransubmit policy` (add `--save` to keep the snapshot).
 
 ### Locale-collation advisory tier (#162)
 

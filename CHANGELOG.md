@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.27.0] - 2026-12-07
+
+Adds an opt-in `r:cran-prep --submission-holds` check of CRAN's submission rules (a tarball already in an incoming queue, the 48-hour settle time, the 1-2 month spacing guidance, a version that does not increase) and a CRAN policy-change watch. Docs only otherwise: the home page lists the right release and the three migration pages follow the ADHD page pattern. 47 commands, no command-surface change.
+
+### Added
+
+- `r:cran-prep --submission-holds` (opt-in, network, advisory): a `submission-holds` row that reads CRAN's public incoming-queue, package and archive pages and warns on a tarball already queued, a package published under 48 hours (`settling`) or 30 days (`too_soon`) ago, or a DESCRIPTION version not above CRAN's. The 1-2 month spacing is CRAN's guidance, so 30 to 59 days is info only. An unreadable page is `incomplete`, never a pass; it never blocks `ready`.
+- Internal module `lib/_cransubmit.py` with a policy watch: `python3 -m lib._cransubmit policy [--save]` compares CRAN's policy page against a saved snapshot and reports when a pinned rule phrase (spacing, pending hold, 48 hours, 2 weeks, version increase) is missing.
+
+### Documentation
+
+- The home page's "What's new" section listed the v2.25.0 changes under a v2.26.0 heading; it now lists v2.26.0 and keeps 2.25.0 in a collapsed note. The README gains the missing locale-collation bullet.
+- `docs/migration/` pages gain the TL;DR, time line and next-step block of the documentation design system.
+
 ## [2.26.0] - 2026-12-06
 
 Adds `/rforge:r:cran-status` and `/rforge:r:macbuilder` (45 to 47 commands), advisory locale-collation and CRAN-mode test stages in `r:cran-prep`, and a CI job that runs the real-R tests.

@@ -23,11 +23,17 @@ adapter release or a port of the Claude command catalog and hooks.
 Start with the [Codex installation and checks guide](docs/guides/codex-checks.md). Claude
 marketplace and Homebrew installation below do not install these Codex skills.
 
+## What's new in v2.27.0
+
+- **`r:cran-prep --submission-holds`.** An opt-in, read-only check of CRAN's submission rules: a tarball already in an incoming queue, a package published under 48 hours or 30 days ago, a version that does not increase. Advisory only, and it never blocks `ready`. The 1-2 month spacing is CRAN's guidance, not a block.
+- **CRAN policy watch.** `python3 -m lib._cransubmit policy` compares CRAN's policy page against a saved snapshot and reports when a pinned rule phrase goes missing.
+
 ## What's new in v2.26.0
 
 - **`/rforge:r:cran-status`.** Reads CRAN's check pages for a package, joins each flavor to its OS and CPU, classifies failures, and diffs against a saved baseline (#160).
 - **`/rforge:r:macbuilder`.** Submits to CRAN's macOS builder only after a preview and an explicit yes, bound to a manifest digest that is re-verified at upload (#161).
 - **CRAN-mode test report.** `r:cran-prep` now reports which test files run when `NOT_CRAN` is unset, which are filtered out and how many tests skip, as an advisory stage (#163).
+- **Locale-collation stages.** `r:cran-prep` adds advisory `locale-use` and `locale-emul` rows that flag locale-sensitive tests and rerun them under C collation (#162).
 - **Real-R tests in CI.** A dedicated job runs them with R installed, and it caught a macbuilder bug that stale local files had hidden.
 
 ## What's new in v2.25.0
@@ -491,6 +497,6 @@ MIT
 
 ---
 
-**Version:** 2.26.0
+**Version:** 2.27.0
 **Status:** Active development
 **Compatibility:** Claude Code 0.1.0+

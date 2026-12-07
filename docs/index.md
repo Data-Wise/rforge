@@ -159,8 +159,18 @@ Restart Claude Code so the commands register, then verify with `/help` (look for
 
 ## 🆕 What's new in {{ rforge.version }}
 
-- 📋 **`/rforge:docs:check --release-docs`.** Checks release documentation for drift against the package's own version and changelog (#121). Opt-in and advisory. See [`/rforge:docs:check`](commands.md).
-- ⚡ **Faster CI.** The pytest suite runs in parallel with pytest-xdist, pushes to `dev` run as two shards on Python 3.11, and `scripts/local-ci.sh` records `.local-ci/evidence.json`.
+- **`r:cran-prep --submission-holds`.** An opt-in, read-only check of CRAN's submission rules: a tarball already in an incoming queue, a package published under 48 hours or 30 days ago, a version that does not increase. Advisory only, and it never blocks `ready`. See [commands](commands.md).
+- **CRAN policy watch.** `python3 -m lib._cransubmit policy` compares CRAN's policy page against a saved snapshot and reports when a pinned rule phrase goes missing.
+
+??? note "From 2.26.0"
+    - **`/rforge:r:cran-status`.** Reads CRAN's check pages for a package, joins each flavor to its OS and CPU, classifies failures, and diffs against a saved baseline (#160).
+    - **`/rforge:r:macbuilder`.** Submits to CRAN's macOS builder only after a preview and an explicit yes, bound to a manifest digest that is re-verified at upload (#161).
+    - **CRAN-mode test report and locale stages.** `r:cran-prep` reports which test files run when `NOT_CRAN` is unset, and adds advisory `locale-use` and `locale-emul` rows (#162, #163).
+    - **Real-R tests in CI.** A dedicated job runs them with R installed.
+
+??? note "From 2.25.0"
+    - 📋 **`/rforge:docs:check --release-docs`.** Checks release documentation for drift against the package's own version and changelog (#121). Opt-in and advisory. See [`/rforge:docs:check`](commands.md).
+    - ⚡ **Faster CI.** The pytest suite runs in parallel with pytest-xdist, pushes to `dev` run as two shards on Python 3.11, and `scripts/local-ci.sh` records `.local-ci/evidence.json`.
 
 ??? note "From 2.24.0"
     - 📣 **`/rforge:announce` drafts and checks release posts.** Drafts LinkedIn, Bluesky and Mastodon posts for an R package release and checks every claim (version, exports, "New since" items, citation, install line, length, style) against the release tag. It never posts and never writes to the package repo; `--run` and `--network` are opt-in. See [`/rforge:announce`](commands.md) and the [`announce` reference](reference/announce.md). 45 commands.

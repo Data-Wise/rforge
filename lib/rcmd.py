@@ -28,6 +28,7 @@ from pathlib import Path
 from . import changed
 from . import cranlint
 from . import _crantests
+from . import _cransubmit
 from . import _locale
 from . import sitelint
 from . import tidyaudit
@@ -767,6 +768,10 @@ def run(kind: str, path: str = ".", *, as_cran: bool = False, preview: bool = Fa
         # Executes package code and writes temp dirs: recommend-only, never in
         # SAFE_AUTORUN. Advisory (warn/ok only); the measuring is lib/r/cran-tests.R.
         return _crantests.run(path)
+    if kind == "submission-holds":
+        # Network read of CRAN's public pages; advisory (warn/ok only), never in
+        # SAFE_AUTORUN (see lib/_cransubmit.py).
+        return _cransubmit.check(pkg["package"], pkg.get("version", ""))
     if kind == "rhub":
         # Lazy import keeps the rcmd→rhub edge off the module top (acyclic:
         # rhub imports rsnippets + lazily imports rcmd envelope helpers).
@@ -1060,7 +1065,8 @@ _STRICT_HINT = ("A Suggests package is used unconditionally. Move it to Imports,
 def _run_cran_prep(path: str = ".", *, no_revdep: bool = False,
                    goodpractice: bool = False, multi_platform: bool = False,
                    strict: bool = True, incoming: bool = False,
-                   no_cran_tests: bool = False) -> dict:
+                   no_cran_tests: bool = False,
+                   submission_holds: bool = False) -> dict:
     pkg = find_package(path)
     if pkg is None:
         return {"kind": "cran-prep", "status": "blocked", "engine_missing": [],
@@ -1176,6 +1182,13 @@ def _run_cran_prep(path: str = ".", *, no_revdep: bool = False,
         env = _crantests.run(path)
     stages.append(env)
     messages.extend(f"[cran-tests] {msg}" for msg in env["messages"])
+
+    # Submission holds (opt-in, network): CRAN's pending-upload, settle-time,
+    # spacing and version rules. Advisory like the rows above: never a blocker.
+    if submission_holds:
+        env = _cransubmit.check(pkg["package"], pkg.get("version", ""))
+        stages.append(env)
+        messages.extend(f"[submission-holds] {msg}" for msg in env["messages"])
 
     # revdep (skip if opted out)
     if not no_revdep:
@@ -1303,7 +1316,8 @@ def main(argv: list[str] | None = None) -> int:
                              "install", "site", "cycle", "lint", "spell", "urlcheck", "style",
                              "winbuilder", "rhub", "revdep", "goodpractice", "cran-prep",
                              "s7runtime", "deploy", "tidy", "tidydesc",
-                             "macbuilder-preview", "macbuilder", "cran-tests"])
+                             "macbuilder-preview", "macbuilder", "cran-tests",
+                             "submission-holds"])
     ap.add_argument("--path", default=".")
     ap.add_argument("--as-cran", action="store_true")
     ap.add_argument("--preview", action="store_true")
@@ -1316,6 +1330,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-cran-tests", action="store_true",
                     help="cran-prep: skip the CRAN-mode test report (it runs "
                          "the package's tests once more)")
+    ap.add_argument("--submission-holds", action="store_true",
+                    help="cran-prep: add the opt-in network check of CRAN's "
+                         "submission holds (queue, settle time, spacing, version)")
     ap.add_argument("--platform",
                     choices=list(_WIN_FN.keys()) + ["all"], default="all",
                     help="winbuilder: platform(s) to submit to "
@@ -1392,7 +1409,8 @@ def main(argv: list[str] | None = None) -> int:
                              goodpractice=ns.goodpractice,
                              multi_platform=ns.multi_platform,
                              incoming=ns.incoming,
-                             no_cran_tests=ns.no_cran_tests)
+                             no_cran_tests=ns.no_cran_tests,
+                             submission_holds=ns.submission_holds)
     elif ns.kind == "lint" and ns.set_lintr:
         env = write_lintr_file(ns.path)
     elif ns.changed:

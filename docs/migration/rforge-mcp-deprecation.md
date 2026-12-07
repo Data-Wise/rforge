@@ -1,16 +1,18 @@
 # rforge-mcp is deprecated
 
+⏱️ **3 minutes** • 🟢 Beginner • ✓ 4 steps
+{ .adhd-meta }
+
 > This MCP server has been absorbed into the `rforge` Claude Code plugin
 > as of plugin version 1.3.0 (released 2026-05-11). The functionality
 > is now provided in pure Python under the plugin's `lib/` directory —
 > no MCP server is required at runtime.
 
-## TL;DR
-
-- Update the `rforge` plugin to v1.3.0 or later.
-- Remove the `mcpServers.rforge` entry from `~/.claude/settings.json`.
-- Uninstall any local `rforge-mcp` package install.
-- This repository is now archived (read-only).
+!!! tip "TL;DR (30 seconds)"
+    - Update the `rforge` plugin to v1.3.0 or later.
+    - Remove the `mcpServers.rforge` entry from `~/.claude/settings.json`.
+    - Uninstall any local `rforge-mcp` package install.
+    - This repository is now archived (read-only).
 
 ## What changed
 
@@ -85,3 +87,6 @@ reference the original MCP implementation.
 
 rforge-mcp's final version (whatever was in `main` at archive time) remains
 available via this repo's source history. No further releases are planned.
+
+!!! success adhd-next "Next step"
+    Follow the [v1.3.0 post-merge checklist](v1.3.0-post-merge-checklist.md) for the local cleanup, then check the [installation guide](../installation.md).
