@@ -1,0 +1,3 @@
+Installing package into temporary library
+* DONE (tp3)
+Error in loadNamespace(x) : there is no package called 'testthat'

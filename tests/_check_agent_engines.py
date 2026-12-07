@@ -23,7 +23,10 @@ AGENT = ROOT / "agents" / "orchestrator.md"
 # Read-only rcmd engines safe to auto-run: no source writes, no network.
 # Excluded (mutating or network — recommend-only): document, build, install,
 # site, style, cran-prep, winbuilder, rhub, revdep, goodpractice, urlcheck,
-# macbuilder-preview, macbuilder.
+# macbuilder-preview, macbuilder, cran-tests.
+# cran-tests (#163) installs the package into a temp library and RUNS its test
+# suite a second time (package code, temp-dir writes, minutes): recommend-only,
+# named as `/rforge:r:cran-prep`, never as a `--kind` auto-run recipe.
 # macbuilder (#161) UPLOADS the package to a public macOS builder and is
 # irreversible; macbuilder-preview builds a tarball and is only a step toward
 # that upload. Both are recommend-only (named as `/rforge:r:macbuilder`, never as
