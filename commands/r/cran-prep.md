@@ -1,7 +1,7 @@
 ---
 name: rforge:r:cran-prep
 description: Per-package CRAN gate — document→lint→spell→urlcheck→test→coverage→check (+strict noSuggests/suggests-only passes)→Tier 4 advisory→revdep, writes cran-comments.md
-argument-hint: "[package] [--goodpractice] [--multi-platform] [--no-revdep] [--incoming]"
+argument-hint: "[package] [--goodpractice] [--multi-platform] [--no-revdep] [--no-cran-tests] [--incoming]"
 arguments:
   - name: package
     description: Package path (defaults to current directory)
@@ -22,6 +22,11 @@ arguments:
     required: false
     type: boolean
     default: false
+  - name: no-cran-tests
+    description: Skip the advisory CRAN-mode test report (the stage runs the package tests once more)
+    required: false
+    type: boolean
+    default: false
   - name: incoming
     description: Add the opt-in CRAN-incoming check pass (check (incoming)) on top of the default strict flavor passes
     required: false
@@ -37,7 +42,7 @@ submission ordering).
 
 ## Process
 ```bash
-python3 -m lib.rcmd --kind cran-prep --path "<path>"   # + --goodpractice / --multi-platform / --no-revdep / --incoming
+python3 -m lib.rcmd --kind cran-prep --path "<path>"   # + --goodpractice / --multi-platform / --no-revdep / --no-cran-tests / --incoming
 ```
 
 ## Stage sequence
@@ -59,6 +64,7 @@ By default the gate runs (in order):
 | `site-leaks` | Tier 4 — flags stray scratch files pkgdown would render + publish (root `*.md` + non-`.Rd` `man/` + non-vignette `vignettes/`), minus the allowlist | **no — advisory** |
 | `locale-use` | scan testthat files for locale setters, guards, exemptions and possible collation-sensitive operations | **no — advisory** |
 | `locale-emul` | run testthat under C collation with accepted-but-ignored locale changes and UTF-8 character handling | **no — advisory** |
+| `cran-tests` | Tier 4 — builds the tarball and runs `tests/testthat.R` the way CRAN does (`NOT_CRAN` and `CI` removed), then reports files present, run and filtered out, and tests skipped (skip with `--no-cran-tests`) | **no — advisory** |
 | `revdep` | reverse-dependency check (skip with `--no-revdep`) | yes |
 
 Also runs by default: **Tier 1b** — verify the PDF reference manual builds; `warn` (never
@@ -82,6 +88,29 @@ and `lib/sitelint.py` modules.
 
     **Fix:** A `Suggests` package is used unconditionally. Move it to `Imports`, or guard with
     `requireNamespace()` in code **and** `skip_if_not_installed()` in tests.
+
+### CRAN-mode test report (#163)
+
+`cran-tests` runs by default after `locale-emul` and before `revdep`. It never blocks
+`ready`: a finding makes the stage `warn` only. It builds the tarball and uses the `tests/`
+inside it (so `.Rbuildignore`d test files are not counted), installs the tarball to a
+temporary library, and runs `tests/testthat.R` under `Rscript --vanilla` with `NOT_CRAN` and
+`CI` removed from the child environment. A JUnit reporter is injected through
+`options(testthat.default_check_reporter = ...)`.
+
+- It reports `files_present`, `files_run`, `files_filtered` (names, capped at 20 plus a
+  count), `files_all_skipped`, `tests_run`, `tests_skipped` and `elapsed_seconds`, and one
+  line: `CRAN-mode tests: N of M files ran (K filtered out by tests/testthat.R), S of T
+  tests skipped, X.X s`.
+- It warns when files are filtered out, when any file is all-skipped, when no file ran, or
+  when `tests/testthat/` has files but `tests/testthat.R` never calls `test_check()`.
+- It fails closed: no or unparsable XML, an install failure, a timeout (15 minutes), a
+  missing engine (testthat, pkgbuild, jsonlite, R), or a package that overrides the reporter
+  is `incomplete` with a reason, never a pass. A failing test is reported in counts only;
+  the `check` stage owns the failure.
+- The stage executes package code, so it is recommend-only for the orchestrator. Direct use:
+  `python3 -m lib.rcmd --kind cran-tests --path <path>`.
+- The elapsed time is local. It says little about CRAN's builders.
 
 ### Locale-collation advisory tier (#162)
 

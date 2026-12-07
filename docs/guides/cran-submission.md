@@ -207,7 +207,7 @@ cross-package ordering).
 **Default stage sequence (in order):** `document` → `lint` → `spell` → `urlcheck` → `test` →
 `coverage` → `check` (`--as-cran` + NOTE classifier) → `check (noSuggests)` → `check
 (suggests-only)` → `tarball-check` → `description` / `build-hygiene` / `docs-consistency` /
-`test_config` / `site-leaks` (Tier 4) → `revdep`.
+`test_config` / `site-leaks` / `locale-use` / `locale-emul` / `cran-tests` (Tier 4) → `revdep`.
 
 It also verifies the PDF reference manual builds (Tier 1b) — `warn` (never block) if no
 LaTeX is available.
@@ -234,6 +234,7 @@ LaTeX is available.
 | `--goodpractice` | boolean | `false` | Also run the advisory `goodpractice` bundle |
 | `--multi-platform` | boolean | `false` | Dispatch win-builder + R-hub (async) |
 | `--no-revdep` | boolean | `false` | Skip the reverse-dependency check |
+| `--no-cran-tests` | boolean | `false` | Skip the advisory CRAN-mode test report (it runs the package tests once more) |
 | `--incoming` | boolean | `false` | Add the opt-in `check (incoming)` CRAN-incoming `_R_CHECK_*` pass on top of the default strict passes |
 
 ```bash
@@ -241,6 +242,7 @@ LaTeX is available.
 /rforge:r:cran-prep --no-revdep        # first submission, no dependents
 /rforge:r:cran-prep --multi-platform   # also dispatch win-builder + R-hub
 /rforge:r:cran-prep --incoming         # add the CRAN-incoming check pass
+/rforge:r:cran-prep --no-cran-tests    # skip the CRAN-mode test report
 ```
 
 ### Verdicts
@@ -277,6 +279,59 @@ surface as `warn` only. `build-hygiene` scans both the source tree and, when a t
 built, the tarball itself for planning/dev docs and build artifacts (``.quarto/``, ``_freeze/``,
 ``.html``, ``*_files/``) that would ship. (A `build-hygiene` finding can still block *indirectly*
 once R's own "non-standard top-level files" NOTE fires in the `check` stage.)
+
+### The CRAN-mode test report (`cran-tests`)
+
+!!! tip "TL;DR (30 seconds)"
+    `cran-tests` runs your tests the way CRAN does and counts which files ran. It warns when
+    your `tests/testthat.R` filters files out. It never blocks `ready`.
+
+**Why it exists.** medfit 0.22.2's `tests/testthat.R` ran a 49-file smoke subset (of 250
+files) when `NOT_CRAN` is unset. The test that failed on CRAN's macOS builders was outside
+the subset, so it never ran there, and nothing said so.
+
+**What it does.** It builds the tarball (so `.Rbuildignore`d test files are not counted),
+installs it to a temporary library, and runs `tests/testthat.R` under `Rscript --vanilla`
+with `NOT_CRAN` and `CI` removed from the child's environment. A JUnit reporter is injected
+through `options(testthat.default_check_reporter = ...)`; the package is not edited.
+
+**What it reports.**
+
+| Field | Meaning |
+|-------|---------|
+| `files_present` | Test files in the tarball's `tests/testthat/` |
+| `files_run` | Files that appear in the JUnit XML |
+| `files_filtered` | Present but not run (names, capped at 20 plus a count) |
+| `files_all_skipped` | Files where every test was skipped |
+| `tests_run`, `tests_skipped` | Test and skip totals from the XML |
+| `elapsed_seconds` | Local run time |
+
+The report ends with one line, for example `CRAN-mode tests: 49 of 250 files ran (201
+filtered out by tests/testthat.R), 12 of 1344 tests skipped, 8.3 s` (illustrative numbers).
+
+**When it warns.** Files are filtered out, any file is all-skipped, no file ran, or
+`tests/testthat/` has files but `tests/testthat.R` never calls `test_check()`, so nothing
+runs them on CRAN. It never changes the `ready` verdict.
+
+**When it is `incomplete`.** No XML or unparsable XML, an install failure, a timeout (15
+minutes), a missing engine (testthat, pkgbuild, jsonlite or R), or a package that overrides
+the reporter. `incomplete` is never a pass. A failing test in this run is reported in counts
+only; the `check` stage owns the failure.
+
+!!! note "Why `NOT_CRAN` matters"
+    rforge itself never sets `NOT_CRAN`, so its other stages inherit whatever your shell has,
+    and `devtools::check()` forces `NOT_CRAN = "true"`. A shell with `NOT_CRAN=true` (common in
+    `.Renviron`) runs tests in "local" mode, the mode CRAN does not use. This stage removes
+    `NOT_CRAN` and `CI` from its child process, so your shell does not change its result.
+
+!!! warning "Elapsed time is local, not CRAN's"
+    medfit's CRAN-mode run took about 8 s locally, while the check took 780 to 803 s on
+    CRAN's Intel macOS builders. Local time says little about the builders, and builder speed
+    is not reproducible locally.
+
+The stage runs your tests once more, which can be slow (15-minute timeout); skip it with
+`--no-cran-tests`. It executes package code, so the orchestrator only recommends it. For
+direct use: `python3 -m lib.rcmd --kind cran-tests --path <path>`.
 
 ## `r:submit` — GitHub pre-release + CRAN submit handoff
 
