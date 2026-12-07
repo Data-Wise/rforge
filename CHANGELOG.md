@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- `r:cran-prep --submission-holds` (opt-in, network, advisory): a `submission-holds` row that reads CRAN's public incoming-queue, package and archive pages and warns on a tarball already queued, a package published under 48 hours (`settling`) or 30 days (`too_soon`) ago, or a DESCRIPTION version not above CRAN's. The 1-2 month spacing is CRAN's guidance, so 30 to 59 days is info only. An unreadable page is `incomplete`, never a pass; it never blocks `ready`.
+- Internal module `lib/_cransubmit.py` with a policy watch: `python3 -m lib._cransubmit policy [--save]` compares CRAN's policy page against a saved snapshot and reports when a pinned rule phrase (spacing, pending hold, 48 hours, 2 weeks, version increase) is missing.
+
 ## [2.26.0] - 2026-12-06
 
 Adds `/rforge:r:cran-status` and `/rforge:r:macbuilder` (45 to 47 commands), advisory locale-collation and CRAN-mode test stages in `r:cran-prep`, and a CI job that runs the real-R tests.
