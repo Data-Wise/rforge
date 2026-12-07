@@ -86,7 +86,10 @@ mac_manifest <- function(tarball) {
 .mac_cache_write <- function(m) {
   p <- .mac_cache_path(m$digest)
   # never write through a pre-planted symlink; keep the record private to the user
-  if (nzchar(Sys.readlink(p))) return(invisible(NULL))
+  # Sys.readlink() is NA (not "") for a path that does not exist, and nzchar(NA) is TRUE,
+  # so test for NA first or the record is never written on a fresh machine.
+  link <- Sys.readlink(p)
+  if (!is.na(link) && nzchar(link)) return(invisible(NULL))
   try({
     writeBin(charToRaw(enc2utf8(m$text)), p)
     Sys.chmod(p, "0600")
