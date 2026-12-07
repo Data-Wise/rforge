@@ -207,7 +207,7 @@ cross-package ordering).
 **Default stage sequence (in order):** `document` → `lint` → `spell` → `urlcheck` → `test` →
 `coverage` → `check` (`--as-cran` + NOTE classifier) → `check (noSuggests)` → `check
 (suggests-only)` → `tarball-check` → `description` / `build-hygiene` / `docs-consistency` /
-`test_config` / `site-leaks` / `locale-use` / `locale-emul` / `cran-tests` (Tier 4) → `revdep`.
+`test_config` / `site-leaks` / `locale-use` / `locale-emul` / `cran-tests` (Tier 4) → `submission-holds` (opt-in) → `revdep`.
 
 It also verifies the PDF reference manual builds (Tier 1b) — `warn` (never block) if no
 LaTeX is available.
@@ -235,6 +235,7 @@ LaTeX is available.
 | `--multi-platform` | boolean | `false` | Dispatch win-builder + R-hub (async) |
 | `--no-revdep` | boolean | `false` | Skip the reverse-dependency check |
 | `--no-cran-tests` | boolean | `false` | Skip the advisory CRAN-mode test report (it runs the package tests once more) |
+| `--submission-holds` | boolean | `false` | Add the opt-in network check of CRAN's submission holds (queue, settle time, spacing, version increase); advisory |
 | `--incoming` | boolean | `false` | Add the opt-in `check (incoming)` CRAN-incoming `_R_CHECK_*` pass on top of the default strict passes |
 
 ```bash
@@ -332,6 +333,18 @@ only; the `check` stage owns the failure.
 The stage runs your tests once more, which can be slow (15-minute timeout); skip it with
 `--no-cran-tests`. It executes package code, so the orchestrator only recommends it. For
 direct use: `python3 -m lib.rcmd --kind cran-tests --path <path>`.
+
+### CRAN submission holds (`submission-holds`)
+
+Opt-in with `--submission-holds`; it reads CRAN's public queue, package and archive pages. It warns
+when your tarball is already in an incoming queue (CRAN asks for no further submission while an
+upload is pending), when the package was published two days ago or less (wait at least 48 hours
+for the check page), when it was published under 30 days ago (CRAN's "no more than every 1-2
+months" is guidance for established packages, with fixes the usual exception), and when the
+DESCRIPTION version is not above CRAN's. It never blocks `ready`. An unreadable page is
+`incomplete`. The reviewer-named folders under `/incoming/` are not scanned and listings can lag a
+fresh upload, so an empty result is not proof that nothing is pending. Direct use:
+`python3 -m lib.rcmd --kind submission-holds --path <path>`.
 
 ## `r:submit` — GitHub pre-release + CRAN submit handoff
 

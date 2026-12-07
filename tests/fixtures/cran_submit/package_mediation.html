@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>CRAN: Package mediation</title>
+<link rel="canonical" href="https://CRAN.R-project.org/package=mediation">
+<link rel="stylesheet" type="text/css" href="../../CRAN_web.css">
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+<meta name="citation_title" content="Causal Mediation Analysis [R package mediation version 4.5.1]">
+<meta name="citation_author1" content="Dustin Tingley">
+<meta name="citation_author2" content="Teppei Yamamoto">
+<meta name="citation_author3" content="Kentaro Hirose">
+<meta name="citation_author4" content="Luke Keele">
+<meta name="citation_author5" content="Kosuke Imai">
+<meta name="citation_author6" content="Minh Trinh">
+<meta name="citation_author7" content="Weihuang Wong">
+<meta name="citation_publication_date" content="2025-06-07">
+<meta name="citation_public_url" content="https://CRAN.R-project.org/package=mediation">
+<meta name="DC.identifier" content="https://CRAN.R-project.org/package=mediation">
+<meta name="DC.publisher" content="Comprehensive R Archive Network (CRAN)">
+<meta name="twitter:card" content="summary">
+<meta property="og:title" content="mediation: Causal Mediation Analysis">
+<meta property="og:description" content="We implement parametric and non parametric mediation analysis. This package performs the methods and suggestions in Imai, Keele and Yamamoto (2010) &amp;lt;&lt;a href=&quot;https://doi.org/10.1214%2F10-STS321&quot; target=&quot;_top&quot;&gt;doi:10.1214/10-STS321&lt;/a&gt;&amp;gt;, Imai, Keele and Tingley (2010) &amp;lt;&lt;a href=&quot;https://doi.org/10.1037%2Fa0020761&quot; target=&quot;_top&quot;&gt;doi:10.1037/a0020761&lt;/a&gt;&amp;gt;, Imai, Tingley and Yamamoto (2013) &amp;lt;&lt;a href=&quot;https://doi.org/10.1111%2Fj.1467-985X.2012.01032.x&quot; target=&quot;_top&quot;&gt;doi:10.1111/j.1467-985X.2012.01032.x&lt;/a&gt;&amp;gt;, and Imai and Yamamoto (2013) &amp;lt;&lt;a href=&quot;https://doi.org/10.1093%2Fpan%2Fmps040&quot; target=&quot;_top&quot;&gt;doi:10.1093/pan/mps040&lt;/a&gt;&amp;gt;. In addition to the estimation of causal mediation effects, the software also allows researchers to conduct sensitivity analysis for certain parametric models.">
+<meta property="og:image" content="https://CRAN.R-project.org/CRANlogo.png">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://CRAN.R-project.org/package=mediation">
+<style>
+  table td { vertical-align: top; }
+</style>
+</head>
+<body>
+<div class="container">
+<h2>mediation: Causal Mediation Analysis</h2>
+<p>We implement parametric and non parametric mediation analysis. This package performs the methods and suggestions in Imai, Keele and Yamamoto (2010) &lt;<a href="https://doi.org/10.1214%2F10-STS321" target="_top">doi:10.1214/10-STS321</a>&gt;, Imai, Keele and Tingley (2010) &lt;<a href="https://doi.org/10.1037%2Fa0020761" target="_top">doi:10.1037/a0020761</a>&gt;, Imai, Tingley and Yamamoto (2013) &lt;<a href="https://doi.org/10.1111%2Fj.1467-985X.2012.01032.x" target="_top">doi:10.1111/j.1467-985X.2012.01032.x</a>&gt;, and Imai and Yamamoto (2013) &lt;<a href="https://doi.org/10.1093%2Fpan%2Fmps040" target="_top">doi:10.1093/pan/mps040</a>&gt;. In addition to the estimation of causal mediation effects, the software also allows researchers to conduct sensitivity analysis for certain parametric models.</p>
+<table>
+<tr>
+<td>Version:</td>
+<td>4.5.1</td>
+</tr>
+<tr>
+<td>Depends:</td>
+<td>R (&ge; 2.15.1), <a href="../MASS/index.html"><span class="CRAN">MASS</span></a>, <a href="../Matrix/index.html"><span class="CRAN">Matrix</span></a>, <a href="../mvtnorm/index.html"><span class="CRAN">mvtnorm</span></a>, <a href="../sandwich/index.html"><span class="CRAN">sandwich</span></a></td>
+</tr>
+<tr>
+<td>Imports:</td>
+<td><a href="../lpSolve/index.html"><span class="CRAN">lpSolve</span></a>, <a href="../Hmisc/index.html"><span class="CRAN">Hmisc</span></a>, <a href="../lme4/index.html"><span class="CRAN">lme4</span></a> (&ge; 1.0), <a href="../../../doc/manuals/r-patched/packages/stats/refman/stats.html" target="_top"><span class="R_base">stats</span></a>, <a href="../../../doc/manuals/r-patched/packages/graphics/refman/graphics.html" target="_top"><span class="R_base">graphics</span></a>, <a href="../../../doc/manuals/r-patched/packages/grDevices/refman/grDevices.html" target="_top"><span class="R_base">grDevices</span></a>, <a href="../../../doc/manuals/r-patched/packages/utils/refman/utils.html" target="_top"><span class="R_base">utils</span></a>, <a href="../boot/index.html"><span class="CRAN">boot</span></a></td>
+</tr>
+<tr>
+<td>Suggests:</td>
+<td><a href="../mgcv/index.html"><span class="CRAN">mgcv</span></a>, <a href="../quantreg/index.html"><span class="CRAN">quantreg</span></a>, <a href="../VGAM/index.html"><span class="CRAN">VGAM</span></a>, <a href="../SuppDists/index.html"><span class="CRAN">SuppDists</span></a>, <a href="../survival/index.html"><span class="CRAN">survival</span></a>, <a href="../../../doc/manuals/r-patched/packages/parallel/refman/parallel.html" target="_top"><span class="R_base">parallel</span></a>, <a href="../testthat/index.html"><span class="CRAN">testthat</span></a>, <a href="../speedglm/index.html"><span class="CRAN">speedglm</span></a></td>
+</tr>
+<tr>
+<td>Published:</td>
+<td>2025-06-07</td>
+</tr>
+<tr>
+<td>DOI:</td>
+<td><a href="https://doi.org/10.32614/CRAN.package.mediation">10.32614/CRAN.package.mediation</a></td>
+</tr>
+<tr>
+<td>Author:</td>
+<td>Dustin Tingley [aut],
+  Teppei Yamamoto [aut, cre],
+  Kentaro Hirose [aut],
+  Luke Keele [aut],
+  Kosuke Imai [aut],
+  Minh Trinh [aut],
+  Weihuang Wong [aut]</td>
+</tr>
+<tr>
+<td>Maintainer:</td>
+<td>Teppei Yamamoto  &#x3c;&#x74;&#x79;&#x61;&#x6d;&#x61;&#x6d;&#x20;&#x61;&#x74;&#x20;&#x77;&#x61;&#x73;&#x65;&#x64;&#x61;&#x2e;&#x6a;&#x70;&#x3e;</td>
+</tr>
+<tr>
+<td>License:</td>
+<td><a href="../../licenses/GPL-2"><span class="CRAN">GPL-2</span></a> | <a href="../../licenses/GPL-3"><span class="CRAN">GPL-3</span></a> [expanded from: GPL (&ge; 2)]</td>
+</tr>
+<tr>
+<td>URL:</td>
+<td><a href="https://imai.princeton.edu/projects/mechanisms.html" target="_top">https://imai.princeton.edu/projects/mechanisms.html</a></td>
+</tr>
+<tr>
+<td>NeedsCompilation:</td>
+<td>no</td>
+</tr>
+<tr>
+<td>Citation:</td>
+<td><a href="citation.html"><span class="CRAN">mediation citation info</span></a> </td>
+</tr>
+<tr>
+<td>Materials:</td>
+<td><a href="readme/README.html"><span class="CRAN">README</span></a>, <a href="news/news.html"><span class="CRAN">NEWS</span></a>, <a href="ChangeLog"><span class="CRAN">ChangeLog</span></a> </td>
+</tr>
+<tr>
+<td>In&nbsp;views:</td>
+<td><a href="../../views/CausalInference.html"><span class="CRAN">CausalInference</span></a>, <a href="../../views/Epidemiology.html"><span class="CRAN">Epidemiology</span></a>, <a href="../../views/Psychometrics.html"><span class="CRAN">Psychometrics</span></a></td>
+</tr>
+<tr>
+<td>CRAN&nbsp;checks:</td>
+<td><a href="../../checks/check_results_mediation.html"><span class="CRAN">mediation results</span></a></td>
+</tr>
+</table>
+<h4>Documentation:</h4>
+<table>
+<tr>
+<td>Reference&nbsp;manual:</td>
+<td>
+ <a href="refman/mediation.html"><span class="CRAN">mediation.html</span></a> ,  <a href="mediation.pdf"><span class="CRAN">mediation.pdf</span></a> 
+</td>
+</tr>
+<tr>
+<td>Vignettes:</td>
+<td>
+<a href="vignettes/mediation-old.pdf"><span class="CRAN">mediation-old</span></a> (<a href="vignettes/mediation-old.Rnw" type="text/plain; charset=utf-8"><span class="CRAN">source</span></a>)<br>
+<a href="vignettes/mediation.pdf"><span class="CRAN">mediation</span></a> (<a href="vignettes/mediation.Rnw" type="text/plain; charset=utf-8"><span class="CRAN">source</span></a>, <a href="vignettes/mediation.R" type="text/plain; charset=utf-8"><span class="CRAN">R code</span></a>)<br>
+</td>
+</tr>
+</table>
+<h4>Downloads:</h4>
+<table>
+<tr>
+<td> Package&nbsp;source: </td>
+<td> <a href="../../../src/contrib/mediation_4.5.1.tar.gz"> <span class="CRAN"> mediation_4.5.1.tar.gz </span> </a> </td>
+</tr>
+<tr>
+<td> Windows&nbsp;binaries: </td>
+<td> r-devel: <a href="../../../bin/windows/contrib/4.7/mediation_4.5.1.zip"><span class="CRAN">mediation_4.5.1.zip</span></a>, r-release: <a href="../../../bin/windows/contrib/4.6/mediation_4.5.1.zip"><span class="CRAN">mediation_4.5.1.zip</span></a>, r-oldrel: <a href="../../../bin/windows/contrib/4.5/mediation_4.5.1.zip"><span class="CRAN">mediation_4.5.1.zip</span></a> </td>
+</tr>
+<tr>
+<td> macOS&nbsp;binaries: </td>
+<td> r-release (arm64): <a href="../../../bin/macosx/sonoma-arm64/contrib/4.6/mediation_4.5.1.tgz"><span class="CRAN">mediation_4.5.1.tgz</span></a>, r-oldrel (arm64): <a href="../../../bin/macosx/big-sur-arm64/contrib/4.5/mediation_4.5.1.tgz"><span class="CRAN">mediation_4.5.1.tgz</span></a>, r-release (x86_64): <a href="../../../bin/macosx/big-sur-x86_64/contrib/4.6/mediation_4.5.1.tgz"><span class="CRAN">mediation_4.5.1.tgz</span></a>, r-oldrel (x86_64): <a href="../../../bin/macosx/big-sur-x86_64/contrib/4.5/mediation_4.5.1.tgz"><span class="CRAN">mediation_4.5.1.tgz</span></a> </td>
+</tr>
+<tr>
+<td> Old&nbsp;sources: </td>
+<td> <a href="https://CRAN.R-project.org/src/contrib/Archive/mediation"> <span class="CRAN"> mediation archive </span> </a> </td>
+</tr>
+</table>
+<h4>Reverse dependencies:</h4>
+<table>
+<tr>
+<td>Reverse&nbsp;depends:</td>
+<td><a href="../mediationsens/index.html"><span class="CRAN">mediationsens</span></a></td>
+</tr>
+<tr>
+<td>Reverse&nbsp;imports:</td>
+<td><a href="../bruceR/index.html"><span class="CRAN">bruceR</span></a>, <a href="../CEDMr/index.html"><span class="CRAN">CEDMr</span></a>, <a href="../EMAS/index.html"><span class="CRAN">EMAS</span></a>, <a href="../exploratory/index.html"><span class="CRAN">exploratory</span></a>, <a href="../maczic/index.html"><span class="CRAN">maczic</span></a></td>
+</tr>
+<tr>
+<td>Reverse&nbsp;suggests:</td>
+<td><a href="../bayestestR/index.html"><span class="CRAN">bayestestR</span></a>, <a href="../brainGraph/index.html"><span class="CRAN">brainGraph</span></a>, <a href="../broom/index.html"><span class="CRAN">broom</span></a>, <a href="../broom.mixed/index.html"><span class="CRAN">broom.mixed</span></a>, <a href="../datawizard/index.html"><span class="CRAN">datawizard</span></a>, <a href="../emmeans/index.html"><span class="CRAN">emmeans</span></a>, <a href="../iMediate/index.html"><span class="CRAN">iMediate</span></a>, <a href="../JSmediation/index.html"><span class="CRAN">JSmediation</span></a>, <a href="../mellio/index.html"><span class="CRAN">mellio</span></a>, <a href="https://www.bioconductor.org/packages/release/bioc/html/mia.html" target="_top"><span class="BioC">mia</span></a>, <a href="https://www.bioconductor.org/packages/release/bioc/html/miaViz.html" target="_top"><span class="BioC">miaViz</span></a>, <a href="../parameters/index.html"><span class="CRAN">parameters</span></a>, <a href="../pctax/index.html"><span class="CRAN">pctax</span></a>, <a href="../WRS2/index.html"><span class="CRAN">WRS2</span></a></td>
+</tr>
+</table>
+<h4>Linking:</h4>
+<p>Please use the canonical form
+<a href="https://CRAN.R-project.org/package=mediation"><span class="CRAN"><samp>https://CRAN.R-project.org/package=mediation</samp></span></a>
+to link to this page.</p>
+</div>
+</body>
+</html>
