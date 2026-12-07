@@ -16,7 +16,7 @@
         <link rel="prev" href="../diff-aware/">
       
       
-        <link rel="next" href="../website/">
+        <link rel="next" href="../announce/">
       
       
         
@@ -1467,6 +1467,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../../tutorials/read-cran-check-results/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Read CRAN's check results (r:cran-status)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/macbuilder-safely/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    macOS builder (r:macbuilder)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../tutorials/r-universe-early-access/" class="md-nav__link">
         
   
@@ -2156,6 +2212,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#rmacbuilder-macos-builder-after-a-preview-and-your-yes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        r:macbuilder — macOS builder, after a preview and your yes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#rrhub-async-r-hub-v2-dispatch" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2222,6 +2289,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#the-cran-mode-test-report-cran-tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The CRAN-mode test report (cran-tests)
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2261,6 +2339,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#rcran-status-what-crans-checks-say-now" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        r:cran-status — what CRAN's checks say now
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#next-steps" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2275,6 +2364,34 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../announce/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release announcements (announce)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -2965,6 +3082,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../reference/cranstatus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cranstatus
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../reference/s7review/" class="md-nav__link">
         
   
@@ -3592,6 +3737,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#rmacbuilder-macos-builder-after-a-preview-and-your-yes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        r:macbuilder — macOS builder, after a preview and your yes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#rrhub-async-r-hub-v2-dispatch" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3658,6 +3814,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#the-cran-mode-test-report-cran-tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The CRAN-mode test report (cran-tests)
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3690,6 +3857,17 @@
     <span class="md-ellipsis">
       
         Safety model
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#rcran-status-what-crans-checks-say-now" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        r:cran-status — what CRAN's checks say now
       
     </span>
   </a>
@@ -3807,7 +3985,7 @@
 
 
 <h1 id="cran-submission-commands">📦 CRAN submission commands<a class="headerlink" href="#cran-submission-commands" title="Permanent link">&para;</a></h1>
-<p>⏱️ <strong>12 minutes</strong> • 🔴 Advanced • ✓ 6 commands</p>
+<p>⏱️ <strong>12 minutes</strong> • 🔴 Advanced • ✓ 7 commands</p>
 <div class="admonition tip">
 <p class="admonition-title">TL;DR (30 seconds)</p>
 <ul>
@@ -3833,7 +4011,7 @@ an R package registered with <code>/rforge:init</code>.</p>
 </blockquote>
 <hr />
 <h2 id="what-this-family-covers">What this family covers<a class="headerlink" href="#what-this-family-covers" title="Permanent link">&para;</a></h2>
-<p>These six commands cover the <strong>submission stretch</strong> of the package lifecycle — after the
+<p>These seven commands cover the <strong>submission stretch</strong> of the package lifecycle — after the
 inner <a href="../dev-cycle/">dev cycle</a> and the <a href="../quality/">quality</a> passes, but before (and
 during) CRAN's review. They fall into four tiers:</p>
 <ul>
@@ -3877,6 +4055,12 @@ during) CRAN's review. They fall into four tiers:</p>
 <td>dispatch (async)</td>
 <td>no — returns <code>dispatched</code></td>
 <td><code>rhub::rhub_check</code> via <code>lib.rcmd</code></td>
+</tr>
+<tr>
+<td><code>r:macbuilder</code></td>
+<td>dispatch (async, upload)</td>
+<td>no — returns <code>dispatched</code> only after a preview and your yes</td>
+<td><code>devtools::check_mac_*</code> via <code>lib.rcmd</code></td>
 </tr>
 <tr>
 <td><code>r:cran-prep</code></td>
@@ -4006,6 +4190,52 @@ after a clean <code>r:check --as-cran</code>. Missing <code>devtools</code> → 
 </span></code></pre></div>
 <p><strong>Output / status:</strong> <code>🚀 dispatched</code> plus <code>winbuilder.note</code>. For <code>all</code>, each flavor
 dispatches in turn — check your inbox for results emails.</p>
+<h2 id="rmacbuilder-macos-builder-after-a-preview-and-your-yes"><code>r:macbuilder</code> — macOS builder, after a preview and your yes<a class="headerlink" href="#rmacbuilder-macos-builder-after-a-preview-and-your-yes" title="Permanent link">&para;</a></h2>
+<p>Submits the package to <a href="https://mac.r-project.org/macbuilder/submit.html">CRAN's macOS builder</a>.
+Unlike <code>r:winbuilder</code>, this <strong>uploads your package source to a public service</strong> whose job
+directories are reachable by anyone who knows or guesses the name, so it runs in three steps:
+a read-only preview (package, version, maintainer, the full member listing and a digest), an
+explicit yes from you, then the submit. The submit re-checks the tarball it is about to upload
+against the digest you approved and refuses on any difference, so a package edited after the
+preview is never sent. The command prints the result URL first and does not poll for the result.</p>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Type</th>
+<th>Default</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>package</code></td>
+<td>string</td>
+<td>current dir</td>
+<td>Package path to submit</td>
+</tr>
+<tr>
+<td><code>--release</code></td>
+<td>boolean</td>
+<td>on</td>
+<td>R-release builder; mutually exclusive with <code>--devel</code></td>
+</tr>
+<tr>
+<td><code>--devel</code></td>
+<td>boolean</td>
+<td>off</td>
+<td>R-devel builder</td>
+</tr>
+</tbody>
+</table>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>/rforge:r:macbuilder<span class="w">            </span><span class="c1"># preview, confirm, then R-release</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>/rforge:r:macbuilder<span class="w"> </span>--devel<span class="w">    </span><span class="c1"># preview, confirm, then R-devel</span>
+</span></code></pre></div>
+<div class="admonition warning">
+<p class="admonition-title">A pass here is weak evidence for older macOS</p>
+<p>To see which OS and CPU CRAN's failing flavors use, run <code>r:cran-status</code>, and read the OS the
+builder's own log reports. The manual is built too, so LaTeX must be installed.</p>
+</div>
 <h2 id="rrhub-async-r-hub-v2-dispatch"><code>r:rhub</code> — async R-hub v2 dispatch<a class="headerlink" href="#rrhub-async-r-hub-v2-dispatch" title="Permanent link">&para;</a></h2>
 <p>Runs <code>rhub::rhub_check(platforms=...)</code> — an <strong>async dispatch</strong> to R-hub v2, which triggers
 GitHub Actions workflows checking the package across the selected platforms (Linux, Windows,
@@ -4055,10 +4285,10 @@ in R once and commit the file before dispatching.</p>
 </tr>
 </tbody>
 </table>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>/rforge:r:rhub<span class="w">                                    </span><span class="c1"># cran-submission preset (linux, windows, macos-arm64, atlas)</span>
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>/rforge:r:rhub<span class="w"> </span>--preset<span class="w"> </span>cran-submission-strict<span class="w">    </span><span class="c1"># adds clang-asan [unstable]</span>
-</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>/rforge:r:rhub<span class="w"> </span>--platforms<span class="w"> </span>linux,windows,macos-arm64
-</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>/rforge:r:rhub<span class="w"> </span>--rc-mode<span class="w">                          </span><span class="c1"># RC shared runners</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>/rforge:r:rhub<span class="w">                                    </span><span class="c1"># cran-submission preset (linux, windows, macos-arm64, atlas)</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>/rforge:r:rhub<span class="w"> </span>--preset<span class="w"> </span>cran-submission-strict<span class="w">    </span><span class="c1"># adds clang-asan [unstable]</span>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>/rforge:r:rhub<span class="w"> </span>--platforms<span class="w"> </span>linux,windows,macos-arm64
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>/rforge:r:rhub<span class="w"> </span>--rc-mode<span class="w">                          </span><span class="c1"># RC shared runners</span>
 </span></code></pre></div>
 <p><strong>Pre-flight (before dispatch):</strong> missing rhub.yaml or a broken platform (e.g. <code>macos</code>,
 retired Dec 2025) → hard-stop; missing <code>pak-version: stable</code> or a broken default-config
@@ -4074,7 +4304,7 @@ cross-package ordering).</p>
 <p><strong>Default stage sequence (in order):</strong> <code>document</code> → <code>lint</code> → <code>spell</code> → <code>urlcheck</code> → <code>test</code> →
 <code>coverage</code> → <code>check</code> (<code>--as-cran</code> + NOTE classifier) → <code>check (noSuggests)</code> → <code>check
 (suggests-only)</code> → <code>tarball-check</code> → <code>description</code> / <code>build-hygiene</code> / <code>docs-consistency</code> /
-<code>test_config</code> / <code>site-leaks</code> (Tier 4) → <code>revdep</code>.</p>
+<code>test_config</code> / <code>site-leaks</code> / <code>locale-use</code> / <code>locale-emul</code> / <code>cran-tests</code> (Tier 4) → <code>revdep</code>.</p>
 <p>It also verifies the PDF reference manual builds (Tier 1b) — <code>warn</code> (never block) if no
 LaTeX is available.</p>
 <div class="admonition note">
@@ -4129,6 +4359,12 @@ proceed to submit — no link is actually broken.</p>
 <td>Skip the reverse-dependency check</td>
 </tr>
 <tr>
+<td><code>--no-cran-tests</code></td>
+<td>boolean</td>
+<td><code>false</code></td>
+<td>Skip the advisory CRAN-mode test report (it runs the package tests once more)</td>
+</tr>
+<tr>
 <td><code>--incoming</code></td>
 <td>boolean</td>
 <td><code>false</code></td>
@@ -4136,10 +4372,11 @@ proceed to submit — no link is actually broken.</p>
 </tr>
 </tbody>
 </table>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>/rforge:r:cran-prep<span class="w">                    </span><span class="c1"># full default gate, writes cran-comments.md</span>
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>/rforge:r:cran-prep<span class="w"> </span>--no-revdep<span class="w">        </span><span class="c1"># first submission, no dependents</span>
-</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>/rforge:r:cran-prep<span class="w"> </span>--multi-platform<span class="w">   </span><span class="c1"># also dispatch win-builder + R-hub</span>
-</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>/rforge:r:cran-prep<span class="w"> </span>--incoming<span class="w">         </span><span class="c1"># add the CRAN-incoming check pass</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>/rforge:r:cran-prep<span class="w">                    </span><span class="c1"># full default gate, writes cran-comments.md</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>/rforge:r:cran-prep<span class="w"> </span>--no-revdep<span class="w">        </span><span class="c1"># first submission, no dependents</span>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>/rforge:r:cran-prep<span class="w"> </span>--multi-platform<span class="w">   </span><span class="c1"># also dispatch win-builder + R-hub</span>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>/rforge:r:cran-prep<span class="w"> </span>--incoming<span class="w">         </span><span class="c1"># add the CRAN-incoming check pass</span>
+</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>/rforge:r:cran-prep<span class="w"> </span>--no-cran-tests<span class="w">    </span><span class="c1"># skip the CRAN-mode test report</span>
 </span></code></pre></div>
 <h3 id="verdicts">Verdicts<a class="headerlink" href="#verdicts" title="Permanent link">&para;</a></h3>
 <table>
@@ -4190,6 +4427,79 @@ surface as <code>warn</code> only. <code>build-hygiene</code> scans both the sou
 built, the tarball itself for planning/dev docs and build artifacts (<code>.quarto/</code>, <code>_freeze/</code>,
 <code>.html</code>, <code>*_files/</code>) that would ship. (A <code>build-hygiene</code> finding can still block <em>indirectly</em>
 once R's own "non-standard top-level files" NOTE fires in the <code>check</code> stage.)</p>
+<h3 id="the-cran-mode-test-report-cran-tests">The CRAN-mode test report (<code>cran-tests</code>)<a class="headerlink" href="#the-cran-mode-test-report-cran-tests" title="Permanent link">&para;</a></h3>
+<div class="admonition tip">
+<p class="admonition-title">TL;DR (30 seconds)</p>
+<p><code>cran-tests</code> runs your tests the way CRAN does and counts which files ran. It warns when
+your <code>tests/testthat.R</code> filters files out. It never blocks <code>ready</code>.</p>
+</div>
+<p><strong>Why it exists.</strong> medfit 0.22.2's <code>tests/testthat.R</code> ran a 49-file smoke subset (of 250
+files) when <code>NOT_CRAN</code> is unset. The test that failed on CRAN's macOS builders was outside
+the subset, so it never ran there, and nothing said so.</p>
+<p><strong>What it does.</strong> It builds the tarball (so <code>.Rbuildignore</code>d test files are not counted),
+installs it to a temporary library, and runs <code>tests/testthat.R</code> under <code>Rscript --vanilla</code>
+with <code>NOT_CRAN</code> and <code>CI</code> removed from the child's environment. A JUnit reporter is injected
+through <code>options(testthat.default_check_reporter = ...)</code>; the package is not edited.</p>
+<p><strong>What it reports.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>files_present</code></td>
+<td>Test files in the tarball's <code>tests/testthat/</code></td>
+</tr>
+<tr>
+<td><code>files_run</code></td>
+<td>Files that appear in the JUnit XML</td>
+</tr>
+<tr>
+<td><code>files_filtered</code></td>
+<td>Present but not run (names, capped at 20 plus a count)</td>
+</tr>
+<tr>
+<td><code>files_all_skipped</code></td>
+<td>Files where every test was skipped</td>
+</tr>
+<tr>
+<td><code>tests_run</code>, <code>tests_skipped</code></td>
+<td>Test and skip totals from the XML</td>
+</tr>
+<tr>
+<td><code>elapsed_seconds</code></td>
+<td>Local run time</td>
+</tr>
+</tbody>
+</table>
+<p>The report ends with one line, for example <code>CRAN-mode tests: 49 of 250 files ran (201
+filtered out by tests/testthat.R), 12 of 1344 tests skipped, 8.3 s</code> (illustrative numbers).</p>
+<p><strong>When it warns.</strong> Files are filtered out, any file is all-skipped, no file ran, or
+<code>tests/testthat/</code> has files but <code>tests/testthat.R</code> never calls <code>test_check()</code>, so nothing
+runs them on CRAN. It never changes the <code>ready</code> verdict.</p>
+<p><strong>When it is <code>incomplete</code>.</strong> No XML or unparsable XML, an install failure, a timeout (15
+minutes), a missing engine (testthat, pkgbuild, jsonlite, xml2 or R), or a package that overrides
+the reporter. <code>incomplete</code> is never a pass. A failing test in this run is reported in counts
+only; the <code>check</code> stage owns the failure.</p>
+<div class="admonition note">
+<p class="admonition-title">Why <code>NOT_CRAN</code> matters</p>
+<p>rforge itself never sets <code>NOT_CRAN</code>, so its other stages inherit whatever your shell has,
+and <code>devtools::check()</code> forces <code>NOT_CRAN = "true"</code>. A shell with <code>NOT_CRAN=true</code> (common in
+<code>.Renviron</code>) runs tests in "local" mode, the mode CRAN does not use. This stage removes
+<code>NOT_CRAN</code> and <code>CI</code> from its child process, so your shell does not change its result.</p>
+</div>
+<div class="admonition warning">
+<p class="admonition-title">Elapsed time is local, not CRAN's</p>
+<p>medfit's CRAN-mode run took about 8 s locally, while the check took 780 to 803 s on
+CRAN's Intel macOS builders. Local time says little about the builders, and builder speed
+is not reproducible locally.</p>
+</div>
+<p>The stage runs your tests once more, which can be slow (15-minute timeout); skip it with
+<code>--no-cran-tests</code>. It executes package code, so the orchestrator only recommends it. For
+direct use: <code>python3 -m lib.rcmd --kind cran-tests --path &lt;path&gt;</code>.</p>
 <h2 id="rsubmit-github-pre-release-cran-submit-handoff"><code>r:submit</code> — GitHub pre-release + CRAN submit handoff<a class="headerlink" href="#rsubmit-github-pre-release-cran-submit-handoff" title="Permanent link">&para;</a></h2>
 <p>Wraps the <em>moment of submission</em>: it gates on <code>cran-prep</code>, builds the exact tarball, cuts a
 GitHub <strong>pre-release</strong> of it (not "Latest"), and prints the CRAN submit checklist. A second
@@ -4257,10 +4567,10 @@ that line and stops. The two channels — passive GitHub pre-release vs. active 
 </tr>
 </tbody>
 </table>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>/rforge:r:submit<span class="w">                 </span><span class="c1"># gate → build → GitHub pre-release → print CRAN checklist</span>
-</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>/rforge:r:submit<span class="w"> </span>--dry-run<span class="w">       </span><span class="c1"># show tag/assets/checklist; touch nothing</span>
-</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>/rforge:r:submit<span class="w"> </span>--universe<span class="w">      </span><span class="c1"># also report the R-universe early-access build status</span>
-</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>/rforge:r:submit<span class="w"> </span>--promote<span class="w">       </span><span class="c1"># after CRAN accepts: flip pre-release → full release</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>/rforge:r:submit<span class="w">                 </span><span class="c1"># gate → build → GitHub pre-release → print CRAN checklist</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>/rforge:r:submit<span class="w"> </span>--dry-run<span class="w">       </span><span class="c1"># show tag/assets/checklist; touch nothing</span>
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>/rforge:r:submit<span class="w"> </span>--universe<span class="w">      </span><span class="c1"># also report the R-universe early-access build status</span>
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>/rforge:r:submit<span class="w"> </span>--promote<span class="w">       </span><span class="c1"># after CRAN accepts: flip pre-release → full release</span>
 </span></code></pre></div>
 <p><strong>Output / status:</strong> Phase 1 prints the "Ready to submit" checklist (pre-release cut, the
 CRAN submit line, confirm-via-email, and the <code>--promote</code> reminder). Phase 2 (<code>--promote</code>)
@@ -4349,6 +4659,10 @@ interfaces first — they set the contract the rest of the ecosystem depends on.
 <td>Network dispatch to R-hub; first run commits a workflow file</td>
 </tr>
 <tr>
+<td><code>r:macbuilder</code></td>
+<td>Uploads the package source to a public service (job directories are reachable by anyone who guesses the name); needs a preview and your explicit yes</td>
+</tr>
+<tr>
 <td><code>r:revdep</code></td>
 <td>Builds downstream packages (slow, side-effecting)</td>
 </tr>
@@ -4365,16 +4679,72 @@ build-on-push) and the active channel (CRAN submission) never share a trigger, s
 explicit" is structurally guaranteed.</p>
 <div class="admonition warning">
 <p class="admonition-title">Async dispatch is not verification</p>
-<p><code>r:winbuilder</code> and <code>r:rhub</code> return <code>🚀 dispatched</code> the instant they fire — that is <strong>not</strong>
+<p><code>r:winbuilder</code>, <code>r:rhub</code> and <code>r:macbuilder</code> return <code>🚀 dispatched</code> the instant they fire — that is <strong>not</strong>
 a pass. Results arrive out-of-band: win-builder by <strong>email</strong> (~30 min), R-hub in the
-repo's <strong>Actions tab</strong>. If the local gate is already green you need not wait for them to
+repo's <strong>Actions tab</strong>, the macOS builder at the <strong>result URL</strong> the command prints. If the local gate is already green you need not wait for them to
 proceed, but you must read the results before relying on multi-platform coverage.</p>
+</div>
+<h2 id="rcran-status-what-crans-checks-say-now"><code>r:cran-status</code> — what CRAN's checks say now<a class="headerlink" href="#rcran-status-what-crans-checks-say-now" title="Permanent link">&para;</a></h2>
+<p>After a submission is accepted (or any time CRAN re-checks), <code>r:cran-status</code> reads CRAN's own check
+pages for the package and tells you which flavors are red, on which OS and CPU, and what changed
+since your last look. It is a read: it never edits the package and never submits.</p>
+<table>
+<thead>
+<tr>
+<th>Headline</th>
+<th>Meaning</th>
+<th>Exit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CLEAN</code></td>
+<td>every flavor is OK at the current version</td>
+<td>0</td>
+</tr>
+<tr>
+<td><code>WARNINGS (n ...)</code></td>
+<td>WARN or NOTE rows only</td>
+<td>0</td>
+</tr>
+<tr>
+<td><code>PENDING (n flavors not rechecked)</code></td>
+<td>some flavors still report an older version; their stale status is shown but not counted as failing</td>
+<td>0</td>
+</tr>
+<tr>
+<td><code>FAILING</code></td>
+<td>at least one ERROR or FAIL row at the current version (with a baseline, exit 1 only for a regression)</td>
+<td>1</td>
+</tr>
+<tr>
+<td><code>INCOMPLETE</code></td>
+<td>a fetch or parse problem, or a baseline flavor vanished without CRAN retiring it</td>
+<td>2</td>
+</tr>
+<tr>
+<td><code>NOT-ON-CRAN</code></td>
+<td>no check page for that name</td>
+<td>3</td>
+</tr>
+</tbody>
+</table>
+<p>For a mac-only failure, the OS Info and CPU Info on each failing row tell you whether it is the
+arm64 or the x86_64 builder, and the slow-builder flag marks flavors whose check time is at least 4
+times the fastest of the same OS type. Reproduce with <code>r:rhub</code> or <code>r:winbuilder</code>.</p>
+<div class="admonition warning">
+<p class="admonition-title">A baseline never forgets a regression by accident</p>
+<p><code>--save-baseline</code> does not advance past a new or worsened failure. The regression keeps
+exiting 1 until you review it and run <code>--save-baseline --accept</code>.</p>
 </div>
 <h2 id="next-steps">Next steps<a class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../../tutorials/cran-submission-with-rforge/">CRAN submission with rforge</a> — the single-package submission walkthrough</li>
 <li><a href="../../tutorials/cran-release-prep/">CRAN release prep</a> — the ecosystem-level release workflow + submission ordering</li>
 <li><a href="../../tutorials/r-universe-early-access/">R-universe early-access</a> — ship binaries to users <em>while</em> CRAN reviews</li>
+<li><a href="../../tutorials/read-cran-check-results/">Read CRAN's check results</a> — <code>r:cran-status</code>: which flavors are red, on which OS and CPU</li>
+<li><a href="../../tutorials/macbuilder-safely/">Check on the macOS builder</a> — <code>r:macbuilder</code>: preview, confirm, submit</li>
+<li><a href="../announce/">Release announcements</a> — <code>announce</code>: draft release posts and check every claim against the tag</li>
 </ul>
 <p>Engine details: <a href="../../reference/rcmd/"><code>rcmd</code></a>, <a href="../../reference/cranlint/"><code>cranlint</code></a>,
 <a href="../../reference/ghrelease/"><code>ghrelease</code></a> and <a href="../../reference/runiverse/"><code>runiverse</code></a> references;
@@ -4431,13 +4801,13 @@ terse flag list in the <a href="../../commands/">commands reference</a>.</p>
         
         
           
-          <a href="../website/" class="md-footer__link md-footer__link--next" aria-label="Next: Website (r:site)">
+          <a href="../announce/" class="md-footer__link md-footer__link--next" aria-label="Next: Release announcements (announce)">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Website (r:site)
+                Release announcements (announce)
               </div>
             </div>
             <div class="md-footer__button md-icon">

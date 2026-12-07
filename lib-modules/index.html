@@ -1467,6 +1467,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../tutorials/read-cran-check-results/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Read CRAN's check results (r:cran-status)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/macbuilder-safely/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    macOS builder (r:macbuilder)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../tutorials/r-universe-early-access/" class="md-nav__link">
         
   
@@ -2047,6 +2103,34 @@
     
   
     CRAN submission
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/announce/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release announcements (announce)
   
 
     
@@ -3048,6 +3132,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../reference/cranstatus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cranstatus
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../reference/s7review/" class="md-nav__link">
         
   
@@ -3976,7 +4088,7 @@
 <div class="admonition tip">
 <p class="admonition-title">TL;DR (30 seconds)</p>
 <ul>
-<li><strong>What:</strong> Pure-Python analysis modules (<code>discovery</code>, <code>deps</code>, <code>status</code>, <code>init</code>, <code>cranlint</code>, <code>deps_sync</code>, <code>ghrelease</code>, <code>runiverse</code>, <code>s7review</code>, <code>changed</code>, <code>scaffold</code>, <code>sitelint</code>, <code>tidyaudit</code>, <code>rstatus</code>, <code>docaudit</code>, <code>announce</code>) — no Node, and no R except the opt-in <code>docaudit --run-examples</code> replay — plus <code>rcmd</code> (v2.2.0), the R dev-cycle/quality/CRAN-submission runner behind the <code>r:</code> commands.</li>
+<li><strong>What:</strong> Pure-Python analysis modules (<code>discovery</code>, <code>deps</code>, <code>status</code>, <code>init</code>, <code>cranlint</code>, <code>deps_sync</code>, <code>ghrelease</code>, <code>runiverse</code>, <code>s7review</code>, <code>changed</code>, <code>scaffold</code>, <code>sitelint</code>, <code>tidyaudit</code>, <code>rstatus</code>, <code>docaudit</code>, <code>announce</code>, <code>cranstatus</code>) — no Node, and no R except the opt-in <code>docaudit --run-examples</code> replay — plus <code>rcmd</code> (v2.2.0), the R dev-cycle/quality/CRAN-submission runner behind the <code>r:</code> commands.</li>
 <li><strong>Why:</strong> No MCP server, no Node, no external deps — just <code>python3 -m lib.&lt;module&gt;</code>, fast and scriptable.</li>
 <li><strong>How:</strong> Each takes <code>--path</code> and <code>--format text|json</code>; importable as a Python API too.</li>
 <li><strong>Next:</strong> <a href="../reference/discovery/">Reference API docs</a> for signatures, or <a href="../architecture/#path-b-lib-modules">Architecture</a> for fit.</li>
@@ -4099,6 +4211,11 @@ ecosystem health, or initialize per-user state.</p>
 <td><code>lib/announce.py</code></td>
 <td><code>check</code>, <code>main</code> (release-announcement accuracy gate: version, exports, new-since, numbers, citation, install, length, style, optional network)</td>
 <td>backs <code>/rforge:announce</code>; CLI <code>python3 -m lib.announce check &lt;posts.md&gt; --repo P --tag vX.Y.Z [--prev-tag T] [--run] [--network] [--format json\|text]</code></td>
+</tr>
+<tr>
+<td><code>lib/cranstatus.py</code></td>
+<td><code>fetch_status</code>, <code>render_text</code>, <code>headline_text</code>, <code>main</code> (CRAN check status: flavors joined to OS and CPU, failure classes, baseline diff; stdlib, network read, writes only the <code>--save-baseline</code> snapshot)</td>
+<td>backs <code>/rforge:r:cran-status</code>; CLI <code>python3 -m lib.cranstatus --package P [--baseline] [--save-baseline [--accept]]</code></td>
 </tr>
 </tbody>
 </table>

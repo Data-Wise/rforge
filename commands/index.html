@@ -1467,6 +1467,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../tutorials/read-cran-check-results/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Read CRAN's check results (r:cran-status)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/macbuilder-safely/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    macOS builder (r:macbuilder)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../tutorials/r-universe-early-access/" class="md-nav__link">
         
   
@@ -2314,6 +2370,28 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#rforgercran-status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        /rforge:r:cran-status
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rforgermacbuilder" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        /rforge:r:macbuilder
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2844,6 +2922,34 @@
     
   
     CRAN submission
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/announce/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release announcements (announce)
   
 
     
@@ -3522,6 +3628,34 @@
     
   
     announce
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/cranstatus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cranstatus
   
 
     
@@ -4723,6 +4857,28 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#rforgercran-status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        /rforge:r:cran-status
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rforgermacbuilder" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        /rforge:r:macbuilder
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -4970,7 +5126,7 @@
 <li><strong>Next:</strong> <a href="../REFCARD/">REFCARD</a> for the at-a-glance summary.</li>
 </ul>
 </div>
-<p>Complete reference for all <strong>45</strong> RForge commands. Commands are organized by category with usage examples and parameter details.</p>
+<p>Complete reference for all <strong>47</strong> RForge commands. Commands are organized by category with usage examples and parameter details.</p>
 <h2 id="jump-to-a-command">Jump to a command<a class="headerlink" href="#jump-to-a-command" title="Permanent link">&para;</a></h2>
 <p>Pick the family, then the command. Each family starts with a one-line TL;DR.</p>
 <table>
@@ -5015,7 +5171,7 @@
 </tr>
 <tr>
 <td><a href="#cran-submission">CRAN Submission</a></td>
-<td><a href="#rforgerrevdep"><code>r:revdep</code></a> · <a href="#rforgergoodpractice"><code>r:goodpractice</code></a> · <a href="#rforgerwinbuilder"><code>r:winbuilder</code></a> · <a href="#rforgerrhub"><code>r:rhub</code></a> · <a href="#rforgercran-prep"><code>r:cran-prep</code></a> · <a href="#rforgersubmit"><code>r:submit</code></a></td>
+<td><a href="#rforgerrevdep"><code>r:revdep</code></a> · <a href="#rforgergoodpractice"><code>r:goodpractice</code></a> · <a href="#rforgerwinbuilder"><code>r:winbuilder</code></a> · <a href="#rforgerrhub"><code>r:rhub</code></a> · <a href="#rforgercran-prep"><code>r:cran-prep</code></a> · <a href="#rforgersubmit"><code>r:submit</code></a> · <a href="#rforgercran-status"><code>r:cran-status</code></a> · <a href="#rforgermacbuilder"><code>r:macbuilder</code></a></td>
 </tr>
 <tr>
 <td><a href="#r-authoring">R Authoring</a></td>
@@ -5034,7 +5190,7 @@
 <li><a href="#health-checks">Health Checks</a> (2 commands)</li>
 <li><a href="#r-development-cycle">R Development Cycle</a> (8 commands)</li>
 <li><a href="#r-quality">R Quality</a> (6 commands)</li>
-<li><a href="#cran-submission">CRAN Submission</a> (6 commands)</li>
+<li><a href="#cran-submission">CRAN Submission</a> (8 commands)</li>
 <li><a href="#r-authoring">R Authoring</a> (5 commands)</li>
 </ul>
 <hr />
@@ -6470,7 +6626,7 @@ workflow scan is best effort.</p>
 <h3 id="rforgercran-prep">/rforge:r:cran-prep<a class="headerlink" href="#rforgercran-prep" title="Permanent link">&para;</a></h3>
 <p>Per-package CRAN-readiness gate — runs the full pre-submission sequence and generates <code>cran-comments.md</code>.</p>
 <p><strong>Usage:</strong></p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-74-1"><a id="__codelineno-74-1" name="__codelineno-74-1" href="#__codelineno-74-1"></a>/rforge:r:cran-prep<span class="w"> </span><span class="o">[</span>package<span class="o">]</span><span class="w"> </span><span class="o">[</span>--incoming<span class="o">]</span><span class="w"> </span><span class="o">[</span>--goodpractice<span class="o">]</span><span class="w"> </span><span class="o">[</span>--multi-platform<span class="o">]</span><span class="w"> </span><span class="o">[</span>--no-revdep<span class="o">]</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-74-1"><a id="__codelineno-74-1" name="__codelineno-74-1" href="#__codelineno-74-1"></a>/rforge:r:cran-prep<span class="w"> </span><span class="o">[</span>package<span class="o">]</span><span class="w"> </span><span class="o">[</span>--incoming<span class="o">]</span><span class="w"> </span><span class="o">[</span>--goodpractice<span class="o">]</span><span class="w"> </span><span class="o">[</span>--multi-platform<span class="o">]</span><span class="w"> </span><span class="o">[</span>--no-revdep<span class="o">]</span><span class="w"> </span><span class="o">[</span>--no-cran-tests<span class="o">]</span>
 </span></code></pre></div>
 <p><strong>Parameters:</strong></p>
 <table>
@@ -6507,6 +6663,11 @@ workflow scan is best effort.</p>
 <td>optional</td>
 <td>Skip the reverse-dependency check (default: false)</td>
 </tr>
+<tr>
+<td><code>--no-cran-tests</code></td>
+<td>optional</td>
+<td>Skip the advisory CRAN-mode test report, which runs the package tests once more (default: false)</td>
+</tr>
 </tbody>
 </table>
 <p><strong>Examples:</strong></p>
@@ -6523,6 +6684,9 @@ workflow scan is best effort.</p>
 </span><span id="__span-75-9"><a id="__codelineno-75-9" name="__codelineno-75-9" href="#__codelineno-75-9"></a>
 </span><span id="__span-75-10"><a id="__codelineno-75-10" name="__codelineno-75-10" href="#__codelineno-75-10"></a><span class="c1"># Skip revdep (e.g., first CRAN submission with no dependents)</span>
 </span><span id="__span-75-11"><a id="__codelineno-75-11" name="__codelineno-75-11" href="#__codelineno-75-11"></a>/rforge:r:cran-prep<span class="w"> </span>--no-revdep
+</span><span id="__span-75-12"><a id="__codelineno-75-12" name="__codelineno-75-12" href="#__codelineno-75-12"></a>
+</span><span id="__span-75-13"><a id="__codelineno-75-13" name="__codelineno-75-13" href="#__codelineno-75-13"></a><span class="c1"># Skip the CRAN-mode test report (it runs the package tests once more)</span>
+</span><span id="__span-75-14"><a id="__codelineno-75-14" name="__codelineno-75-14" href="#__codelineno-75-14"></a>/rforge:r:cran-prep<span class="w"> </span>--no-cran-tests
 </span></code></pre></div>
 </details>
 <p><strong>Executes:</strong></p>
@@ -6532,6 +6696,7 @@ workflow scan is best effort.</p>
 <li><strong>Strict passes run by default</strong> (v2.3.0): <code>check (noSuggests)</code> + <code>check (suggests-only)</code>, each with <code>--run-donttest</code>. A strict <strong>ERROR blocks the <code>ready</code> verdict</strong> (catches the medfit-class Suggests misuse). Plus a Tier 1b PDF-manual check (warns, never blocks if no LaTeX).</li>
 <li><strong>Tarball check</strong> (v2.17.0): <code>devtools::build()</code> → inspect tarball contents → <code>rcmdcheck::rcmdcheck(tarball, --as-cran)</code>. Catches vignette/build leaks and <code>VignetteBuilder</code> misconfiguration that a source-tree check hides. <strong>Errors/warnings/real NOTEs block <code>ready</code>.</strong></li>
 <li><strong>Tier 4 (advisory, NEVER blocks <code>ready</code>)</strong> — stages backed by <code>lib/cranlint.py</code> and <code>lib/sitelint.py</code> (pure Python, no R): <code>description</code> (DESCRIPTION incoming nits), <code>build-hygiene</code> (planning/dev docs and tarball build artifacts that would ship), <code>docs-consistency</code> (lightweight advisory), <code>test_config</code>, <code>site-leaks</code>. Build-hygiene findings still block indirectly via the matching real R CMD check NOTE once R runs.</li>
+<li><strong>CRAN-mode test report</strong> (#163, advisory, NEVER blocks <code>ready</code>): the <code>cran-tests</code> stage runs after <code>locale-emul</code> and before <code>revdep</code>. It builds the tarball, installs it to a temporary library and runs <code>tests/testthat.R</code> with <code>NOT_CRAN</code> and <code>CI</code> removed, then reports files present, run and filtered out, tests skipped and local elapsed time. A filtered-out file, an all-skipped file, no file run, or a <code>tests/testthat.R</code> that never calls <code>test_check()</code> gives <code>warn</code>. A missing engine, install failure, timeout (15 minutes), bad XML or an overridden reporter is <code>incomplete</code>, never a pass. Skip it with <code>--no-cran-tests</code>.</li>
 <li>Generates <code>cran-comments.md</code> with a <code>ready</code> / <code>warn</code> / <code>blocked</code> verdict</li>
 <li>Returns a stage-by-stage status table; lists blockers that must be fixed before submission</li>
 <li>Composes with <code>/rforge:release</code> (this = single-package gate; release = cross-package submission ordering)</li>
@@ -6616,6 +6781,132 @@ prints the manual <code>gh</code> recipe instead of failing. Backed by <code>lib
 <code>lib/runiverse.py</code> (R-universe status).</p>
 <p><strong>Related commands:</strong> <code>/rforge:r:cran-prep</code> (upstream gate), <code>/rforge:r:build</code> (the tarball), <code>/rforge:release</code></p>
 <hr />
+<h3 id="rforgercran-status">/rforge:r:cran-status<a class="headerlink" href="#rforgercran-status" title="Permanent link">&para;</a></h3>
+<p>Read CRAN's check results for a package, join each flavor to its OS and CPU, classify failures, and diff against a
+saved baseline. Network read only: it never writes to the package repo and never submits anything.</p>
+<p><strong>Usage:</strong></p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-77-1"><a id="__codelineno-77-1" name="__codelineno-77-1" href="#__codelineno-77-1"></a>/rforge:r:cran-status<span class="w"> </span><span class="o">[</span>--package<span class="w"> </span>NAME<span class="o">]</span><span class="w"> </span><span class="o">[</span>--path<span class="w"> </span>DIR<span class="o">]</span><span class="w"> </span><span class="o">[</span>--baseline<span class="w"> </span><span class="o">[</span>FILE<span class="o">]]</span><span class="w"> </span><span class="o">[</span>--save-baseline<span class="w"> </span><span class="o">[</span>--accept<span class="o">]]</span><span class="w"> </span><span class="o">[</span>--fail-on<span class="w"> </span>error<span class="p">|</span>none<span class="o">]</span><span class="w"> </span><span class="o">[</span>--format<span class="w"> </span>text<span class="p">|</span>json<span class="o">]</span>
+</span></code></pre></div>
+<p><strong>Parameters:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Required</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--package</code></td>
+<td>no</td>
+<td>CRAN package name (default: <code>Package</code> in <code>DESCRIPTION</code> at <code>--path</code>)</td>
+</tr>
+<tr>
+<td><code>--path</code></td>
+<td>no</td>
+<td>Package root holding <code>DESCRIPTION</code> (default: current directory)</td>
+</tr>
+<tr>
+<td><code>--baseline</code></td>
+<td>no</td>
+<td>Diff against a saved snapshot; give a <code>FILE</code>, or the bare flag for <code>~/.rforge/cran-status/&lt;package&gt;.json</code></td>
+</tr>
+<tr>
+<td><code>--save-baseline</code></td>
+<td>no</td>
+<td>Write the current snapshot after a complete run (the only write); never after INCOMPLETE or NOT-ON-CRAN, never past a regression</td>
+</tr>
+<tr>
+<td><code>--accept</code></td>
+<td>no</td>
+<td>With <code>--save-baseline</code>, advance the baseline past a regression</td>
+</tr>
+<tr>
+<td><code>--fail-on</code></td>
+<td>no</td>
+<td><code>error</code> (default) exits 1 on failing rows or a regression; <code>none</code> never exits 1 (2 and 3 still apply)</td>
+</tr>
+<tr>
+<td><code>--format</code></td>
+<td>no</td>
+<td><code>text</code> (default) or <code>json</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Examples:</strong></p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-78-1"><a id="__codelineno-78-1" name="__codelineno-78-1" href="#__codelineno-78-1"></a><span class="c1"># What is red on CRAN right now, and on which OS and CPU?</span>
+</span><span id="__span-78-2"><a id="__codelineno-78-2" name="__codelineno-78-2" href="#__codelineno-78-2"></a>/rforge:r:cran-status<span class="w"> </span>--package<span class="w"> </span>medfit
+</span><span id="__span-78-3"><a id="__codelineno-78-3" name="__codelineno-78-3" href="#__codelineno-78-3"></a>
+</span><span id="__span-78-4"><a id="__codelineno-78-4" name="__codelineno-78-4" href="#__codelineno-78-4"></a><span class="c1"># Poll: diff against the last snapshot, then remember this one</span>
+</span><span id="__span-78-5"><a id="__codelineno-78-5" name="__codelineno-78-5" href="#__codelineno-78-5"></a>/rforge:r:cran-status<span class="w"> </span>--package<span class="w"> </span>medfit<span class="w"> </span>--baseline<span class="w"> </span>--save-baseline
+</span><span id="__span-78-6"><a id="__codelineno-78-6" name="__codelineno-78-6" href="#__codelineno-78-6"></a>
+</span><span id="__span-78-7"><a id="__codelineno-78-7" name="__codelineno-78-7" href="#__codelineno-78-7"></a><span class="c1"># A regression keeps exiting 1 until you accept it</span>
+</span><span id="__span-78-8"><a id="__codelineno-78-8" name="__codelineno-78-8" href="#__codelineno-78-8"></a>/rforge:r:cran-status<span class="w"> </span>--package<span class="w"> </span>medfit<span class="w"> </span>--baseline<span class="w"> </span>--save-baseline<span class="w"> </span>--accept
+</span></code></pre></div>
+<p><strong>Executes:</strong></p>
+<ul>
+<li>Two requests: the package's <code>check_results_&lt;pkg&gt;.html</code> and CRAN's <code>check_flavors.html</code> (generic <code>User-Agent</code>)</li>
+<li>Headline <code>INCOMPLETE &gt; NOT-ON-CRAN &gt; FAILING &gt; PENDING &gt; WARNINGS &gt; CLEAN</code>; counts line <code>failing / warning / pending / ok</code></li>
+<li>Failing rows first, each with OS Info, CPU Info, failure class (<code>tests</code>, <code>install</code>, <code>examples</code>, <code>vignettes</code>, <code>other</code>, <code>unclassified</code>) and a slow-builder flag</li>
+<li>Exit codes: <code>0</code> clean or no regression, <code>1</code> failing (no baseline) or regression, <code>2</code> incomplete, <code>3</code> not on CRAN</li>
+</ul>
+<p><strong>CLI:</strong> <code>python3 -m lib.cranstatus [--package NAME] [--baseline [FILE]] [--save-baseline [--accept]] [--format text|json]</code></p>
+<p><strong>Related commands:</strong> <code>/rforge:r:check</code>, <code>/rforge:r:rhub</code>, <code>/rforge:r:winbuilder</code>, <code>/rforge:r:submit</code></p>
+<hr />
+<h3 id="rforgermacbuilder">/rforge:r:macbuilder<a class="headerlink" href="#rforgermacbuilder" title="Permanent link">&para;</a></h3>
+<p>Submit the package to CRAN's macOS builder after a preview and an explicit confirmation. Network and upload: it sends
+the package source to a public service, so it never runs without your yes.</p>
+<p><strong>Usage:</strong></p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-79-1"><a id="__codelineno-79-1" name="__codelineno-79-1" href="#__codelineno-79-1"></a>/rforge:r:macbuilder<span class="w"> </span><span class="o">[</span>package<span class="o">]</span><span class="w"> </span><span class="o">[</span>--release<span class="w"> </span><span class="p">|</span><span class="w"> </span>--devel<span class="o">]</span>
+</span></code></pre></div>
+<p><strong>Parameters:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Required</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>package</code></td>
+<td>no</td>
+<td>Package directory (default: current directory; must be a directory, not a <code>.tar.gz</code>)</td>
+</tr>
+<tr>
+<td><code>--release</code></td>
+<td>no</td>
+<td>Submit to the R-release builder (the default)</td>
+</tr>
+<tr>
+<td><code>--devel</code></td>
+<td>no</td>
+<td>Submit to the R-devel builder; mutually exclusive with <code>--release</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Examples:</strong></p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-80-1"><a id="__codelineno-80-1" name="__codelineno-80-1" href="#__codelineno-80-1"></a><span class="c1"># Preview, confirm, then submit to the R-release builder</span>
+</span><span id="__span-80-2"><a id="__codelineno-80-2" name="__codelineno-80-2" href="#__codelineno-80-2"></a>/rforge:r:macbuilder
+</span><span id="__span-80-3"><a id="__codelineno-80-3" name="__codelineno-80-3" href="#__codelineno-80-3"></a>
+</span><span id="__span-80-4"><a id="__codelineno-80-4" name="__codelineno-80-4" href="#__codelineno-80-4"></a><span class="c1"># The same against R-devel</span>
+</span><span id="__span-80-5"><a id="__codelineno-80-5" name="__codelineno-80-5" href="#__codelineno-80-5"></a>/rforge:r:macbuilder<span class="w"> </span>--devel
+</span></code></pre></div>
+<p><strong>Executes:</strong></p>
+<ul>
+<li>Preview: <code>python3 -m lib.rcmd --kind macbuilder-preview --path &lt;P&gt;</code> builds the tarball once and prints the package, version, maintainer, member listing and a manifest digest (read-only except a temporary tarball)</li>
+<li>Confirmation: Claude shows the preview and the public-exposure notice, then asks for an explicit yes naming package, version and maintainer; there is no bypass flag</li>
+<li>Submit: <code>python3 -m lib.rcmd --kind macbuilder --path &lt;P&gt; --mac-flavor &lt;release|devel&gt; --approved-digest &lt;D&gt;</code> re-checks the tarball about to be uploaded against the previewed digest at the moment of upload and refuses on any difference; nothing is sent in that case</li>
+<li>Result: status <code>dispatched</code> only when the upload happened and a <code>https://mac.r-project.org/</code> URL came back; the URL is printed first, never hidden</li>
+<li>The builder exposes uploaded files to anyone who knows or guesses the job directory; the manual is built too, so LaTeX is required</li>
+<li>Needs <code>devtools</code>, <code>httr2</code> and <code>jsonlite</code>; a missing one reports a warning with the install hint</li>
+<li>V1 does not poll or classify the result: a pass is weak evidence for older macOS, so run <code>/rforge:r:cran-status</code> to see which OS and CPU CRAN's failing flavors use, and read the OS the builder's own log reports</li>
+</ul>
+<p><strong>CLI:</strong> <code>python3 -m lib.rcmd --kind macbuilder-preview|macbuilder --path P [--mac-flavor release|devel] [--approved-digest D]</code></p>
+<p><strong>Related commands:</strong> <code>/rforge:r:cran-status</code>, <code>/rforge:r:winbuilder</code>, <code>/rforge:r:rhub</code>, <code>/rforge:r:cran-prep</code></p>
+<hr />
 <h2 id="r-authoring">R Authoring<a class="headerlink" href="#r-authoring" title="Permanent link">&para;</a></h2>
 <div class="admonition tip">
 <p class="admonition-title">TL;DR</p>
@@ -6625,7 +6916,7 @@ prints the manual <code>gh</code> recipe instead of failing. Backed by <code>lib
 <h3 id="rforgeruse-test">/rforge:r:use-test<a class="headerlink" href="#rforgeruse-test" title="Permanent link">&para;</a></h3>
 <p>Scaffold <code>tests/testthat/test-&lt;function&gt;.R</code> for an existing function and draft a <code>test_that()</code> block per branch — happy path, one per <code>stop()</code>, one per constrained <code>@param</code>. <strong>No oracle:</strong> assertions are emitted as <code># TODO</code> (the engine never invents expected values).</p>
 <p><strong>Usage:</strong></p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-77-1"><a id="__codelineno-77-1" name="__codelineno-77-1" href="#__codelineno-77-1"></a>/rforge:r:use-test<span class="w"> </span>&lt;<span class="k">function</span>&gt;<span class="w"> </span><span class="o">[</span>--write<span class="o">]</span><span class="w"> </span><span class="o">[</span>--force<span class="o">]</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-81-1"><a id="__codelineno-81-1" name="__codelineno-81-1" href="#__codelineno-81-1"></a>/rforge:r:use-test<span class="w"> </span>&lt;<span class="k">function</span>&gt;<span class="w"> </span><span class="o">[</span>--write<span class="o">]</span><span class="w"> </span><span class="o">[</span>--force<span class="o">]</span>
 </span></code></pre></div>
 <p><strong>Parameters:</strong></p>
 <ul>
@@ -6634,14 +6925,14 @@ prints the manual <code>gh</code> recipe instead of failing. Backed by <code>lib
 <li><code>--force</code> (optional) - Overwrite an existing test file, diff shown first (default: false)</li>
 </ul>
 <p><strong>Examples:</strong></p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-78-1"><a id="__codelineno-78-1" name="__codelineno-78-1" href="#__codelineno-78-1"></a><span class="c1"># Dry-run: print the planned file, write nothing</span>
-</span><span id="__span-78-2"><a id="__codelineno-78-2" name="__codelineno-78-2" href="#__codelineno-78-2"></a>/rforge:r:use-test<span class="w"> </span>my_function
-</span><span id="__span-78-3"><a id="__codelineno-78-3" name="__codelineno-78-3" href="#__codelineno-78-3"></a>
-</span><span id="__span-78-4"><a id="__codelineno-78-4" name="__codelineno-78-4" href="#__codelineno-78-4"></a><span class="c1"># Apply: create the test file</span>
-</span><span id="__span-78-5"><a id="__codelineno-78-5" name="__codelineno-78-5" href="#__codelineno-78-5"></a>/rforge:r:use-test<span class="w"> </span>my_function<span class="w"> </span>--write
-</span><span id="__span-78-6"><a id="__codelineno-78-6" name="__codelineno-78-6" href="#__codelineno-78-6"></a>
-</span><span id="__span-78-7"><a id="__codelineno-78-7" name="__codelineno-78-7" href="#__codelineno-78-7"></a><span class="c1"># Overwrite an existing file</span>
-</span><span id="__span-78-8"><a id="__codelineno-78-8" name="__codelineno-78-8" href="#__codelineno-78-8"></a>/rforge:r:use-test<span class="w"> </span>my_function<span class="w"> </span>--write<span class="w"> </span>--force
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-82-1"><a id="__codelineno-82-1" name="__codelineno-82-1" href="#__codelineno-82-1"></a><span class="c1"># Dry-run: print the planned file, write nothing</span>
+</span><span id="__span-82-2"><a id="__codelineno-82-2" name="__codelineno-82-2" href="#__codelineno-82-2"></a>/rforge:r:use-test<span class="w"> </span>my_function
+</span><span id="__span-82-3"><a id="__codelineno-82-3" name="__codelineno-82-3" href="#__codelineno-82-3"></a>
+</span><span id="__span-82-4"><a id="__codelineno-82-4" name="__codelineno-82-4" href="#__codelineno-82-4"></a><span class="c1"># Apply: create the test file</span>
+</span><span id="__span-82-5"><a id="__codelineno-82-5" name="__codelineno-82-5" href="#__codelineno-82-5"></a>/rforge:r:use-test<span class="w"> </span>my_function<span class="w"> </span>--write
+</span><span id="__span-82-6"><a id="__codelineno-82-6" name="__codelineno-82-6" href="#__codelineno-82-6"></a>
+</span><span id="__span-82-7"><a id="__codelineno-82-7" name="__codelineno-82-7" href="#__codelineno-82-7"></a><span class="c1"># Overwrite an existing file</span>
+</span><span id="__span-82-8"><a id="__codelineno-82-8" name="__codelineno-82-8" href="#__codelineno-82-8"></a>/rforge:r:use-test<span class="w"> </span>my_function<span class="w"> </span>--write<span class="w"> </span>--force
 </span></code></pre></div>
 <p>After <code>--write</code>, fill each <code># TODO</code> with a real expected value verified against documented behavior, then run <code>/rforge:r:test</code>.</p>
 <p><strong>Related commands:</strong> <code>/rforge:r:test</code>, <code>/rforge:r:coverage</code>, <code>/rforge:r:document</code></p>
@@ -6649,7 +6940,7 @@ prints the manual <code>gh</code> recipe instead of failing. Backed by <code>lib
 <h3 id="rforgeruse-package">/rforge:r:use-package<a class="headerlink" href="#rforgeruse-package" title="Permanent link">&para;</a></h3>
 <p>Declare a single dependency for an existing package. The <code>Imports</code>-vs-<code>Suggests</code> decision reuses <code>lib/deps_sync.py</code>'s usage scan (unconditional <code>R/</code> use → <strong>Imports</strong>; tests/vignettes or guarded only → <strong>Suggests</strong>); the <code>DESCRIPTION</code> edit reuses the same DCF writer as <code>/rforge:r:deps-sync</code>. For an Imports dep, an <code>#' @importFrom &lt;pkg&gt; &lt;symbol&gt;</code> is inserted.</p>
 <p><strong>Usage:</strong></p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-79-1"><a id="__codelineno-79-1" name="__codelineno-79-1" href="#__codelineno-79-1"></a>/rforge:r:use-package<span class="w"> </span>&lt;package&gt;<span class="w"> </span><span class="o">[</span>--write<span class="o">]</span><span class="w"> </span><span class="o">[</span>--force<span class="o">]</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-83-1"><a id="__codelineno-83-1" name="__codelineno-83-1" href="#__codelineno-83-1"></a>/rforge:r:use-package<span class="w"> </span>&lt;package&gt;<span class="w"> </span><span class="o">[</span>--write<span class="o">]</span><span class="w"> </span><span class="o">[</span>--force<span class="o">]</span>
 </span></code></pre></div>
 <p><strong>Parameters:</strong></p>
 <ul>
@@ -6658,11 +6949,11 @@ prints the manual <code>gh</code> recipe instead of failing. Backed by <code>lib
 <li><code>--force</code> (optional) - Reserved for symmetry with the other <code>use-*</code> commands (default: false)</li>
 </ul>
 <p><strong>Examples:</strong></p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-80-1"><a id="__codelineno-80-1" name="__codelineno-80-1" href="#__codelineno-80-1"></a><span class="c1"># Dry-run: show the field decision + planned DESCRIPTION/@importFrom edits</span>
-</span><span id="__span-80-2"><a id="__codelineno-80-2" name="__codelineno-80-2" href="#__codelineno-80-2"></a>/rforge:r:use-package<span class="w"> </span>rlang
-</span><span id="__span-80-3"><a id="__codelineno-80-3" name="__codelineno-80-3" href="#__codelineno-80-3"></a>
-</span><span id="__span-80-4"><a id="__codelineno-80-4" name="__codelineno-80-4" href="#__codelineno-80-4"></a><span class="c1"># Apply: write DESCRIPTION + insert @importFrom</span>
-</span><span id="__span-80-5"><a id="__codelineno-80-5" name="__codelineno-80-5" href="#__codelineno-80-5"></a>/rforge:r:use-package<span class="w"> </span>rlang<span class="w"> </span>--write
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-84-1"><a id="__codelineno-84-1" name="__codelineno-84-1" href="#__codelineno-84-1"></a><span class="c1"># Dry-run: show the field decision + planned DESCRIPTION/@importFrom edits</span>
+</span><span id="__span-84-2"><a id="__codelineno-84-2" name="__codelineno-84-2" href="#__codelineno-84-2"></a>/rforge:r:use-package<span class="w"> </span>rlang
+</span><span id="__span-84-3"><a id="__codelineno-84-3" name="__codelineno-84-3" href="#__codelineno-84-3"></a>
+</span><span id="__span-84-4"><a id="__codelineno-84-4" name="__codelineno-84-4" href="#__codelineno-84-4"></a><span class="c1"># Apply: write DESCRIPTION + insert @importFrom</span>
+</span><span id="__span-84-5"><a id="__codelineno-84-5" name="__codelineno-84-5" href="#__codelineno-84-5"></a>/rforge:r:use-package<span class="w"> </span>rlang<span class="w"> </span>--write
 </span></code></pre></div>
 <p>The recommendation + reason is always surfaced so you can override it. After <code>--write</code> on an Imports dep, run <code>/rforge:r:document</code> to regenerate <code>NAMESPACE</code>.</p>
 <p><strong>Related commands:</strong> <code>/rforge:r:deps-sync</code> (reconcile all deps at once), <code>/rforge:r:document</code>, <code>/rforge:r:check --strict</code></p>
@@ -6670,7 +6961,7 @@ prints the manual <code>gh</code> recipe instead of failing. Backed by <code>lib
 <h3 id="rforgeruse-vignette">/rforge:r:use-vignette<a class="headerlink" href="#rforgeruse-vignette" title="Permanent link">&para;</a></h3>
 <p>Scaffold <code>vignettes/&lt;name&gt;.Rmd</code> for an existing package: a knitr skeleton (YAML index entry + engine) plus a drafted outline seeded from the package Title/Description. Section bodies are <code># TODO</code>.</p>
 <p><strong>Usage:</strong></p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-81-1"><a id="__codelineno-81-1" name="__codelineno-81-1" href="#__codelineno-81-1"></a>/rforge:r:use-vignette<span class="w"> </span>&lt;name&gt;<span class="w"> </span><span class="o">[</span>--article<span class="o">]</span><span class="w"> </span><span class="o">[</span>--write<span class="o">]</span><span class="w"> </span><span class="o">[</span>--force<span class="o">]</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-85-1"><a id="__codelineno-85-1" name="__codelineno-85-1" href="#__codelineno-85-1"></a>/rforge:r:use-vignette<span class="w"> </span>&lt;name&gt;<span class="w"> </span><span class="o">[</span>--article<span class="o">]</span><span class="w"> </span><span class="o">[</span>--write<span class="o">]</span><span class="w"> </span><span class="o">[</span>--force<span class="o">]</span>
 </span></code></pre></div>
 <p><strong>Parameters:</strong></p>
 <table>
@@ -6705,14 +6996,14 @@ prints the manual <code>gh</code> recipe instead of failing. Backed by <code>lib
 </tbody>
 </table>
 <p><strong>Examples:</strong></p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-82-1"><a id="__codelineno-82-1" name="__codelineno-82-1" href="#__codelineno-82-1"></a><span class="c1"># Dry-run: print the planned .Rmd, write nothing</span>
-</span><span id="__span-82-2"><a id="__codelineno-82-2" name="__codelineno-82-2" href="#__codelineno-82-2"></a>/rforge:r:use-vignette<span class="w"> </span>intro
-</span><span id="__span-82-3"><a id="__codelineno-82-3" name="__codelineno-82-3" href="#__codelineno-82-3"></a>
-</span><span id="__span-82-4"><a id="__codelineno-82-4" name="__codelineno-82-4" href="#__codelineno-82-4"></a><span class="c1"># Apply: write the .Rmd, then register the builder</span>
-</span><span id="__span-82-5"><a id="__codelineno-82-5" name="__codelineno-82-5" href="#__codelineno-82-5"></a>/rforge:r:use-vignette<span class="w"> </span>intro<span class="w"> </span>--write
-</span><span id="__span-82-6"><a id="__codelineno-82-6" name="__codelineno-82-6" href="#__codelineno-82-6"></a>
-</span><span id="__span-82-7"><a id="__codelineno-82-7" name="__codelineno-82-7" href="#__codelineno-82-7"></a><span class="c1"># Create a pkgdown-only article instead</span>
-</span><span id="__span-82-8"><a id="__codelineno-82-8" name="__codelineno-82-8" href="#__codelineno-82-8"></a>/rforge:r:use-vignette<span class="w"> </span>advanced<span class="w"> </span>--article<span class="w"> </span>--write
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-86-1"><a id="__codelineno-86-1" name="__codelineno-86-1" href="#__codelineno-86-1"></a><span class="c1"># Dry-run: print the planned .Rmd, write nothing</span>
+</span><span id="__span-86-2"><a id="__codelineno-86-2" name="__codelineno-86-2" href="#__codelineno-86-2"></a>/rforge:r:use-vignette<span class="w"> </span>intro
+</span><span id="__span-86-3"><a id="__codelineno-86-3" name="__codelineno-86-3" href="#__codelineno-86-3"></a>
+</span><span id="__span-86-4"><a id="__codelineno-86-4" name="__codelineno-86-4" href="#__codelineno-86-4"></a><span class="c1"># Apply: write the .Rmd, then register the builder</span>
+</span><span id="__span-86-5"><a id="__codelineno-86-5" name="__codelineno-86-5" href="#__codelineno-86-5"></a>/rforge:r:use-vignette<span class="w"> </span>intro<span class="w"> </span>--write
+</span><span id="__span-86-6"><a id="__codelineno-86-6" name="__codelineno-86-6" href="#__codelineno-86-6"></a>
+</span><span id="__span-86-7"><a id="__codelineno-86-7" name="__codelineno-86-7" href="#__codelineno-86-7"></a><span class="c1"># Create a pkgdown-only article instead</span>
+</span><span id="__span-86-8"><a id="__codelineno-86-8" name="__codelineno-86-8" href="#__codelineno-86-8"></a>/rforge:r:use-vignette<span class="w"> </span>advanced<span class="w"> </span>--article<span class="w"> </span>--write
 </span></code></pre></div>
 <p>If <code>usethis</code> is absent, a manual <code>usethis::use_vignette()</code> recipe is printed (non-fatal — the <code>.Rmd</code> is still written).</p>
 <p><strong>Related commands:</strong> <code>/rforge:r:site</code> (build vignettes → articles), <code>/rforge:r:check</code></p>
@@ -6720,7 +7011,7 @@ prints the manual <code>gh</code> recipe instead of failing. Backed by <code>lib
 <h3 id="rforgeruse-data">/rforge:r:use-data<a class="headerlink" href="#rforgeruse-data" title="Permanent link">&para;</a></h3>
 <p>Document a package dataset for an existing package: appends a roxygen doc stub to <code>R/data.R</code> (<code>@title</code>, <code>@format</code> with a <code>\describe{}</code> skeleton, <code>@source</code>, and the trailing <code>"&lt;name&gt;"</code> documented-data idiom) and patches <code>DESCRIPTION</code> (<code>LazyData: true</code> / <code>Depends: R (&gt;= 2.10)</code>). Never fabricates the <code>.rda</code> — emits a <code>usethis::use_data(&lt;name&gt;)</code> reminder. DESCRIPTION edits preserve existing version constraints.</p>
 <p><strong>Usage:</strong></p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-83-1"><a id="__codelineno-83-1" name="__codelineno-83-1" href="#__codelineno-83-1"></a>/rforge:r:use-data<span class="w"> </span>&lt;name&gt;<span class="w"> </span><span class="o">[</span>--write<span class="o">]</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-87-1"><a id="__codelineno-87-1" name="__codelineno-87-1" href="#__codelineno-87-1"></a>/rforge:r:use-data<span class="w"> </span>&lt;name&gt;<span class="w"> </span><span class="o">[</span>--write<span class="o">]</span>
 </span></code></pre></div>
 <p><strong>Parameters:</strong></p>
 <ul>
@@ -6728,11 +7019,11 @@ prints the manual <code>gh</code> recipe instead of failing. Backed by <code>lib
 <li><code>--write</code> (optional) - Apply the plan: append to <code>R/data.R</code> (create if absent) + patch DESCRIPTION. Default is dry-run (default: false)</li>
 </ul>
 <p><strong>Examples:</strong></p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-84-1"><a id="__codelineno-84-1" name="__codelineno-84-1" href="#__codelineno-84-1"></a><span class="c1"># Dry-run: print the planned roxygen block + DESCRIPTION delta</span>
-</span><span id="__span-84-2"><a id="__codelineno-84-2" name="__codelineno-84-2" href="#__codelineno-84-2"></a>/rforge:r:use-data<span class="w"> </span>mydata
-</span><span id="__span-84-3"><a id="__codelineno-84-3" name="__codelineno-84-3" href="#__codelineno-84-3"></a>
-</span><span id="__span-84-4"><a id="__codelineno-84-4" name="__codelineno-84-4" href="#__codelineno-84-4"></a><span class="c1"># Apply: append the doc + patch DESCRIPTION</span>
-</span><span id="__span-84-5"><a id="__codelineno-84-5" name="__codelineno-84-5" href="#__codelineno-84-5"></a>/rforge:r:use-data<span class="w"> </span>mydata<span class="w"> </span>--write
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-88-1"><a id="__codelineno-88-1" name="__codelineno-88-1" href="#__codelineno-88-1"></a><span class="c1"># Dry-run: print the planned roxygen block + DESCRIPTION delta</span>
+</span><span id="__span-88-2"><a id="__codelineno-88-2" name="__codelineno-88-2" href="#__codelineno-88-2"></a>/rforge:r:use-data<span class="w"> </span>mydata
+</span><span id="__span-88-3"><a id="__codelineno-88-3" name="__codelineno-88-3" href="#__codelineno-88-3"></a>
+</span><span id="__span-88-4"><a id="__codelineno-88-4" name="__codelineno-88-4" href="#__codelineno-88-4"></a><span class="c1"># Apply: append the doc + patch DESCRIPTION</span>
+</span><span id="__span-88-5"><a id="__codelineno-88-5" name="__codelineno-88-5" href="#__codelineno-88-5"></a>/rforge:r:use-data<span class="w"> </span>mydata<span class="w"> </span>--write
 </span></code></pre></div>
 <p>A collision guard skips appending if <code>R/data.R</code> already documents the same <code>\name</code> (warns, no duplicate).</p>
 <p><strong>Related commands:</strong> <code>/rforge:r:document</code> (regenerate the Rd), <code>/rforge:r:check</code></p>
@@ -6740,7 +7031,7 @@ prints the manual <code>gh</code> recipe instead of failing. Backed by <code>lib
 <h3 id="rforgeruse-citation">/rforge:r:use-citation<a class="headerlink" href="#rforgeruse-citation" title="Permanent link">&para;</a></h3>
 <p>Scaffold <code>inst/CITATION</code> from <code>DESCRIPTION</code>: parses <code>Title</code>, <code>Authors@R</code> (or fallback <code>Author</code>), and <code>Version</code>, and renders a <code>bibentry(bibtype = "Manual", ...)</code> using the package's own <code>person()</code> calls. The year comes from <code>Date:</code> if present, else a <code>&lt;YEAR&gt;</code> TODO — never a wall-clock date (determinism). Unparseable authors degrade to a <code># TODO</code> block + a warning.</p>
 <p><strong>Usage:</strong></p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-85-1"><a id="__codelineno-85-1" name="__codelineno-85-1" href="#__codelineno-85-1"></a>/rforge:r:use-citation<span class="w"> </span><span class="o">[</span>--write<span class="o">]</span><span class="w"> </span><span class="o">[</span>--force<span class="o">]</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-89-1"><a id="__codelineno-89-1" name="__codelineno-89-1" href="#__codelineno-89-1"></a>/rforge:r:use-citation<span class="w"> </span><span class="o">[</span>--write<span class="o">]</span><span class="w"> </span><span class="o">[</span>--force<span class="o">]</span>
 </span></code></pre></div>
 <p><strong>Parameters:</strong></p>
 <ul>
@@ -6748,14 +7039,14 @@ prints the manual <code>gh</code> recipe instead of failing. Backed by <code>lib
 <li><code>--force</code> (optional) - Overwrite an existing <code>inst/CITATION</code> (refused without this flag) (default: false)</li>
 </ul>
 <p><strong>Examples:</strong></p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-86-1"><a id="__codelineno-86-1" name="__codelineno-86-1" href="#__codelineno-86-1"></a><span class="c1"># Dry-run: print the planned inst/CITATION</span>
-</span><span id="__span-86-2"><a id="__codelineno-86-2" name="__codelineno-86-2" href="#__codelineno-86-2"></a>/rforge:r:use-citation
-</span><span id="__span-86-3"><a id="__codelineno-86-3" name="__codelineno-86-3" href="#__codelineno-86-3"></a>
-</span><span id="__span-86-4"><a id="__codelineno-86-4" name="__codelineno-86-4" href="#__codelineno-86-4"></a><span class="c1"># Apply: write inst/CITATION</span>
-</span><span id="__span-86-5"><a id="__codelineno-86-5" name="__codelineno-86-5" href="#__codelineno-86-5"></a>/rforge:r:use-citation<span class="w"> </span>--write
-</span><span id="__span-86-6"><a id="__codelineno-86-6" name="__codelineno-86-6" href="#__codelineno-86-6"></a>
-</span><span id="__span-86-7"><a id="__codelineno-86-7" name="__codelineno-86-7" href="#__codelineno-86-7"></a><span class="c1"># Overwrite an existing inst/CITATION</span>
-</span><span id="__span-86-8"><a id="__codelineno-86-8" name="__codelineno-86-8" href="#__codelineno-86-8"></a>/rforge:r:use-citation<span class="w"> </span>--write<span class="w"> </span>--force
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-90-1"><a id="__codelineno-90-1" name="__codelineno-90-1" href="#__codelineno-90-1"></a><span class="c1"># Dry-run: print the planned inst/CITATION</span>
+</span><span id="__span-90-2"><a id="__codelineno-90-2" name="__codelineno-90-2" href="#__codelineno-90-2"></a>/rforge:r:use-citation
+</span><span id="__span-90-3"><a id="__codelineno-90-3" name="__codelineno-90-3" href="#__codelineno-90-3"></a>
+</span><span id="__span-90-4"><a id="__codelineno-90-4" name="__codelineno-90-4" href="#__codelineno-90-4"></a><span class="c1"># Apply: write inst/CITATION</span>
+</span><span id="__span-90-5"><a id="__codelineno-90-5" name="__codelineno-90-5" href="#__codelineno-90-5"></a>/rforge:r:use-citation<span class="w"> </span>--write
+</span><span id="__span-90-6"><a id="__codelineno-90-6" name="__codelineno-90-6" href="#__codelineno-90-6"></a>
+</span><span id="__span-90-7"><a id="__codelineno-90-7" name="__codelineno-90-7" href="#__codelineno-90-7"></a><span class="c1"># Overwrite an existing inst/CITATION</span>
+</span><span id="__span-90-8"><a id="__codelineno-90-8" name="__codelineno-90-8" href="#__codelineno-90-8"></a>/rforge:r:use-citation<span class="w"> </span>--write<span class="w"> </span>--force
 </span></code></pre></div>
 <p><strong>Related commands:</strong> <code>/rforge:r:check</code> (validates <code>inst/CITATION</code> parses)</p>
 <hr />
@@ -6775,7 +7066,7 @@ prints the manual <code>gh</code> recipe instead of failing. Backed by <code>lib
 </tr>
 <tr>
 <td>&lt;30s</td>
-<td><code>analyze</code> (default), <code>cascade</code>, <code>impact</code>, <code>docs:check</code></td>
+<td><code>analyze</code> (default), <code>cascade</code>, <code>impact</code>, <code>docs:check</code>, <code>r:cran-status</code> (network read)</td>
 </tr>
 <tr>
 <td>&lt;1min</td>
@@ -6788,6 +7079,10 @@ prints the manual <code>gh</code> recipe instead of failing. Backed by <code>lib
 <tr>
 <td>&lt;5min</td>
 <td><code>thorough</code>, <code>analyze</code> (release), <code>r:check</code>, <code>r:site</code>, <code>r:cycle</code></td>
+</tr>
+<tr>
+<td>Async</td>
+<td><code>r:winbuilder</code>, <code>r:rhub</code>, <code>r:macbuilder</code> return at once; results arrive by email, the Actions tab, or a result URL</td>
 </tr>
 </tbody>
 </table>
@@ -6818,7 +7113,12 @@ prints the manual <code>gh</code> recipe instead of failing. Backed by <code>lib
 - <code>/rforge:release</code> - Plan submission order
 - <code>/rforge:r:check</code> - R CMD check execution
 - <code>/rforge:r:build</code> - Build source tarball
-- <code>/rforge:r:site</code> - Build pkgdown website</p>
+- <code>/rforge:r:site</code> - Build pkgdown website
+- <code>/rforge:r:cran-prep</code> - Full CRAN readiness gate
+- <code>/rforge:r:winbuilder</code>, <code>/rforge:r:rhub</code>, <code>/rforge:r:macbuilder</code> - Remote platform checks (async)
+- <code>/rforge:r:submit</code> - Pre-release and CRAN handoff
+- <code>/rforge:r:cran-status</code> - Read CRAN's results after submission
+- <code>/rforge:announce</code> - Draft release posts</p>
 <p><strong>Ecosystem Management:</strong>
 - <code>/rforge:detect</code> - Understand structure
 - <code>/rforge:deps</code> - Visualize dependencies
@@ -6836,7 +7136,7 @@ prints the manual <code>gh</code> recipe instead of failing. Backed by <code>lib
 - <code>--format json</code> - Machine-readable with metadata
 - <code>--format markdown</code> - Documentation-ready</p>
 <p><strong>Example:</strong>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-87-1"><a id="__codelineno-87-1" name="__codelineno-87-1" href="#__codelineno-87-1"></a>/rforge:analyze<span class="w"> </span>--mode<span class="w"> </span>release<span class="w"> </span>--format<span class="w"> </span>markdown<span class="w"> </span>&gt;<span class="w"> </span>analysis.md
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-91-1"><a id="__codelineno-91-1" name="__codelineno-91-1" href="#__codelineno-91-1"></a>/rforge:analyze<span class="w"> </span>--mode<span class="w"> </span>release<span class="w"> </span>--format<span class="w"> </span>markdown<span class="w"> </span>&gt;<span class="w"> </span>analysis.md
 </span></code></pre></div></p>
 <h2 id="see-also">See Also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
 <ul>

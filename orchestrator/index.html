@@ -1467,6 +1467,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../tutorials/read-cran-check-results/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Read CRAN's check results (r:cran-status)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/macbuilder-safely/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    macOS builder (r:macbuilder)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../tutorials/r-universe-early-access/" class="md-nav__link">
         
   
@@ -2047,6 +2103,34 @@
     
   
     CRAN submission
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/announce/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release announcements (announce)
   
 
     
@@ -2877,6 +2961,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../reference/cranstatus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cranstatus
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../reference/s7review/" class="md-nav__link">
         
   
@@ -3635,7 +3747,7 @@
 <p class="admonition-title">TL;DR (30 seconds)</p>
 <ul>
 <li><strong>What:</strong> A Claude Code <em>agent</em> that recognizes the <strong>intent</strong> behind an R-package request and runs the matching rforge analyses for you, then synthesizes one summary.</li>
-<li><strong>Why:</strong> You don't have to remember which of the 45 commands to run — say <em>"is this CRAN-ready?"</em> and it runs the right read-only checks.</li>
+<li><strong>Why:</strong> You don't have to remember which of the 47 commands to run — say <em>"is this CRAN-ready?"</em> and it runs the right read-only checks.</li>
 <li><strong>How:</strong> Ask an open-ended question; only <strong>read-only</strong> analyses run automatically. Anything that writes files or hits the network is <strong>recommended, never executed</strong>.</li>
 <li><strong>Next:</strong> <a href="../tutorials/orchestrator-cookbook/">Cookbook: orchestrator worked examples</a>.</li>
 </ul>
@@ -3662,7 +3774,7 @@ recommend-only safety boundary</strong>, and <strong>per-module envelope synthes
     R --&gt; S["Step 4&lt;br/&gt;Synthesize envelopes → one summary"]
     Rec --&gt; S</code></pre>
 <h3 id="step-1-recognize-the-intent">Step 1 — Recognize the intent<a class="headerlink" href="#step-1-recognize-the-intent" title="Permanent link">&para;</a></h3>
-<p>The agent maps your request to exactly one of seven intents:</p>
+<p>The agent maps your request to exactly one of eight intents:</p>
 <table>
 <thead>
 <tr>
@@ -3698,6 +3810,10 @@ recommend-only safety boundary</strong>, and <strong>per-module envelope synthes
 <tr>
 <td><strong>ECOSYSTEM_HEALTH</strong></td>
 <td>"status", "health", "overview"</td>
+</tr>
+<tr>
+<td><strong>DOCS_AUDIT</strong></td>
+<td>"docs", "documentation", "readme", "vignette", "docs drift"</td>
 </tr>
 </tbody>
 </table>
@@ -3743,8 +3859,13 @@ synthesis step can parse them; <code>rcmd</code>/<code>cranlint</code> emit JSON
 <td>ECOSYSTEM_HEALTH</td>
 <td><code>lib.status --format json</code> · <code>lib.discovery --format json</code> · <code>lib.deps --format json</code></td>
 </tr>
+<tr>
+<td>DOCS_AUDIT</td>
+<td><code>lib.docaudit --format json</code></td>
+</tr>
 </tbody>
 </table>
+<p><code>lib.docaudit</code> (the DOCS_AUDIT row) is static and read-only: the agent runs only the default invocation, optionally with <code>--eco</code>. Its <code>info</code> findings need <code>--detailed</code>, and <code>status: warn</code> can hide an <code>error</code>, so read <code>max_severity</code>.</p>
 <h3 id="step-3-the-safety-boundary-recommend-only">Step 3 — The safety boundary (recommend-only)<a class="headerlink" href="#step-3-the-safety-boundary-recommend-only" title="Permanent link">&para;</a></h3>
 <div class="admonition warning">
 <p class="admonition-title">The orchestrator never auto-runs anything that writes files or reaches the network</p>
@@ -3773,7 +3894,7 @@ of these, the agent names the exact command and <strong>stops</strong> — you r
 </tr>
 <tr>
 <td>External uploads / network</td>
-<td><code>/rforge:r:winbuilder</code>, <code>/rforge:r:rhub</code>, <code>/rforge:r:urlcheck</code></td>
+<td><code>/rforge:r:winbuilder</code>, <code>/rforge:r:rhub</code>, <code>/rforge:r:macbuilder</code> (uploads the package to a public service), <code>/rforge:r:urlcheck</code>, <code>/rforge:r:cran-status</code> (a network read of CRAN's check pages; <code>--save-baseline</code> writes a snapshot file)</td>
 </tr>
 <tr>
 <td>Reverse-dependency (heavy/external)</td>

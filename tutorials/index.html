@@ -1576,6 +1576,62 @@
   
   
     <li class="md-nav__item">
+      <a href="read-cran-check-results/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Read CRAN's check results (r:cran-status)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="macbuilder-safely/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    macOS builder (r:macbuilder)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="r-universe-early-access/" class="md-nav__link">
         
   
@@ -2151,6 +2207,34 @@
     
   
     CRAN submission
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/announce/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release announcements (announce)
   
 
     
@@ -2829,6 +2913,34 @@
     
   
     announce
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/cranstatus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cranstatus
   
 
     
@@ -3672,6 +3784,16 @@ scenario and walks through the exact commands and expected output.</p>
 <td>~10 min</td>
 </tr>
 <tr>
+<td>Seeing which CRAN check flavors are red, on which OS and CPU, and what changed</td>
+<td><a href="read-cran-check-results/">Read CRAN's check results</a></td>
+<td>~10 min</td>
+</tr>
+<tr>
+<td>Reproducing a macOS failure on the macOS builder without a surprise upload</td>
+<td><a href="macbuilder-safely/">Check on the macOS builder</a></td>
+<td>~8 min</td>
+</tr>
+<tr>
 <td>Coming from <code>rforge-mcp</code> (the deprecated MCP server)</td>
 <td><a href="migrate-from-mcp/">Migrating from rforge-mcp</a></td>
 <td>~5 min</td>
@@ -3747,6 +3869,11 @@ scenario and walks through the exact commands and expected output.</p>
   → review <code>cran-comments.md</code> → <code>/rforge:release</code>. ~15 min.</li>
 <li><strong><a href="cran-winbuilder-tarball-check/">Win-builder + tarball-check</a></strong> — catch the
   failures CRAN's incoming checks and win-builder see before you submit. ~10 min.</li>
+<li><strong><a href="read-cran-check-results/">Read CRAN's check results</a></strong> — <code>/rforge:r:cran-status</code>:
+  which flavors are red and on which OS and CPU, then poll with a baseline and be told only
+  what changed. ~10 min.</li>
+<li><strong><a href="macbuilder-safely/">Check on the macOS builder</a></strong> — <code>/rforge:r:macbuilder</code>: preview
+  the tarball, confirm, submit, and what the digest check does if the package changes. ~8 min.</li>
 <li><strong><a href="example-sessions/">Example sessions</a></strong> — six real transcripts of rforge
   commands in practice.</li>
 <li><strong><a href="migrate-from-mcp/">Migrating from rforge-mcp</a></strong> — For users

@@ -1465,6 +1465,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../tutorials/read-cran-check-results/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Read CRAN's check results (r:cran-status)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/macbuilder-safely/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    macOS builder (r:macbuilder)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../tutorials/r-universe-early-access/" class="md-nav__link">
         
   
@@ -2040,6 +2096,34 @@
     
   
     CRAN submission
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/announce/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release announcements (announce)
   
 
     
@@ -2738,6 +2822,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../reference/cranstatus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cranstatus
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../reference/s7review/" class="md-nav__link">
         
   
@@ -3292,6 +3404,28 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#2260-2026-12-06" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.26.0 — 2026-12-06
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2250-2026-12-01" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.25.0 — 2026-12-01
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#2240-2026-11-30" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3624,6 +3758,28 @@
       Table of contents
     </label>
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#2260-2026-12-06" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.26.0 — 2026-12-06
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2250-2026-12-01" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.25.0 — 2026-12-01
+      
+    </span>
+  </a>
+  
+</li>
       
         <li class="md-nav__item">
   <a href="#2240-2026-11-30" class="md-nav__link">
@@ -3975,6 +4131,18 @@
 <p>Release history for the RForge plugin.</p>
 <p>The full changelog lives in the repository:
 <a href="https://github.com/Data-Wise/rforge/blob/main/CHANGELOG.md"><code>CHANGELOG.md</code></a>.</p>
+<hr />
+<h2 id="2260-2026-12-06">2.26.0 — 2026-12-06<a class="headerlink" href="#2260-2026-12-06" title="Permanent link">&para;</a></h2>
+<p>Adds <code>/rforge:r:cran-status</code> (CRAN check results by flavor, OS and CPU, with a baseline diff) and
+<code>/rforge:r:macbuilder</code> (a guarded submit to CRAN's macOS builder), plus an advisory <code>cran-tests</code>
+stage in <code>r:cran-prep</code> that reports which tests run in CRAN mode, and advisory locale-collation stages (<code>locale-use</code>, <code>locale-emul</code>, #162). CI gains a job that runs the
+real-R tests. 47 commands.</p>
+<hr />
+<h2 id="2250-2026-12-01">2.25.0 — 2026-12-01<a class="headerlink" href="#2250-2026-12-01" title="Permanent link">&para;</a></h2>
+<p>Adds <code>/rforge:docs:check --release-docs</code>, an opt-in check that reports release documentation
+drifting from the package's own version and changelog (#121). CI is faster: pytest runs in
+parallel with pytest-xdist, pushes to <code>dev</code> run as two shards on Python 3.11, and
+<code>scripts/local-ci.sh</code> writes <code>.local-ci/evidence.json</code>. 45 commands.</p>
 <hr />
 <h2 id="2240-2026-11-30">2.24.0 — 2026-11-30<a class="headerlink" href="#2240-2026-11-30" title="Permanent link">&para;</a></h2>
 <p>Adds <code>/rforge:announce</code>, which drafts LinkedIn, Bluesky and Mastodon posts for an R package
