@@ -19,6 +19,7 @@ Pick the family, then the command. Each family starts with a one-line TL;DR.
 | [Status & Analysis](#status-analysis) | [`status`](#rforgestatus) · [`analyze`](#rforgeanalyze) · [`quick`](#rforgequick) · [`thorough`](#rforgethorough) |
 | [Ecosystem Management](#ecosystem-management) | [`detect`](#rforgedetect) · [`cascade`](#rforgecascade) · [`impact`](#rforgeimpact) · [`release`](#rforgerelease) · [`deps`](#rforgedeps) · [`r:deps-sync`](#rforgerdeps-sync) |
 | [Documentation & Tasks](#documentation-tasks) | [`docs:check`](#rforgedocscheck) · [`announce`](#rforgeannounce) · [`complete`](#rforgecomplete) · [`capture`](#rforgecapture) · [`next`](#rforgenext) |
+| [Agent Harness](#agent-harness) | [`harness:review`](#rforgeharnessreview) |
 | [Health Checks](#health-checks) | [`health`](#rforgehealth) · [`r:check`](#rforgercheck) |
 | [R Development Cycle](#r-development-cycle) | [`r:load`](#rforgerload) · [`r:document`](#rforgerdocument) · [`r:test`](#rforgertest) · [`r:coverage`](#rforgercoverage) · [`r:build`](#rforgerbuild) · [`r:install`](#rforgerinstall) · [`r:site`](#rforgersite) · [`r:cycle`](#rforgercycle) |
 | [R Quality](#r-quality) | [`r:lint`](#rforgerlint) · [`r:tidy`](#rforgertidy) · [`r:s7-review`](#rforgers7-review) · [`r:spell`](#rforgerspell) · [`r:urlcheck`](#rforgerurlcheck) · [`r:style`](#rforgerstyle) |
@@ -34,6 +35,7 @@ Looking for something else? [By time budget](#by-time-budget), [by use case](#by
 - [Status & Analysis](#status-analysis) (4 commands)
 - [Ecosystem Management](#ecosystem-management) (6 commands)
 - [Documentation & Tasks](#documentation-tasks) (5 commands)
+- [Agent Harness](#agent-harness) (1 command)
 - [Health Checks](#health-checks) (2 commands)
 - [R Development Cycle](#r-development-cycle) (8 commands)
 - [R Quality](#r-quality) (6 commands)
@@ -720,6 +722,57 @@ Get ecosystem-aware next task recommendation.
 
 ---
 
+
+## Agent Harness
+
+!!! tip "TL;DR"
+    Audit the agent harness (skills, agents, pointer region) an R package carries. Read-only. `setup` is planned and is not in this release.
+
+### /rforge:harness:review
+
+Audit the agent harness of an R package: the `.claude/` and `.agents/` skills and agents, the pointer region in `CLAUDE.md` and `AGENTS.md`, and the optional `harness:` block in `.rforge.yaml`. Static and read-only: no writes, no network, no R, and it never follows a symlink out of the package.
+
+**Usage:**
+
+```bash
+/rforge:harness:review [path] [--format text|json] [--fail-on none|warn|error] [--expect core|stats] [--eco]
+```
+
+**Parameters:**
+
+| Flag | Required | What it does |
+|---|---|---|
+| `path` | no | Package root (default: current directory); with `--eco`, the root searched for packages |
+| `--format` | no | `text` (default) or `json` |
+| `--fail-on` | no | Exit-code threshold: `none` (default, always 0), `warn` or `error`; does not change the report |
+| `--expect` | no | Require a harness of this profile (`core` or `stats`); a missing, legacy or different-profile harness is an error |
+| `--eco` | no | Review every package found under the path (depth 4, 500 directories, no directory symlinks) and print a summary table |
+
+**Examples:**
+
+```bash
+# Review the current package
+/rforge:harness:review
+
+# CI gate: require the stats profile, fail on any error
+/rforge:harness:review --expect stats --fail-on error
+
+# Every package under an ecosystem root
+/rforge:harness:review ~/projects/r-packages/active --eco
+```
+
+**Executes:**
+
+- Detects the mode once per package: `legacy` (a hand-written harness with no rforge header), `headered`, or `none` (reports `status: none` and names `setup` as the next step)
+- Runs the checks (`structural`, `header-invalid`, `artifact-missing`, `placeholder`, `home-path`, `template-drift`, `foreign`, `runtime-drift`, `slot-drift`, `contract`, `push-authority`, `slot-unfilled`, `ignore-entries`, `block-missing`, `runtime-block`, `agents-size`); legacy mode skips the header and hash checks and downgrades some severities
+- Exit codes: `0` below the threshold or `--fail-on none`, `1` at or above it, `2` `INCOMPLETE` or `NOT AUDITED` with `--fail-on warn` or `error`
+- The command body adds an advisory checklist (trigger prompts, placeholder prose, verification tier); it never changes the exit code
+
+**CLI:** `python3 -m lib.harness review [path] [--eco] [--expect core|stats] [--fail-on none|warn|error] [--format text|json]`
+
+**Related commands:** `/rforge:docs:check`, `/rforge:restore`
+
+---
 
 ## Health Checks
 
@@ -1915,7 +1968,7 @@ Scaffold `inst/CITATION` from `DESCRIPTION`: parses `Title`, `Authors@R` (or fal
 | Time | Commands |
 |------|----------|
 | <10s | `status`, `quick`, `detect`, `deps` (visual), `next`, `r:s7-review`, `r:use-test`/`r:use-package`/`r:use-vignette`/`r:use-data`/`r:use-citation` (dry-run) |
-| <30s | `analyze` (default), `cascade`, `impact`, `docs:check`, `r:cran-status` (network read) |
+| <30s | `analyze` (default), `cascade`, `impact`, `docs:check`, `harness:review`, `r:cran-status` (network read) |
 | <1min | `r:load`, `r:document`, `r:lint`, `r:spell`, `r:urlcheck`, `r:style` |
 | <2min | `analyze` (debug/optimize), `r:test`, `r:coverage`, `r:build`, `r:install` |
 | <5min | `thorough`, `analyze` (release), `r:check`, `r:site`, `r:cycle` |

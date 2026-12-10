@@ -77,6 +77,12 @@ Handy one-line descriptions grouped by purpose.
 | `/rforge:r:macbuilder` | Submit to the macOS builder after a preview and your yes; shows the result URL |
 | `/rforge:r:cran-status` | Read CRAN's check results per OS and CPU; diff against a saved baseline |
 
+## Agent harness
+
+| Command | What it does |
+|---------|-------------|
+| `/rforge:harness:review` | Read-only audit of the package's agent harness (`--eco` for every package) |
+
 ## S7 review
 
 | Command | What it does |
