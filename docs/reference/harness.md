@@ -304,6 +304,14 @@ cannot be read (permissions, not UTF-8, a directory, a symlink resolving
 outside the package) returns `(None, [finding])` with id `config-unreadable`
 so a caller can end its report `INCOMPLETE`. Never raises.
 
+### `region_outside_table()`
+
+```python
+def region_outside_table(region: 'Region') -> 'str'
+```
+
+The region text with the opaque table interior removed: what every content check inspects.
+
 ### `region_sha256()`
 
 ```python
