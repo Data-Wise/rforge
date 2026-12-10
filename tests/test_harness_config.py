@@ -494,3 +494,20 @@ def test_read_config_follows_a_symlink_that_stays_inside_the_package(tmp_path):
     (tmp_path / ".rforge.yaml").symlink_to(tmp_path / "real.yaml")
     cfg, findings = harness.read_harness_config(tmp_path)
     assert findings == [] and cfg.profile == "core"
+
+
+# ───────────────────────── round 5: tab-separated key and tabs on blank/comment lines ─────────────────────────
+
+
+def test_tab_before_colon_is_a_malformed_harness_key():
+    cfg, findings = _parse("harness\t:\n  profile: core\n")
+    assert cfg is None and [f["id"] for f in findings] == ["block-missing"]
+    assert "tab" in findings[0]["message"].lower()
+
+
+@pytest.mark.parametrize("filler", ["\t", "  \t", "\t# note"])
+def test_tabs_on_blank_or_comment_lines_inside_the_block_are_rejected(filler):
+    text = VALID.replace("  base_branch: dev", f"{filler}\n  base_branch: dev", 1)
+    assert text != VALID
+    cfg, findings = _parse(text)
+    assert cfg is None and "tab" in findings[0]["message"].lower()

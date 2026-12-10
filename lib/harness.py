@@ -140,7 +140,7 @@ _EMPTY = _Empty()
 _Scalar = str | bool
 _Value = _Scalar | list | dict | _Empty
 
-_HARNESS_KEY_RE = re.compile(r"^harness[ ]*:(.*)$")
+_HARNESS_KEY_RE = re.compile(r"^harness[ \t]*:(.*)$")
 _QUOTED_HARNESS_RE = re.compile(r"""^["']harness["'][ ]*:""")
 _KEY_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*):(?:[ ]+(.*))?$")
 _LIST_RE = re.compile(r"^-(?:[ ]+(.*))?$")
@@ -420,6 +420,9 @@ def _block_tree(lines: list[str], start: int) -> dict[str, Any]:
         raise _Syntax(number, "harness", "tabs are not supported")
     body: list[_Line] = []
     for offset, raw in enumerate(lines[start + 1 :], start=start + 2):
+        if raw.strip() == "" or raw[0] in " \t#":
+            if "\t" in raw:
+                raise _Syntax(offset, "harness", "tabs are not supported")
         if raw.strip() == "":
             continue
         if raw[0] not in " \t#":
@@ -427,8 +430,6 @@ def _block_tree(lines: list[str], start: int) -> dict[str, Any]:
         stripped = raw.lstrip(" ")
         if stripped.startswith("#"):
             continue
-        if "\t" in raw:
-            raise _Syntax(offset, "harness", "tabs are not supported")
         for ch in raw:
             if _is_hazard_char(ch):
                 raise _Syntax(offset, "harness", f"control or format character U+{ord(ch):04X} in the block")
