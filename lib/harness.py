@@ -1,7 +1,8 @@
 """
 Agent-harness support for R packages (pure functions, stdlib only, no R).
 
-Backs `/rforge:harness:review` and `/rforge:harness:setup`. The contract is
+Backs `/rforge:harness:review` (this release) and the planned `/rforge:harness:setup`
+(not in this release; `python3 -m lib.harness setup` exits 2). The contract is
 `SPEC-r-package-harness-2026-12-06.md` (revision 4); this module holds the pure
 building blocks that both commands share:
 
