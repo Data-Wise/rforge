@@ -264,7 +264,7 @@ row lists both.
 | Row | Check | Planted defect (one mutation of the clean tree) | Expected |
 |---|---|---|---|
 | C1 | config | `profile: fancy` | `block-missing` naming `profile` |
-| C2 | config | `push_authority: {claude: always}` | `block-missing` naming the field |
+| C2 | config | block-style `push_authority:` with `claude: always` on its own line | `block-missing` naming the field (enum), not a syntax error |
 | C3 | config | `plan_dir: /abs/path` or `../x` | `block-missing` |
 | C4 | config | `runtimes: [claude, gemini]` | `block-missing` naming `runtimes` |
 | C5 | legacy | no block, no headers, no region markers (medfit snapshot) | `block-missing` is `info` (`legacy-harness`), not error |
@@ -277,8 +277,12 @@ row lists both.
 | R2a | render | Codex render with a `claude-only` block left in | `runtime-block` error |
 | R2b | render | change one shared sentence in one copy, then `rehash` | normalized diff nonempty (`runtime-drift`) |
 | R2c | render | delete an `:end` marker | `runtime-block` error (unbalanced) |
-| R3 | render | template with `{{unknown}}` | render raises / `placeholder` |
+| R3 | render | template with the reserved `{{rforge:unknown}}` token | render raises / `placeholder`; a plain `{{x}}` (rlang) is not a placeholder |
 | R4 | render | render twice | identical bytes (fails if a timestamp leaks in) |
+| R9 | hash | convert a generated file to CRLF; separately delete its final newline | CRLF alone: hash verifies; missing final newline: hash mismatch |
+| R10 | hash | `references/tools.md` (no frontmatter) | header on line 1; hash verifies; header moved is `header-invalid` |
+| R11 | region | edit the region's `template=` or `version=` | `template-drift` warn (covered by the region hash) |
+| R12 | region | table with an extra column, a non-table line, an unescaped pipe or `<!--` in a cell | `structural` error (malformed table); setup refuses; `--reason` with those characters is escaped or refused |
 | R5 | region | append a row between the `table` markers | stored region hash still matches, no `template-drift` |
 | R6 | region | edit one generated sentence inside the region | `template-drift` warn (region hash mismatch); setup reports `EDITED` |
 | R7 | region | delete or duplicate a `begin`, `end` or `table` marker, or nest them | `structural` error; setup refuses |
@@ -293,13 +297,17 @@ row lists both.
 | V0 | read-only | `review` that writes a file | tree-hash test fails |
 | V1 | structural | delete an agent referenced by the orchestrator | `structural` error |
 | V2 | structural | remove `description:` from a skill | `structural` error |
-| V3 | placeholder | leave `{{pkg}}` in a file | `placeholder` error |
+| V3 | placeholder | leave `{{rforge:pkg}}` in a file | `placeholder` error |
 | V4 | home-path | add an absolute home path to an agent | `home-path` error |
 | V5 | status none | package with no harness | `status: none`, names `setup`, exit 0 |
 | V6 | incomplete | make one file unreadable (mode 000) | report ends `INCOMPLETE`; exit 2 for `--fail-on warn` and `error`, 0 for `none` |
 | V7 | template-drift | edit a generated body | `template-drift` warn |
 | V8 | foreign | add a headerless agent | `foreign` info, file untouched |
-| V8b | contract | delete the header from one generated file of a headered harness, then delete the stale sentence | `foreign` info plus `contract` error (strict set, not legacy) |
+| V8b | header-invalid | single-runtime fixture (`runtimes: [claude]`); delete the header from one generated file | `header-invalid` error, no `contract` or `runtime-drift` finding while the prose is intact; deleting also the stale sentence adds `contract` error (strict, not legacy) |
+| H1 | header-invalid | change `kind=generated` to `kind=slot` in a generated file | `header-invalid` error (wrong kind); the file is not exempted from `template-drift`/`runtime-drift` |
+| H2 | header-invalid | change `template=` to another valid id | `header-invalid` error (wrong template id) |
+| H3 | header-invalid | duplicate the header, move it below line 2, or prepend a BOM | `header-invalid` error each |
+| H4 | expect | `review --expect core` on a legacy snapshot, on a bare package, and on a rendered harness | error on the first two, clean on the third |
 | V9 | slot | leave `TODO(rforge-harness)` in a slot | `slot-unfilled` warn |
 | V10 | ignore | drop `.Rbuildignore` entry | `ignore-entries` warn |
 | V11 | contract | delete the Phase 5 stale-check paragraph, then `rehash` | `contract` error (content, not header) |
@@ -308,6 +316,7 @@ row lists both.
 | V11d | contract | rewrite it as "do not run the leak scan" | `contract` error (canonical sentence no longer present once) |
 | V12 | contract | reword `Verdict:` line in the implementer | `contract` error |
 | V13 | contract | remove the leak-scan step | `contract` error |
+| V13b | contract | delete the entry-point directive sentence inside the pointer region, then fix the region hash | `contract` error naming the region (content, not hash) |
 | V14 | push-authority | `claude: ask` in config, `standing` text rendered | `push-authority` error |
 | V15 | push-authority | Codex copy that omits the ask rule while `codex: ask` | `push-authority` error |
 | V16 | runtime-drift | change one shared sentence in the `.agents` copy only | `runtime-drift` error |
@@ -315,13 +324,22 @@ row lists both.
 | V17 | record-drift | first-parent commit touching `.claude/agents` with no table row | `record-drift` warn |
 | V17b | record-drift | commit touching only the pointer table | no finding |
 | V17c | record-drift | legacy harness (no region markers) | check skipped, `info` `legacy-harness`, no warn |
-| V17d | record-drift | shallow clone, or the harness path untracked | report `INCOMPLETE`, never clean |
+| V17d | record-drift | shallow clone, or harness paths git-ignored | report `INCOMPLETE`, never clean |
+| V17e | record-drift | fresh `setup --write` output, nothing committed, in an initialized git repository | `info` `bootstrap`, no warn, `--fail-on error` exits 0 (AC3); after commit: still clean; a second commit touching `.claude/agents` with no row: `warn` |
+| V17f | record-drift | non-git directory | report `INCOMPLETE` (exit 2 for `warn`/`error`), never clean |
+| V17g | record-drift | `git log` candidate list on a branch that is not `base_branch` | candidates come from `base_branch` with `--first-parent`, not the checked-out branch |
 | V18 | record-drift | plan pointer names a deleted plan | `record-drift` warn |
 | V18b | record-drift | plan pointer names a plan marked complete | `record-drift` warn |
-| L1 | legacy | an absolute home path in a medfit-snapshot agent | `home-path` warn; the same defect in a headered harness is an `error` |
-| L2 | legacy | divergent `.claude` and `.agents` skill pair in legacy mode | `runtime-drift` warn; headered is `error` |
-| L3 | legacy | a `harness:` block present, every header deleted | headered mode (block alone), `block-missing` and `contract` at headered severity |
+| L1 | legacy | an absolute home path in a medfit-snapshot agent | finding set differs from the clean snapshot by exactly one `home-path` warn; the same defect in a headered harness adds one `home-path` error to its clean baseline |
+| L2 | legacy | divergent `.claude` and `.agents` skill pair in legacy mode | baseline plus one `runtime-drift` warn; headered is `error` |
+| L3 | legacy | a valid `harness:` block present, every header deleted | headered mode (block alone), no `block-missing`; one `header-invalid` error per expected file and `contract` at headered severity |
 | V21 | agents-size | `AGENTS.md` over 24 KiB | `agents-size` warn |
+| V22 | eco | an unreadable `DESCRIPTION` in a nested package | summary `INCOMPLETE`, exit 2 for `warn`/`error`, diagnostic names the path |
+| V23 | eco | a directory symlink pointing outside the root | not followed; diagnostic recorded; summary `INCOMPLETE` |
+| V24 | eco | empty discovery (no `DESCRIPTION` found), or the root unreadable | `NOT AUDITED` (exit 2), never `status: none` |
+| NA1 | incomplete | single-package review where nothing could be inspected | report ends `NOT AUDITED`, exit 2 for `warn`/`error`, 0 for `none` |
+| SO1 | slot-unfilled | sentinel text present in the orchestrator, slots filled | no `slot-unfilled` (only slot paths are scanned) |
+| SO2 | slot-unfilled | `stats` oracle-check slot with the sentinel deleted and no `## Checks` item | `slot-unfilled` warn (no declared check) |
 | V19 | eco | one of two packages has an error | summary lists both, exit nonzero |
 | V20 | eco | one package unreadable | summary `INCOMPLETE`, other still reported |
 | S1 | snapshot | remove `Source:` text from one medfit agent | finding set gains `contract` (`warn`, loose legacy set) for that file; unmodified snapshot has none |
@@ -334,7 +352,9 @@ row lists both.
 | P7 | plan | second run after write, committed or not | all `SKIP`, no history row |
 | P8 | plan | `--profile stats` (or `--runtimes`) flag disagreeing with the block | refuses, message names the block; a hand-edited block to `stats` yields `CREATE` rows for the oracle files |
 | P12 | plan | malformed pointer markers, or `AGENTS.md` symlinked out of the package | refuses |
-| P13 | plan | `core` files with headers after the block is hand-edited back to `stats`-less profile | `ORPHAN` rows, files untouched |
+| P13 | plan | a `stats` harness whose block is hand-edited to `core` | `ORPHAN` rows only for the stats-only files (`oracle-qa` agent, `oracle-check` slot); shared core files `SKIP`; nothing touched |
+| P14 | plan | a read target (for example `.rforge.yaml`) that is a symlink out of the package; a target with two hard links; `AGENTS.md` hard-linked to `CLAUDE.md` | refuses before any read for the first two; the third plans one pointer region, once |
+| P15 | plan | legacy `## Agent Harness` heading, and the same words inside a code fence | heading found: pointer row `FOREIGN (legacy pointer section)`; fenced text ignored |
 | P9 | plan | a target path that is a symlink out of the package, or whose `realpath` escapes it | refuses |
 | P10 | plan | a target present but git-ignored with differing content | refuses; identical content is `SKIP` |
 | P11 | plan | a dirty target identical to the planned content | `SKIP` (idempotent after an uncommitted write) |
@@ -344,14 +364,17 @@ row lists both.
 | W4 | write | `--write` without `--reason` | refuses |
 | W5 | write | existing `.gitignore` lacking the entry | line added once |
 | W6 | write | write fails midway (read-only directory) | stops, deletes nothing, reports exactly which files were written; no `.bak` files exist |
-| W12 | write | existing slot filled by hand | `KEPT`, byte-identical afterwards |
-| W13 | write | region present with table rows, then a generated sentence changes in a new template | region rewritten, table rows preserved verbatim |
+| W12 | write | existing slot filled by hand | baseline-relative: no new finding, `KEPT`, byte-identical afterwards |
+| W13 | write | region present with table rows, then a generated sentence changes in a new template | region rewritten, table rows preserved verbatim, baseline-relative findings |
+| W14 | write | region inserted into an existing hand-written `CLAUDE.md`, then the table is realigned by a formatter (padding only) | no drift (table interior excluded); a reflow of region text instead reports `EDITED` |
+| W15 | write | simulate a failure after the first of several files, then rerun | second run completes the plan, history row exists exactly once, no `.bak` file |
+| W16 | write | a file changes between plan and rename | setup stops, reports what was written, replaces nothing further |
 | W7 | write | EDITED file | byte-identical after |
 | W8 | write | scan every written file and report | no home path |
 | W9 | new | `--new` | profile `core`, three next actions printed |
 | W10 | adopt | foreign file equal to a render | header added |
 | W11 | adopt | foreign file that differs | refused |
-| M1 | migration | generated file rendered by an older shipped template (version behind, hash matches) | `template-drift` warn from `review`; row `UPDATE` from `setup` |
+| M1 | migration | generated file rendered by an older shipped template (version behind, hash matches) | `template-drift` warn from `review` and no `contract` error (its own version's manifest is used); row `UPDATE` from `setup`; a file whose version is newer than shipped makes the report `INCOMPLETE` |
 | M2 | migration | same, but hand-edited | row `EDITED`, untouched |
 | I1 | ignore | render `.Rbuildignore` lines and test them against `.claude`, `.agents`, `_agents_workspace`, `AGENTS.md` with `re`; `git check-ignore` for `.gitignore` | every path matched; removing a line fails the test |
 | I2 | installed copy | copy `lib/` (with templates) to a temp directory and run `python3 -m lib.harness review` from another cwd | works; fails if a template path is cwd-relative or missing from the copy |
@@ -376,7 +399,10 @@ the PR body lists the rows run and their red/green results.
 | A symlinked or git-ignored target escapes the clean-tree guard | High | `--ignored` status, `realpath` containment, revalidation before each rename (P9, P10) |
 | Hash hides frontmatter edits or normalization hides marker leaks | High | file hash covers every byte except the hash digits; region hash excludes only table rows; separate `runtime-block` check (R1, R1b, R2a, R5, R6) |
 | Deleting a header downgrades findings (fail-open) | High | legacy is one harness-level state; a deleted header yields `foreign` plus strict `contract` (V8b, L3) |
-| Incomplete review passes CI | High | exit 2 on `INCOMPLETE` or `NOT AUDITED` unless `--fail-on none` (V6, AC12) |
+| Incomplete review passes CI | High | exit 2 on `INCOMPLETE` or `NOT AUDITED` unless `--fail-on none` (V6, AC12); `--eco` uses its own diagnosing discovery (V22-V24) |
+| A swapped or wrong header changes which checks run | High | expected-path manifest and `header-invalid` (H1-H3); `--expect` for the all-signals-removed case (H4) |
+| Contract sentences change in a later template and old renders turn red | Medium | versioned manifests keyed to the file's own header (M1); retirement rule is an open question in SPEC 6 |
+| Setup races or aliases escape the preflight | High | preflight of every read and write path, no symlinks or extra hard links, final-bytes comparison, compare-and-swap before rename (P14, W15, W16) |
 | Phrase checks accept disabled or negated instructions | Medium | canonical verbatim sentences, exactly once per section, outside fences and comments (V11b-d); no negation parsing; semantics stay in the advisory checklist |
 | Markdown tooling or a markdownlint hook rewrites a generated file | Medium | renders are markdownlint-clean (T4d); an unexpected hash mismatch is reported as `EDITED`, never auto-fixed |
 | Plugin installed from a cache where templates are missing or cwd differs | Medium | package-relative template path and the installed-copy test (I2); `lib/` is already in `package.json` `files` |
@@ -425,6 +451,25 @@ folded where cheap and otherwise carried to SPEC 6. A Codex adversarial review o
 | 10 | The sanitized medfit snapshot hides real legacy findings | Legacy severities for `home-path`, `runtime-drift`, `record-drift` (L1, L2, V17c); recorded spike on an unsanitized copy |
 
 GRILL and RESEARCH keep their 2026-12-06 counts (46 commands) as dated records; the counts there are superseded by this plan.
+
+### Round 3: Codex adversarial review of revision 2, 2026-12-10
+
+Codex reviewed commit `f20e1ee` (static, no tests run) and returned nine findings (six P1, three P2). Spot checks against the
+repository confirmed three before any change: `lib/discovery.py` returns `None` for an unreadable `DESCRIPTION` and swallows
+`PermissionError` while walking; T8's `git log` example had no branch and no `--first-parent`; L3 expected `block-missing` on a
+valid block. All nine were accepted and folded into SPEC revision 3.
+
+| # | Sev | Finding | Change |
+|---|---|---|---|
+| 1 | P1 | No binding between a header's kind or template id and its path; removing all signals looks like legacy | Expected-path manifest, `header-invalid`, `review --expect`; rows H1-H4, V8b, L3 |
+| 2 | P1 | `--eco` discovery drops unreadable items and follows symlinks | Own bounded containment-aware discovery with diagnostics; `NOT AUDITED` for empty discovery; V22-V24, AC14 |
+| 3 | P1 | Region digest excludes marker metadata and table interior text; formatters strand updates | Digest covers `begin` through `end` with only the digits and table interior excluded; data-only table; `--reason` escaping; R11, R12, W14 |
+| 4 | P1 | Older renders fail a changed contract sentence; whole-line and order rules; oracle behavior untested | Versioned manifests keyed to the header; whole standalone lines in order; declared-check definition; `slot-unfilled` scans slot paths only; M1, SO1, SO2 |
+| 5 | P1 | AC3 cannot pass on untracked output; first row precedes its commit; T8 command omitted branch | Bootstrap-commit exemption and `info` `bootstrap`; `--first-parent <base_branch>`; AC3, V17e-V17g |
+| 6 | P1 | Reads before containment, rename races, hard links, history-row retry, heading match | Preflight of all paths, alias rules, final-bytes comparison, compare-and-swap, plan-digest row, parsed headings; P14, P15, W15, W16, AC15 |
+| 7 | P2 | `references/tools.md` header position, BOM, CRLF, final newline | One header location per file type; normalization rules; R9, R10 |
+| 8 | P2 | Test-table contradictions and gaps | V8b, L3, P13, R3, V3, C2, L1, L2, W12, W13 fixed; added NA1, V13b, SO1, SO2; T16 passes `--reason`; PR A records assigned to T11 |
+| 9 | P2 | Host facts: 32 KiB cap configurable; name limits | Stated in SPEC 3.1 and 3.2; 40-character slug limit labeled as rforge's own |
 
 ## Decisions made during build
 
