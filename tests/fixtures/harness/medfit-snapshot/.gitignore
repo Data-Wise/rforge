@@ -1,0 +1,25 @@
+.Rproj.user
+.Rhistory
+.RData
+.Ruserdata
+*.Rproj
+.DS_Store
+docs/
+inst/doc
+medfit.code-workspace
+revdep/
+# build / check artifacts (never commit these)
+/CRAN-SUBMISSION
+*.tar.gz
+*.Rcheck/
+/check/
+.vscode/
+.claude/allow-dev-edit
+.claude/guard-session-counts
+.claude/settings.local.json
+tests/sim/results/gates-summary-*.txt
+tests/sim/results/gates-*.log
+_agents_workspace/
+.worktrees/
+tests/testthat/_problems/
+tests/testthat/testthat-problems.rds

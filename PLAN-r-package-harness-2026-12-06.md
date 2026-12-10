@@ -502,6 +502,48 @@ applies those task edits together with the changes below. The reviewer's recomme
 | 7 | P2 | Unhashed table admits changes; escape and CRLF undefined | Table interior is opaque hand-maintained text, never parsed or written; region bounds and CRLF specified (R12, R13) |
 | 8 | P2 | Tasks and tests diverge | Task edits applied; single-runtime fixture rule; rows CO1, PA1, PA2 added; AC owners set (T5 owns AC16, T13 AC15); T11 and T15 name the A2 literal moves |
 
+### Round 5: Codex code review of PR A, 2026-12-10
+
+Codex statically reviewed the PR A code and returned eight findings. Findings 1, 4 and 7 were confirmed by the coordinator; the
+rest were each reproduced with a failing test before the fix. Tests live in `tests/test_harness_hardening.py` unless noted.
+
+| # | Sev | Check | Change |
+|---|---|---|---|
+| 1 | Blocker | The CI hardcoded-path grep over `commands agents lib` matched the home-path detector | The detector regex is built from pieces; `test_ci_hardcoded_path_grep_is_clean` mirrors the grep |
+| 2 | High | Symlinked `.claude/skills`, `.claude`, and an ecosystem `DESCRIPTION` were listed or opened before containment | `_Reader` checks the resolved path before `listdir`/`isdir`; discovery checks `DESCRIPTION`; an external target is `unreadable`/a diagnostic and marks the report INCOMPLETE; three symlink tests |
+| 3 | High | Comment openers mid-line, duplicate headings, fenced push rules and fenced `## Checks` were credited | One Markdown-aware line parse (`_usable_lines`) for the contract, push-rule and declared-check predicates; each heading instance is checked alone; four mutation tests |
+| 4 | High | `parse_known_args` ignored `--fail-onn error` and exited 0 | `parse_args`; two CLI tests |
+| 5 | Medium | `harness<TAB>:` was not recognized; tabs on blank or comment lines in the block passed | Key regex accepts tab before the colon; tabs rejected on every line of the block (`tests/test_harness_config.py`) |
+| 6 | Medium | Marker parsing, placeholder, home-path and contract checks inspected the table interior the hash excludes | `region_outside_table()` feeds every pointer content check; marker scan skips the interior (a duplicate `table:begin` stays an error); R12 tests through `review()` |
+| 7 | Medium | The medfit snapshot `AGENTS.md` was untracked (global gitignore) | Force-added; `test_snapshot_files_listed_in_source_md_are_tracked` uses `git ls-files`. No other fixture or template file was ignored |
+| 8 | Medium | `plan_dir: "drafts: current"` rendered invalid YAML frontmatter | Rejected at config validation and in `render_harness` (chars `:#"'[]{}&*!|>%@,` and controls); renders without those characters stay byte-stable; PyYAML frontmatter test |
+
 ## Decisions made during build
 
-(None yet.)
+### Phase 1 (T1, T2)
+
+- Region hash end: SPEC 3.2 says the hash runs through the last character of the `end` line; R13 says trailing whitespace after the `end` marker still verifies. R13 wins: the region ends at the end marker's `-->`. Trailing whitespace on the begin line and on the table marker lines is inside the hash (an edit).
+- New finding id `config-unreadable` (unreadable, non-UTF-8, directory, or symlink escaping the package), not in the SPEC 3.6 table; with `unreadable` it maps to INCOMPLETE.
+- The reader rejects unknown keys inside the block, empty `runtimes`, empty `stale.code` and duplicate runtimes (SPEC silent). A BOM with no `harness:` block returns `(None, [])`; with a block it is an error.
+- The reader does not emulate YAML 1.1 coercion: bare yes/on/numbers stay strings. Bare `null`/`~` and single-quoted scalars are rejected. C6 passes only because fixtures avoid coerced values. Syntax errors stop at the first; value-validation errors are all reported.
+- `parse_header` and `parse_region` return `(obj | None, {"code","message"} | None)`, not finding dicts; T5 wraps them (`header-invalid`, `structural`). A header line is any line whose stripped text starts with `<!-- rforge-harness: `, even inside a code fence, so templates must never show the header form at the start of a line. Region markers are column 0 only.
+- `strip_blocks` and `render` raise `ValueError` (unbalanced blocks, unknown token, non-string parameter); `render` collapses the blank line left where a block was removed and forces a final newline when a block at EOF was removed.
+- Public additions beyond the requested names: `Header`, `Region`, `check_runtime_blocks`, `stamp_region`, `HarnessConfig.to_dict()`, constants. `HarnessConfig` is flat; `push_authority` is a property.
+- Finding-level halves of R2a/R2c, R5-R7, R11, R12 were deferred to T5/T6/T12/T13.
+
+### Phases 2-4 (T3-T10)
+
+- Stats-only markers are stripped in every render, including the core profile.
+- Finding ids `config-unreadable` and `unreadable` map to INCOMPLETE, never to a pass.
+- Legacy mode requires a file whose name ends in a known role; a missing pointer region is `artifact-missing` in headered mode.
+- `_HOME_RE` counts a leading `~/` as a home path.
+- `--eco` discovery is `lib/harness.py`'s own: it does not descend into packages, skips hidden directories and every directory symlink, is bounded (depth 4, 500 directories), and records each skipped item and exhausted limit as a diagnostic that marks the summary INCOMPLETE. Known `--eco` limits: a package nested inside another package is not found; a package under a hidden directory or behind a symlink is not found; with a cap hit, the packages beyond it are not reviewed.
+- T5-T7 shipped as one commit.
+- The real medfit path is `~/projects/r-packages/active/medfit`; the acceptance tests use the committed snapshot fixture `tests/fixtures/harness/medfit-snapshot`.
+
+### Phase 5 (T11)
+
+- Command count 47 to 48 only; the release version stays 2.27.0. `marketplace.json` descriptions carry the count and are not owned by `version_sync.py`: edited by hand.
+- `docs/reference/harness.md` contains literal `{{rforge:NAME}}`, which mkdocs-macros parses as Jinja: `scripts/gen_lib_reference.py` now wraps a generated page in a raw block when it contains `{{` or `{%`, and the Command Guide is wrapped by hand.
+- `setup` is documented only as planned. `python3 -m lib.harness setup` exits 2.
+

@@ -1,3 +1,9 @@
+# /rforge:harness:review on feature/harness-review — 2026-12-10 (unreleased, not merged)
+# PR A of the R-package agent harness (SPEC/PLAN-r-package-harness-2026-12-06.md): read-only `review` command (48 commands) and
+# public module lib/harness.py (reader, renderer/hashes, core and stats templates, checks, medfit snapshot fixture, --eco), docs and
+# cascade (command count, A2 literal and re-pin). Version stays 2.27.0; `setup` is PR B, deferred. Not verified: real medfit
+# (only the fixture snapshot), release gates (local-ci.sh) and any CI run.
+
 # v2.27.0 released — 2026-12-08
 # PR #199 (dev to main) merge c325015 (2026-12-07 19:35 UTC), tag v2.27.0, GitHub release (2026-12-08), 47 commands, no surface change.
 # Ships opt-in `r:cran-prep --submission-holds` and the CRAN policy watch (PR #194) plus docs fixes (#195-#197); prep PR #198 (8cd0fdf).

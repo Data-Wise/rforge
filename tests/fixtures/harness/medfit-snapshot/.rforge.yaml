@@ -1,0 +1,66 @@
+# rforge site-leak check (python3 -m lib.sitelint): files that pkgdown renders by
+# design. Entries are matched to the exact path; a bare name matches the package root only.
+site:
+  allowlist:
+    # CI deletes these two before the build (.github/workflows/pkgdown.yaml,
+    # "Hide agent-instruction docs from pkgdown"), so they never reach the site.
+    - AGENTS.md
+    - CLAUDE.md
+    # The site's articles and their Quarto config are intended pages and settings.
+    - vignettes/.gitignore
+    - vignettes/_quarto.yaml
+    - vignettes/articles/.gitignore
+    - vignettes/articles/bootstrap.qmd
+    - vignettes/articles/cookbook.qmd
+    - vignettes/articles/extraction.qmd
+    - vignettes/articles/getting-started.qmd
+    - vignettes/articles/start-here.qmd
+    - vignettes/articles/introduction.qmd
+    - vignettes/articles/methods.qmd
+    - vignettes/articles/methods-sem.qmd
+    - vignettes/articles/refcard.qmd
+    - vignettes/articles/models.qmd
+    - vignettes/articles/model-simple.qmd
+    - vignettes/articles/model-glm-families.qmd
+    - vignettes/articles/model-interaction.qmd
+    - vignettes/articles/model-weights.qmd
+    - vignettes/articles/model-regmedint.qmd
+    - vignettes/articles/model-serial.qmd
+    - vignettes/articles/model-parallel.qmd
+    - vignettes/articles/model-joint.qmd
+    - vignettes/articles/model-cluster.qmd
+    - vignettes/articles/model-lavaan.qmd
+    - vignettes/articles/model-sem.qmd
+    - vignettes/articles/model-sem-latent.qmd
+    - vignettes/articles/model-sem-constraints.qmd
+    - vignettes/articles/model-sem-multi.qmd
+    - vignettes/articles/guide-changes.qmd
+    - vignettes/articles/guide-troubleshooting.qmd
+    - vignettes/articles/guide-intervals.qmd
+    - vignettes/articles/guide-glossary.qmd
+    - vignettes/articles/computation-algorithms.qmd
+    - vignettes/articles/example-gpa.qmd
+    - vignettes/articles/lavaan-comparison.qmd
+    - vignettes/articles/model-sem-factors.qmd
+    - vignettes/articles/sem-guide.qmd
+    - vignettes/articles/sem-quickstart.qmd
+    - vignettes/articles/sem-tutorial.qmd
+    - vignettes/articles/quality-control.qmd
+    - vignettes/articles/whats-new-0-11.qmd
+    - vignettes/articles/syntax-crosswalk.qmd
+    - vignettes/articles/guide-architecture.qmd
+    - vignettes/articles/guide-engines.qmd
+    - vignettes/articles/guide-twolevel-tutorial.qmd
+    - vignettes/articles/model-fiml.qmd
+    - vignettes/articles/model-twolevel.qmd
+    - vignettes/articles/probmed-comparison.qmd
+    - vignettes/articles/rmediation-comparison.qmd
+    - vignettes/articles/sem-defaults-0-15.qmd
+    # Contributor guide, published as a site page by design.
+    - CONTRIBUTING.md
+
+docs:
+  site:
+    # rforge docs:check --site: qc-monthly.yaml pushes a CSV history to this branch; it never carries site files.
+    nonpublishing-branches:
+      - qc-results

@@ -60,7 +60,7 @@ extra:
     version: "2.27.0"
     prev_version: "2.26.0"
     release_date: "2026-12-07"
-    command_count: 47
+    command_count: 48
 
 plugins:
   - search
@@ -151,6 +151,7 @@ nav:
       - Website (r:site): guides/website.md
       - Ecosystem analysis: guides/ecosystem-analysis.md
       - Docs audit (docs:check): guides/docs-audit.md
+      - Agent harness (harness:review): guides/harness.md
     - Setup and internals:
       - 🤖 Orchestrator agent: orchestrator.md
       - Configuration: configuration.md
@@ -170,6 +171,7 @@ nav:
       - docaudit: reference/docaudit.md
       - announce: reference/announce.md
       - cranstatus: reference/cranstatus.md
+      - harness: reference/harness.md
       - s7review: reference/s7review.md
       - changed: reference/changed.md
     - "API: build and ship":

@@ -1,0 +1,5 @@
+Package: medfit
+Type: Package
+Title: Infrastructure for Mediation Model Fitting and Extraction
+Version: 0.22.2.9000
+License: GPL (>= 3)
