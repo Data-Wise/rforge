@@ -24,3 +24,4 @@ After D7 the user chose to wrap up (D8 was asked before the checkpoint).
 
 Carried into the SPEC for adversarial review: hash header versus 3-way merge for hand-edited generated files; whether the `.rforge.yaml` YAML-subset reader handles the nested `harness:` block; whether `.agents/skills` discovery by Codex is unchanged; release version and command count (46 to 48).
 
+Superseded 2026-12-10: the open questions above were decided or carried in SPEC revision 2; counts are now 47 to 48 to 49 (v2.28.0).
