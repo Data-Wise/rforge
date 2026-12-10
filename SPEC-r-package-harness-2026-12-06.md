@@ -1,8 +1,10 @@
 # SPEC: rforge agent harness for R packages
 
-Status: revision 3 (2026-12-10), for a third adversarial review. Revision 1 (2026-12-06) folded round 1 (ten Codex
+Status: revision 4 (2026-12-10), scope cut for v1. Revision 1 (2026-12-06) folded round 1 (ten Codex
 findings, see the plan's Review log). Revision 2 folded ten blockers from a static re-review on 2026-12-10 (round 2).
-Revision 3 folds nine findings from a Codex review of revision 2 (round 3). Decisions: `GRILL-r-package-harness-2026-12-06.md` (D1 to D8). Research and the medfit comparison:
+Revision 3 folded nine findings from a Codex review of revision 2 (round 3). Revision 4 folds a Codex review of revision 3
+(round 4) by cutting scope: automatic history rows, historical contract manifests and bootstrap reconciliation are deferred
+(section 7), and the remaining findings are fixed. Decisions: `GRILL-r-package-harness-2026-12-06.md` (D1 to D8). Research and the medfit comparison:
 `RESEARCH-r-package-harness-2026-12-06.md`. No code is written by this spec.
 
 ## 1. Objective
@@ -36,6 +38,9 @@ Backed by a new public module `lib/harness.py` (`python3 -m lib.harness review|s
 - Auto-adopting existing hand-written agents or fixing foreign files.
 - Judging harness quality by LLM inside the exit code.
 - Merging a hand-edited generated file with a new template (a file is refreshed by deleting it and running `setup`).
+- Writing or checking a change history: `setup` never appends change-table rows, `review` has no `record-drift` check, and there
+  is no `--reason` flag (section 7).
+- Verifying a file against an older template version's contract (section 7).
 
 ## 2. Boundaries
 
@@ -108,8 +113,9 @@ its expected `kind` and `template` id. A file at an expected path whose header i
 wrong `kind`, or of the wrong `template` id is `header-invalid` (error in headered mode); a swap of `kind` therefore cannot
 change which checks apply. A file in a harness path that is not in the manifest and has no header is `FOREIGN`: untouched
 and listed (info). Removing every ownership signal (no header, no block, no marker) is indistinguishable from a legacy
-harness, so `review --expect core|stats` asserts that a harness of that profile must be present and makes a `legacy` or
-`none` result a `block-missing` error.
+harness, so `review --expect core|stats` asserts that a harness of that profile must be present: the block's profile must equal the one given, every manifest path must exist with a
+valid header (`artifact-missing`, `header-invalid`), and a `legacy` or `none` result is a `block-missing` error. `--expect` makes
+`--fail-on error` the default; `--fail-on none` stays available as an explicit diagnostic override.
 
 **Pointer region** in `CLAUDE.md` and `AGENTS.md`. A hand-edited file holds the region, so the whole-file hash does not apply:
 
@@ -117,33 +123,29 @@ harness, so `review --expect core|stats` asserts that a harness of that profile 
 <!-- rforge-harness:begin template=<id> version=<n> region-sha256=<hex> -->
 ... generated text ...
 <!-- rforge-harness:table:begin -->
-| Date | Change | Target | Reason |
-|---|---|---|---|
-| ... rows appended by setup or by hand ... |
+Change history, maintained by hand. rforge never parses or writes this text.
 <!-- rforge-harness:table:end -->
 ... generated text ...
 <!-- rforge-harness:end -->
 ```
 
-`region-sha256` is the SHA-256 (CRLF normalized to LF) of the text from the `begin` line through the `end` line inclusive,
-with the 64 hex digits of the `begin` marker's own value replaced by zeros and the lines strictly between the two `table`
-markers removed. The marker metadata (`template=`, `version=`) and the table markers are therefore covered; only the table
-interior is not. The table interior is data-only: the exact header row above, one separator row, then rows of exactly four
-cells; any other line, an unescaped pipe, `<!--` or `-->` in a cell, or a cell longer than 200 characters makes the table
-malformed (a `structural` error in `review`, a refusal in `setup`). `--reason` text is escaped before it is written (pipes
-become `\|`; a newline, `<!--` or `-->` is refused). Whitespace changes outside the table, for example a formatter reflow of
-the generated text, make the region `EDITED` and are never auto-fixed; the remedy is to delete the region and run `setup`.
-Exactly one `begin` and one matching `end` per file, in order, with the table markers inside, is required; any other
-arrangement (missing, duplicated, nested, unordered) is a `structural` error and a refusal. `setup` rewrites a region only
-when its stored hash matches, and preserves the table rows verbatim across the rewrite; otherwise the region is `EDITED`. A
-file with no `begin` marker gets a region appended at the end (the file is created only if absent), except when it has a
-legacy pointer section: an ATX heading outside code fences (parsed, not grepped) containing `agent harness`
+`region-sha256` is the SHA-256 of the text from the first character of the `begin` line through the last character of the
+`end` line (its line terminator excluded), after CRLF is normalized to LF, with the 64 hex digits of the `begin` marker's
+own `region-sha256` value replaced by 64 zeros and the lines strictly between the two `table` markers removed. The marker
+metadata (`template=`, `version=`) and the table markers are covered. The table interior is opaque free text: it is never
+parsed, validated or written by rforge, `setup` preserves it byte for byte across a region rewrite, and no check reads it.
+Whitespace changes outside the table, for example a formatter reflow of the generated text, make the region `EDITED` and are
+never auto-fixed; the remedy is to delete the region and run `setup`. Exactly one `begin` and one matching `end` per file, in
+order, with the two table markers inside, is required; any other arrangement (missing, duplicated, nested, unordered) is a
+`structural` error and a refusal. `setup` rewrites a region only when its stored hash matches; otherwise the region is
+`EDITED`. A file with no `begin` marker gets a region appended at the end (the file is created only if absent), except when it
+has a legacy pointer section: an ATX heading outside code fences (parsed, not grepped) containing `agent harness`
 (case-insensitive). That section is listed in the plan as `FOREIGN (legacy pointer section)` and left alone.
 
 Codex reads `AGENTS.md` whole (one file per directory, merged root to working directory; the 32 KiB combined cap is the
 default and is configurable), so the markers are inert text there; `agents-size` (3.6) warns when `AGENTS.md` passes 24 KiB.
-If `AGENTS.md` is the same file as `CLAUDE.md` (a symlink or hard link that resolves inside the package), they are one
-pointer file: one region is planned, once.
+`review` reads a symlinked `AGENTS.md` that resolves to `CLAUDE.md` inside the package once. `setup` refuses to write through
+any symlink or hard-linked pointer file (renaming over one splits the link); the person adds the region by hand.
 
 ### 3.3 Runtime blocks
 
@@ -223,52 +225,46 @@ content, still checked at headered severity.
 
 | id | Headered | Legacy | What it checks |
 |---|---|---|---|
-| `structural` | error | error | agent/skill frontmatter has `name` and `description`; names match file names; the orchestrator references only existing agents and skills; no `commands/` directory in the harness; pointer markers and table well formed (3.2); slug valid |
+| `structural` | error | error | agent/skill frontmatter has `name` and `description`; names match file names; the orchestrator references only existing agents and skills; no `commands/` directory in the harness; pointer markers well formed (3.2); slug valid |
 | `header-invalid` | error | skipped | a file at an expected path has a missing, duplicate, malformed, mispositioned, wrong-kind or wrong-template header, or a byte-order mark (3.2) |
+| `artifact-missing` | error | skipped | a path in the expected-path manifest (files, pointer regions, ignore entries excluded) does not exist |
 | `placeholder` | error | error | no unsubstituted `{{rforge:NAME}}` token and no unresolved template path in a written file (other `{{x}}` text, such as rlang curly-curly, is not a placeholder) |
 | `home-path` | error | warn | no absolute home path in any harness file or the pointer region |
-| `template-drift` | warn | skipped | stored hash differs from the file or region (hand edit), or `version=` is behind rforge's shipped version |
+| `template-drift` | warn | skipped | stored hash differs from the file or region (hand edit), or `version=` differs from rforge's shipped version |
 | `foreign` | info | info | a file in target paths outside the manifest with no header |
-| `record-drift` | warn | skipped (info `legacy-harness`) | see below |
 | `runtime-drift` | error | warn | normalized `.claude` and `.agents` generated pairs differ outside the allowed blocks (3.3); slots excluded |
 | `slot-drift` | warn | skipped | normalized `.claude` and `.agents` slot copies differ |
-| `contract` | error | warn | versioned sentence manifest for headered, loose keyword set for legacy (below) |
+| `contract` | error | warn | the current sentence manifest for headered files, a loose keyword set for legacy (below) |
 | `push-authority` | error | skipped | the rendered push rule per runtime disagrees with `harness.push_authority` (for example a Codex copy that never asks while `codex: ask`) |
 | `slot-unfilled` | warn | warn | a slot file has `TODO(rforge-harness)`, or the `stats` oracle-check slot has no declared check (3.5); only slot paths are scanned |
 | `ignore-entries` | warn | warn | `.gitignore` or `.Rbuildignore` entries missing |
-| `block-missing` | error | info (`legacy-harness`) | block validity: unknown profile, unknown runtime, bad enum, a path that escapes the package, unsupported syntax (3.4); with `--expect`, a `legacy` or `none` result is an error |
+| `block-missing` | error | info (`legacy-harness`) | block validity: unknown profile, unknown runtime, bad enum, a path that escapes the package, unsupported syntax (3.4); with `--expect`, a `legacy` or `none` result or a different profile is an error |
 | `runtime-block` | error | error | a runtime copy holds the other runtime's block, or markers are unbalanced or nested |
 | `agents-size` | warn | warn | `AGENTS.md` larger than 24 KiB (Codex's default combined cap is 32 KiB) |
 
-**`record-drift`.** Candidates are `git log --first-parent --format=%h%x09%s <base_branch> -- <harness paths>` (the files in
-3.1; the workspace directory is excluded; when `base_branch` is missing, report `info` and use `HEAD`). A candidate is owed a
-row unless it touches only the pointer files, or it is the bootstrap commit: the earliest first-parent commit whose tree
-contains the `begin` marker (`git log --first-parent --reverse -S'rforge-harness:begin'`). A row matches by PR number (whole
-token, `#123` or `(#123)`) in the subject or by short hash; one row per PR or squash commit. The plan-directory pointer names
-a plan file that does not exist or whose first heading line contains `Status: complete`. Fresh uncommitted output has no
-history yet: it reports `info` `bootstrap` (clean). A non-git directory, a shallow clone, or harness paths that are
-git-ignored make the check `incomplete`; untracked paths alone do not.
-
-**`contract` is tamper-evidence, not semantics.** Headered files are checked against the sentence manifest of the template
-version named in their own header (every shipped template version keeps its manifest, so an older render passes its own and is
-reported only by `template-drift`; a version newer than rforge's makes the review `INCOMPLETE`). Each named section
-(heading) of a stage file, the orchestrator or the pointer region must contain each of its canonical sentences as a whole
+**`contract` is tamper-evidence, not semantics.** Every headered file is checked against the *current* sentence manifest
+shipped with rforge, whatever its own header says: the file cannot choose a weaker contract by editing `version=`. Each named
+section (heading) of a stage file, the orchestrator or the pointer region must contain each canonical sentence as a whole
 standalone line, verbatim, exactly once, in the manifest's order, outside code fences and HTML comments. The set covers the
 `Source:`/`Verdict:` lines, the Phase 5 stale check, the leak scan, the triage phase, the entry-point directive and the
 `stats` oracle rule. No negation parsing is attempted: a negated, reworded, duplicated, commented-out or deleted sentence no
-longer matches, so it is an error. Legacy files use a loose set: per section, case-insensitive presence of fixed keywords,
-which medfit's own text can satisfy but a disabled instruction can also satisfy; meaning stays in the advisory checklist (3.7).
+longer matches, so it is an error. A header whose `version=` is not the shipped version is reported by `template-drift`; a
+version above the shipped one, or below the minimum rforge supports, makes the review `INCOMPLETE` with the migration step
+(delete the file and run `setup`). In v1 the shipped version, the minimum and the only manifest are all version 1. Legacy
+files use a loose set: per section, case-insensitive presence of fixed keywords, which medfit's own text can satisfy but a
+disabled instruction can also satisfy; meaning stays in the advisory checklist (3.7).
 
-A package with no harness is not an error: `review` reports `kind: harness`, `status: none` and names `setup` as the next
-step (the full plan is `setup`'s output); `status: none` means confirmed absence. If a required file cannot be read, the
-text report ends `INCOMPLETE` (never "no findings"); if nothing was inspected, `NOT AUDITED`. **Exit code** copies
-`docaudit.exit_code`: `--fail-on none` always exits 0; for `warn` and `error`, `INCOMPLETE` or `NOT AUDITED` exits 2 before
-severity is compared, otherwise exit 1 when the highest severity reaches the threshold; `status: none` exits 0. `review` never
-follows a symlink outside the package.
+A package with no harness is not an error without `--expect`: `review` reports `kind: harness`, `status: none` and names
+`setup` as the next step (the full plan is `setup`'s output); `status: none` means confirmed absence. If a required file cannot
+be read, the text report ends `INCOMPLETE` (never "no findings"); if nothing was inspected, `NOT AUDITED`. **Exit code**
+copies `docaudit.exit_code`: `--fail-on none` always exits 0; for `warn` and `error`, `INCOMPLETE` or `NOT AUDITED` exits 2
+before severity is compared, otherwise exit 1 when the highest severity reaches the threshold; `status: none` exits 0 unless
+`--expect` was given. `review` never follows a symlink outside the package.
 
-**`--eco` discovery** is `lib/harness.py`'s own, because `lib.discovery` drops unreadable `DESCRIPTION` files and swallows
-permission errors. It is bounded (depth 4, 500 directories), does not follow directory symlinks, and records every
-unreadable directory, unreadable `DESCRIPTION` and skipped symlink as a diagnostic that marks the summary `INCOMPLETE`. A
+**`--eco` discovery** is `lib/harness.py`'s own, because `lib.discovery` drops unreadable `DESCRIPTION` files, swallows
+permission errors and bounds traversal silently. It is bounded (depth 4, 500 directories) and does not follow directory
+symlinks. It records every unreadable directory, unreadable `DESCRIPTION`, skipped symlink and *exhausted limit* (a depth or
+directory cap reached while eligible directories remain unvisited) as a diagnostic that marks the summary `INCOMPLETE`. A
 failed or empty discovery is `NOT AUDITED`, never `status: none`. One envelope per package plus a summary table; the exit
 code is the worst of the packages and of the discovery.
 
@@ -282,32 +278,29 @@ These never change the exit code.
 
 ### 3.8 Setup behavior
 
-`setup [path] [--profile core|stats] [--runtimes claude,codex] [--new] [--adopt FILE] [--reason TEXT] [--write] [--format text|json]`
+`setup [path] [--profile core|stats] [--runtimes claude,codex] [--new] [--adopt FILE] [--write] [--format text|json]`
 
 1. Read `DESCRIPTION` (must exist) and `.rforge.yaml`; resolve parameters (3.4 precedence).
-2. Preflight, before any read or write of a target and with no writes: resolve (`realpath`) every path setup will read or
-   write; refuse if one escapes the package, if a path component is a symlink (the one exception is `AGENTS.md` and
-   `CLAUDE.md` resolving to each other inside the package), or if a target has more than one hard link (except the same
-   inode as the other pointer file). Refuse if the path is not an R package, if rendering would write a `home-path`, if a
-   pointer file has malformed markers or table, if a flag disagrees with the block, or if a target path is dirty or
-   ignored-but-present (`git status --porcelain --ignored` on those paths) with content that differs from the **final bytes**
-   setup would write. Final bytes (including the history row and the region rewrite) are computed for every file before
-   preflight, so a dirty target identical to them is `SKIP`, and a second run after an uncommitted first run is idempotent.
-   In a non-git directory the dirtiness check is skipped and the plan says so. When `path` is not the git toplevel, setup
-   warns that Claude Code and Codex discover harness files from the working directory up to the repository root.
-3. Build the plan: `CREATE`, `UPDATE` (hash matches), `EDITED` (hash differs, reported only), `FOREIGN`, `KEPT` (slot),
+2. Containment preflight, before any read or write of a target and with no writes: resolve (`realpath`) every path setup will
+   read or write; refuse if one escapes the package, if any path component or pointer file is a symlink, or if a target has
+   more than one hard link. Refuse if the path is not an R package.
+3. Render every file in memory. Then refuse (no writes) if rendering would write a `home-path`, if a pointer file has
+   malformed markers, if a flag disagrees with the block, or if a target path is dirty or ignored-but-present
+   (`git status --porcelain --ignored` on those paths) with content that differs from the bytes setup would write. A dirty
+   target identical to the rendered bytes is `SKIP`, so a second run after an uncommitted first run is idempotent. In a non-git
+   directory the dirtiness check is skipped and the plan says so. When `path` is not the git toplevel, setup warns that Claude
+   Code and Codex discover harness files from the working directory up to the repository root.
+4. Build the plan: `CREATE`, `UPDATE` (hash matches), `EDITED` (hash differs, reported only), `FOREIGN`, `KEPT` (slot),
    `ORPHAN` (a headered file of a profile no longer requested), `SKIP` (identical). `--new` defaults the profile to `core` and
    prints the three things a person must do next: fill the slots, review the `.rforge.yaml` block, commit.
-4. Without `--write`, print the plan and stop. With `--write`, apply it. Before replacing each file, setup compares the
-   hash of the bytes it read at plan time with the file's current bytes and stops if they differ (best effort, not
-   atomic). Writes use a temp file and rename. A change-table row is appended only when the plan has at least one `CREATE` or
-   `UPDATE` (`--reason` is then required, including on the first run); its `Change` cell carries the plan digest
-   (`setup <8 hex>`), and a retry after a partial write appends the row only if no row with that digest exists, so the row is
-   written exactly once. A write that fails midway stops, deletes nothing, writes no backup file, and reports exactly which
-   files were written. Then run `review` on the result and report its findings (expected: `slot-unfilled` warnings, and
-   `incomplete` `record-drift` only in a non-git directory).
-5. `--adopt FILE` adds a generated header to one foreign file whose content equals a template render, otherwise refuses.
-6. Idempotent: a second `setup --write` reports all `SKIP` or `KEPT`.
+5. Without `--write`, print the plan and stop. With `--write`, apply it. Before replacing each file, setup compares the bytes it
+   read at plan time with the file's current bytes and stops if they differ. Writes use a temp file and rename. This check is
+   best effort: a concurrent edit between the comparison and the rename is a documented window (directory-descriptor anchoring
+   is deferred). A write that fails midway stops, deletes nothing, writes no backup file, and reports exactly which files were
+   written; a second `setup --write` converges, because written files are then `SKIP` and the rest are still `CREATE`. Then run
+   `review` on the result and report its findings (expected: `slot-unfilled` warnings only).
+6. `--adopt FILE` adds a generated header to one foreign file whose content equals a template render, otherwise refuses.
+7. Idempotent: a second `setup --write` reports all `SKIP` or `KEPT`.
 
 ### 3.9 Wiring inside rforge
 
@@ -325,20 +318,19 @@ CHANGELOG `[Unreleased]`, and the A2 hash re-pin. Release: both PRs merge into `
    headers, no region markers, `codex-only:start/end` markers) returns no `error` finding, and a planted contract defect adds a
    `contract` finding that the clean snapshot lacks.
 2. `setup` dry-run writes nothing (tree byte-identical afterwards) and prints the plan.
-3. `setup --write --reason <text> --profile core` on a bare package fixture (an initialized git repository, nothing committed)
-   creates exactly the `core` files, ignore lines and block, and an immediate `review --fail-on error` exits 0 (`record-drift`
-   is `info` `bootstrap`); after the files are committed it still exits 0, and a later harness commit with no row warns.
-4. A second `setup --write`, committed or not, makes no change and appends no history row.
+3. `setup --write --profile core` on a bare package fixture creates exactly the `core` files, ignore lines and block, and an
+   immediate `review --fail-on error` exits 0; its only findings are the `slot-unfilled` warnings of the unfilled slot stubs.
+4. A second `setup --write`, committed or not, makes no change.
 5. A hand-edited generated file (including its `description:`, `template=` or `version=`) is reported `EDITED` and left
-   byte-identical; `review` reports `template-drift`. Adding a change-table row does not change the region hash; editing
+   byte-identical; `review` reports `template-drift`. Editing the table interior does not change the region hash; editing
    region text or the region's `template=`/`version=` does. A header of the wrong kind or template id, a missing or duplicate
-   header, or a byte-order mark is `header-invalid` (error).
+   header, or a byte-order mark is `header-invalid` (error); a missing expected path is `artifact-missing` (error).
 6. A foreign file is never modified by `setup`; `--adopt` on a non-matching file refuses. A filled slot stays `KEPT`.
-7. `setup` refuses on a differing dirty or ignored target, on a symlink or path escaping the package, on a flag that
-   disagrees with the block, on malformed pointer markers, and on a render that would contain a home path.
+7. `setup` refuses on a differing dirty or ignored target, on a symlink, a hard-linked target or a path escaping the package,
+   on a flag that disagrees with the block, on malformed pointer markers, and on a render that would contain a home path.
 8. Every gating check in 3.6 fails a test when its defect is planted (the finding set is asserted in full, against the clean
    baseline), and passes on the clean render. Deleting one header from a headered harness raises `header-invalid` and leaves
-   `contract` an error. A file older than the shipped template passes its own version's contract manifest.
+   `contract` an error. Editing `version=` and rehashing a file does not weaken its contract check.
 9. `.claude` and `.agents` generated copies of a rendered package differ only inside marked blocks, the `description:` value
    and the header line; slot copies are exempt from `runtime-drift`.
 10. `push_authority` defaults to `ask`; `standing` renders the medfit rule; a mismatch is a `push-authority` error.
@@ -346,11 +338,11 @@ CHANGELOG `[Unreleased]`, and the A2 hash re-pin. Release: both PRs merge into `
 12. `--fail-on warn` or `error` exits 2 on an `INCOMPLETE` or `NOT AUDITED` report; `--fail-on none` exits 0.
 13. The `harness:` reader accepts every fixture PyYAML accepts in the supported subset and rejects tabs, anchors,
     duplicate keys and values containing `{{`, `<!--`, `-->` or a newline.
-14. `--eco` marks the summary `INCOMPLETE` (exit 2 for `warn`/`error`) for an unreadable `DESCRIPTION` or directory or a skipped
-    symlink, and reports `NOT AUDITED` for an empty discovery.
-15. `setup` is safe to retry: after a simulated partial write, a second run completes the plan and the history row appears
-    exactly once; no `.bak` file is ever written.
-16. `review --expect <profile>` on a legacy or empty package is an error.
+14. `--eco` marks the summary `INCOMPLETE` (exit 2 for `warn`/`error`) for an unreadable `DESCRIPTION` or directory, a skipped
+    symlink, or an exhausted depth or directory cap with unvisited directories, and reports `NOT AUDITED` for an empty discovery.
+15. After a simulated partial write, a second `setup --write` completes the plan; no `.bak` file is ever written.
+16. `review --expect <profile>` is an error on a legacy, empty or different-profile harness and on a harness with a missing
+    expected path, and defaults to `--fail-on error`.
 17. `test-all.sh`, the pytest suite (including A2) and the docs build pass in the PR's tree with counts quoted.
 
 ## 5. Test strategy
@@ -358,30 +350,40 @@ CHANGELOG `[Unreleased]`, and the A2 hash re-pin. Release: both PRs merge into `
 Fixtures under `tests/fixtures/harness/`: `bare` (a package with `DESCRIPTION` only), `medfit-snapshot` (a sanitized
 copy of the medfit harness files: no absolute paths, no secrets, package text otherwise unchanged), and rendered
 `core` and `stats` trees produced by `setup` during the test. A planted defect is a one-line mutation of a clean tree,
-applied by the test, that must raise exactly the named finding; the clean tree must raise none. The plan lists each
+applied by the test, that must raise exactly the named finding on top of the clean baseline (the clean render's only findings
+are the `slot-unfilled` warnings of the unfilled slot stubs; the snapshot's baseline is recorded in its test). Mutation rows run
+on a single-runtime (`claude`) fixture unless a row says otherwise, so a shared-text edit does not also trip `runtime-drift`. The plan lists each
 check with its mutation. End to end: render into a temporary git repository, run the rendered staleness commands through
 a real `git` sequence (commit, change a tracked `R/` file, confirm the stale report is identified), and run `--write`
 against a repository whose harness path is dirty. Because the snapshot is sanitized, a recorded spike runs `review`
 on an unsanitized read-only copy of medfit's harness files (kept outside the repository) to show what a real legacy
 review reports before the legacy severities are frozen.
 
-## 6. Carried items and open questions
+## 6. Decisions and open questions
 
-Decided in revision 2: hash plus a 2-way diff, no merge (Q1); a second strict reader (Q2); `.agents/skills` is the Codex
-discovery path and `AGENTS.md` is read whole, regions are inert text (Q3, verified against current Codex documentation; the
-32 KiB cap is the default and configurable); the oracle stub risk is handled by the Phase 0 stop plus the oracle-qa refusal
-(Q4); one release, v2.28.0 with 49 commands (Q5). Decided in revision 3: versioned contract manifests keyed to the file's own
-header; ownership derived from a shipped path manifest plus `review --expect`; bootstrap commit exemption for `record-drift`;
-`--eco` uses rforge's own bounded discovery.
+Decided: hash plus a 2-way diff, no merge; a second strict reader; `.agents/skills` is the Codex discovery path and `AGENTS.md`
+is read whole, regions are inert text (the 32 KiB cap is the default and configurable); the oracle stub risk is handled by the
+Phase 0 stop plus the oracle-qa refusal; one release, v2.28.0 with 49 commands; ownership derived from a shipped path manifest
+with `review --expect` (profile equality and artifact presence); the current contract manifest is the only one in v1; `--eco`
+uses rforge's own bounded discovery that reports exhausted limits.
 
-Still open for the next review:
+Still open:
 
-1. Is the compare-and-swap before each rename (3.8 step 4) enough where Markdown formatters or editors run concurrently, and
-   does the plan digest in the history row leak anything or collide across retries with different plans?
-2. Does `review --expect` fully close the "remove every ownership signal" gap, or must the expectation live in
-   `.rforge.yaml` (which a hand edit can also remove)?
-3. Is a bootstrap exemption keyed to the first commit containing the `begin` marker robust to history rewrites, squash merges
-   of the setup PR, and a `begin` marker added by a hand edit?
-4. Do the versioned contract manifests create an unbounded maintenance burden (every shipped template version keeps its
-   manifest), and what is the retirement rule?
-5. Claude Code and Codex host enforcement of name formats and of `AGENTS.md` regions was not independently verified.
+1. Is the compare-and-swap before each rename enough where formatters or editors run concurrently, or should writes be anchored
+   to validated directory descriptors in v1?
+2. Does `review --expect` close the "remove every ownership signal" gap well enough for CI use, or should the expectation also
+   be recordable in `.rforge.yaml` (which a hand edit can also remove)?
+3. Claude Code and Codex host enforcement of name formats and of `AGENTS.md` regions was not independently verified.
+
+## 7. Deferred to a follow-up
+
+Each was designed in revisions 2 and 3 and cut from v1 after a Codex review found new holes in the added machinery. None is
+needed for the first release, and each can be added without changing the v1 file formats.
+
+- **Change history:** `setup` appending change-table rows (with a `--reason` flag and a plan digest), the `record-drift` check
+  (first-parent commit matching, plan-pointer check) and the bootstrap-commit reconciliation it needed. Problems found: a
+  marker cannot identify a setup commit; a partial write changes the plan and its digest; an early row can record unfinished
+  work. Until then the table interior is hand-maintained.
+- **Historical contract manifests:** verifying an older template version against its own sentence manifest. Until then the
+  current manifest applies to every headered file, an unsupported version is `INCOMPLETE`, and the remedy is `setup`.
+- **Directory-descriptor anchoring** of writes against concurrent edits.
