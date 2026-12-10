@@ -450,6 +450,18 @@ def _block_tree(lines: list[str], start: int) -> dict[str, Any]:
 # ----- validation: nested dict -> HarnessConfig -----
 
 
+_FRONTMATTER_UNSAFE = frozenset(':#"\'[]{}&*!|>%@,')
+
+
+def _frontmatter_unsafe(value: str) -> str | None:
+    """Why `value` cannot sit in a plain YAML scalar of rendered frontmatter, or None when it can."""
+    bad = sorted({ch for ch in value if ch in _FRONTMATTER_UNSAFE or ord(ch) < 32})
+    if bad:
+        shown = " ".join(repr(ch)[1:-1] for ch in bad)
+        return f"must not contain {shown}: it is rendered into YAML frontmatter"
+    return None
+
+
 def _is_escaping_path(value: str) -> str | None:
     """Why `value` is not a package-relative path, or None when it is."""
     if value.startswith(("/", "\\", "~")) or re.match(r"^[A-Za-z]:", value):
@@ -467,6 +479,9 @@ def _validate(tree: dict[str, Any]) -> tuple[HarnessConfig | None, list[str]]:
 
     def err(field: str, message: str) -> None:
         errors.append(f"harness.{field}: {message}")
+
+    def errors_for(field: str) -> bool:
+        return any(e.startswith(f"harness.{field}:") for e in errors)
 
     def map_of(key: str, known: tuple[str, ...], parent: dict[str, Any], prefix: str) -> dict[str, Any]:
         value = parent.get(key)
@@ -493,6 +508,10 @@ def _validate(tree: dict[str, Any]) -> tuple[HarnessConfig | None, list[str]]:
             return default
         if path:
             why = _is_escaping_path(value)
+            if why:
+                err(field, why)
+        if key == "plan_dir" and not errors_for(field):
+            why = _frontmatter_unsafe(value)
             if why:
                 err(field, why)
         return value
@@ -1320,6 +1339,9 @@ def _check_params(params: Mapping[str, Any]) -> dict[str, Any]:
     for name in ("base_branch", "plan_dir", "workspace", "command_test", "command_check", "command_lint"):
         if not isinstance(values[name], str) or not values[name]:
             raise ValueError(f"parameter {name!r} must be a non-empty string")
+    why = _frontmatter_unsafe(values["plan_dir"])
+    if why:
+        raise ValueError(f"parameter 'plan_dir' {why}")
     for name in ("base_branch", "plan_dir", "workspace", "command_test", "command_check", "command_lint"):
         if "`" in values[name]:
             raise ValueError(f"parameter {name!r} must not contain a backtick (it is rendered inside inline code)")

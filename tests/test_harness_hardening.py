@@ -71,3 +71,41 @@ def test_snapshot_files_listed_in_source_md_are_tracked():
     assert "`AGENTS.md`" in source
     on_disk = {str(p.relative_to(ROOT)) for p in (ROOT / snap).rglob("*") if p.is_file()}
     assert on_disk - tracked == set(), sorted(on_disk - tracked)
+
+
+# ---- finding 8: rendered frontmatter must be valid YAML ----
+
+
+def _frontmatter(text: str) -> str:
+    assert text.startswith("---\n")
+    return text.split("\n---\n", 1)[0][4:]
+
+
+@pytest.mark.parametrize("profile", ["core", "stats"])
+def test_rendered_frontmatter_parses_as_yaml(profile):
+    yaml = pytest.importorskip("yaml")
+    from tests.harness_review_helpers import PARAMS
+
+    rendered = harness.render_harness(profile, ("claude", "codex"), dict(PARAMS))
+    checked = 0
+    for rel, text in rendered.items():
+        if rel.endswith(".md") and "---\n" in text:
+            data = yaml.safe_load(_frontmatter(text[text.index("---\n"):]))
+            assert isinstance(data, dict) and data.get("description"), rel
+            checked += 1
+    assert checked >= 4
+
+
+@pytest.mark.parametrize("bad", ["drafts: current", "a # b", 'a"b', "a'b", "[x]"])
+def test_unsafe_plan_dir_is_rejected_at_config_and_render(bad):
+    from tests.harness_review_helpers import PARAMS, block_text
+
+    text = block_text().replace("  profile: core\n", f"  profile: core\n  plan_dir: {json_quote(bad)}\n")
+    cfg, findings = harness.parse_harness_block(text)
+    assert cfg is None and any("plan_dir" in f["message"] for f in findings)
+    with pytest.raises(ValueError, match="plan_dir"):
+        harness.render_harness("core", ("claude",), {**PARAMS, "plan_dir": bad})
+
+
+def json_quote(value: str) -> str:
+    return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
