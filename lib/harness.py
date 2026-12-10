@@ -1814,6 +1814,9 @@ def _review(root: str, expect: str | None, level: str) -> dict[str, Any]:
                     F.append(_rf("structural", "error", rel, f"name {fields['name']!r} does not match {expected_name!r}"))
             if _role_of(rel) == "orchestrator":
                 for ref in dict.fromkeys(_REF_RE.findall(text)):
+                    # only names under this package's slug are harness references (`pre-docs` is a stage name)
+                    if package_slug and not ref.startswith(package_slug + "-"):
+                        continue
                     if ref not in existing_names:
                         F.append(_rf("structural", "error", rel, f"references {ref!r}, which does not exist"))
         if find_placeholders(text):
