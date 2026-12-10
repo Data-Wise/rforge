@@ -55,3 +55,19 @@ def test_cli_fail_on_none_still_works(tmp_path):
     with pytest.raises(SystemExit) as exc:
         harness.main(["review", str(tmp_path), "--fail-onn", "error"])
     assert exc.value.code == 2
+
+
+# ---- finding 7: the snapshot must be fully tracked (a global gitignore can hide AGENTS.md) ----
+
+
+def test_snapshot_files_listed_in_source_md_are_tracked():
+    snap = "tests/fixtures/harness/medfit-snapshot"
+    tracked = set(subprocess.run(["git", "ls-files", snap], cwd=ROOT, capture_output=True, text=True,
+                                 check=True).stdout.split("\n"))
+    if len(tracked) <= 1:
+        pytest.skip("not a git checkout")
+    assert f"{snap}/AGENTS.md" in tracked
+    source = (ROOT / snap / "SOURCE.md").read_text(encoding="utf-8")
+    assert "`AGENTS.md`" in source
+    on_disk = {str(p.relative_to(ROOT)) for p in (ROOT / snap).rglob("*") if p.is_file()}
+    assert on_disk - tracked == set(), sorted(on_disk - tracked)
