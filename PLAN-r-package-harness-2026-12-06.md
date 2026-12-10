@@ -502,6 +502,22 @@ applies those task edits together with the changes below. The reviewer's recomme
 | 7 | P2 | Unhashed table admits changes; escape and CRLF undefined | Table interior is opaque hand-maintained text, never parsed or written; region bounds and CRLF specified (R12, R13) |
 | 8 | P2 | Tasks and tests diverge | Task edits applied; single-runtime fixture rule; rows CO1, PA1, PA2 added; AC owners set (T5 owns AC16, T13 AC15); T11 and T15 name the A2 literal moves |
 
+### Round 5: Codex code review of PR A, 2026-12-10
+
+Codex statically reviewed the PR A code and returned eight findings. Findings 1, 4 and 7 were confirmed by the coordinator; the
+rest were each reproduced with a failing test before the fix. Tests live in `tests/test_harness_hardening.py` unless noted.
+
+| # | Sev | Check | Change |
+|---|---|---|---|
+| 1 | Blocker | The CI hardcoded-path grep over `commands agents lib` matched the home-path detector | The detector regex is built from pieces; `test_ci_hardcoded_path_grep_is_clean` mirrors the grep |
+| 2 | High | Symlinked `.claude/skills`, `.claude`, and an ecosystem `DESCRIPTION` were listed or opened before containment | `_Reader` checks the resolved path before `listdir`/`isdir`; discovery checks `DESCRIPTION`; an external target is `unreadable`/a diagnostic and marks the report INCOMPLETE; three symlink tests |
+| 3 | High | Comment openers mid-line, duplicate headings, fenced push rules and fenced `## Checks` were credited | One Markdown-aware line parse (`_usable_lines`) for the contract, push-rule and declared-check predicates; each heading instance is checked alone; four mutation tests |
+| 4 | High | `parse_known_args` ignored `--fail-onn error` and exited 0 | `parse_args`; two CLI tests |
+| 5 | Medium | `harness<TAB>:` was not recognized; tabs on blank or comment lines in the block passed | Key regex accepts tab before the colon; tabs rejected on every line of the block (`tests/test_harness_config.py`) |
+| 6 | Medium | Marker parsing, placeholder, home-path and contract checks inspected the table interior the hash excludes | `region_outside_table()` feeds every pointer content check; marker scan skips the interior (a duplicate `table:begin` stays an error); R12 tests through `review()` |
+| 7 | Medium | The medfit snapshot `AGENTS.md` was untracked (global gitignore) | Force-added; `test_snapshot_files_listed_in_source_md_are_tracked` uses `git ls-files`. No other fixture or template file was ignored |
+| 8 | Medium | `plan_dir: "drafts: current"` rendered invalid YAML frontmatter | Rejected at config validation and in `render_harness` (chars `:#"'[]{}&*!|>%@,` and controls); renders without those characters stay byte-stable; PyYAML frontmatter test |
+
 ## Decisions made during build
 
 ### Phase 1 (T1, T2)
