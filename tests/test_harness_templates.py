@@ -626,3 +626,9 @@ def test_templates_ship_with_the_package():
         ["git", "check-ignore", "-q", "lib/harness_templates/manifest.json"], cwd=ROOT, check=False
     )
     assert ignored.returncode == 1  # exit 1 means "not ignored"
+
+
+def test_stats_profile_is_shipped():
+    assert STATS
+    ids = {entry["id"] for entry in harness.load_manifest()["files"]}
+    assert {"oracle-qa", "oracle-check"} <= ids

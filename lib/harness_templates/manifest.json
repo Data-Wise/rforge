@@ -6,10 +6,7 @@
       "id": "orchestrator",
       "source": "core/orchestrator/SKILL.md",
       "kind": "generated",
-      "profiles": [
-        "core",
-        "stats"
-      ],
+      "profiles": ["core", "stats"],
       "targets": {
         "claude": ".claude/skills/{{rforge:slug}}-orchestrator/SKILL.md",
         "codex": ".agents/skills/{{rforge:slug}}-orchestrator/SKILL.md"
@@ -19,10 +16,7 @@
       "id": "tools",
       "source": "core/orchestrator/references/tools.md",
       "kind": "generated",
-      "profiles": [
-        "core",
-        "stats"
-      ],
+      "profiles": ["core", "stats"],
       "targets": {
         "claude": ".claude/skills/{{rforge:slug}}-orchestrator/references/tools.md",
         "codex": ".agents/skills/{{rforge:slug}}-orchestrator/references/tools.md"
@@ -32,120 +26,74 @@
       "id": "implementer",
       "source": "core/agents/implementer.md",
       "kind": "generated",
-      "profiles": [
-        "core",
-        "stats"
-      ],
-      "targets": {
-        "claude": ".claude/agents/{{rforge:slug}}-implementer.md"
-      }
+      "profiles": ["core", "stats"],
+      "targets": {"claude": ".claude/agents/{{rforge:slug}}-implementer.md"}
     },
     {
       "id": "gates",
       "source": "core/agents/gates.md",
       "kind": "generated",
-      "profiles": [
-        "core",
-        "stats"
-      ],
-      "targets": {
-        "claude": ".claude/agents/{{rforge:slug}}-gates.md"
-      }
+      "profiles": ["core", "stats"],
+      "targets": {"claude": ".claude/agents/{{rforge:slug}}-gates.md"}
     },
     {
       "id": "docs",
       "source": "core/agents/docs.md",
       "kind": "generated",
-      "profiles": [
-        "core",
-        "stats"
-      ],
-      "targets": {
-        "claude": ".claude/agents/{{rforge:slug}}-docs.md"
-      }
+      "profiles": ["core", "stats"],
+      "targets": {"claude": ".claude/agents/{{rforge:slug}}-docs.md"}
+    },
+    {
+      "id": "oracle-qa",
+      "source": "stats/agents/oracle-qa.md",
+      "kind": "generated",
+      "profiles": ["stats"],
+      "targets": {"claude": ".claude/agents/{{rforge:slug}}-oracle-qa.md"}
     },
     {
       "id": "risk-tier",
       "source": "core/risk-tier/SKILL.md",
       "kind": "slot",
-      "profiles": [
-        "core",
-        "stats"
-      ],
+      "profiles": ["core", "stats"],
       "targets": {
         "claude": ".claude/skills/{{rforge:slug}}-risk-tier/SKILL.md",
         "codex": ".agents/skills/{{rforge:slug}}-risk-tier/SKILL.md"
       }
     },
     {
+      "id": "oracle-check",
+      "source": "stats/oracle-check/SKILL.md",
+      "kind": "slot",
+      "profiles": ["stats"],
+      "targets": {
+        "claude": ".claude/skills/{{rforge:slug}}-oracle-check/SKILL.md",
+        "codex": ".agents/skills/{{rforge:slug}}-oracle-check/SKILL.md"
+      }
+    },
+    {
       "id": "pointer",
       "source": "core/pointer.md",
       "kind": "region",
-      "profiles": [
-        "core",
-        "stats"
-      ],
-      "targets": {
-        "claude": "CLAUDE.md",
-        "codex": "AGENTS.md"
-      }
+      "profiles": ["core", "stats"],
+      "targets": {"claude": "CLAUDE.md", "codex": "AGENTS.md"}
     }
   ],
   "ignore": [
     {
       "path": ".gitignore",
       "entries": [
-        {
-          "value": "{workspace}/",
-          "runtimes": [
-            "claude",
-            "codex"
-          ]
-        }
+        {"value": "{workspace}/", "runtimes": ["claude", "codex"]}
       ]
     },
     {
       "path": ".Rbuildignore",
       "entries": [
-        {
-          "value": "^\\.claude$",
-          "runtimes": [
-            "claude"
-          ]
-        },
-        {
-          "value": "^\\.agents$",
-          "runtimes": [
-            "codex"
-          ]
-        },
-        {
-          "value": "^{workspace}$",
-          "runtimes": [
-            "claude",
-            "codex"
-          ]
-        },
-        {
-          "value": "^CLAUDE\\.md$",
-          "runtimes": [
-            "claude"
-          ]
-        },
-        {
-          "value": "^AGENTS\\.md$",
-          "runtimes": [
-            "codex"
-          ],
-          "optional": true
-        },
-        {
-          "value": "^{plan_dir}$",
-          "runtimes": [
-            "claude",
-            "codex"
-          ]
-        }
+        {"value": "^\\.claude$", "runtimes": ["claude"]},
+        {"value": "^\\.agents$", "runtimes": ["codex"]},
+        {"value": "^{workspace}$", "runtimes": ["claude", "codex"]},
+        {"value": "^CLAUDE\\.md$", "runtimes": ["claude"]},
+        {"value": "^AGENTS\\.md$", "runtimes": ["codex"], "optional": true},
+        {"value": "^{plan_dir}$", "runtimes": ["claude", "codex"]}
       ]
     }
   ],
@@ -158,6 +106,13 @@
           "sentences": [
             "Phase 0 answers a question, a read-only explanation, a status check or a one-line edit directly and stops; it starts no stage.",
             "Phase 0 also stops, and starts no stage, while a slot file listed below still contains the sentinel `TODO(rforge-harness)`; ask the user to fill it in."
+          ]
+        },
+        {
+          "heading": "Phase 2b: independent QA",
+          "profiles": ["stats"],
+          "sentences": [
+            "A QA report is `Verdict: FAIL` when the `{slug}-oracle-check` skill declares no check under its `## Checks` heading."
           ]
         },
         {
@@ -204,6 +159,24 @@
     {
       "template": "docs",
       "sections": [
+        {
+          "heading": "Report contract",
+          "sentences": [
+            "A report ends with exactly two lines: `Source: <git sha>`, then `Verdict: PASS` or `Verdict: FAIL`.",
+            "A report with a missing, duplicated or reworded `Source:` or `Verdict:` line is a failed stage."
+          ]
+        }
+      ]
+    },
+    {
+      "template": "oracle-qa",
+      "sections": [
+        {
+          "heading": "Refusal rule",
+          "sentences": [
+            "Refuse `Verdict: PASS` unless the `{slug}-oracle-check` skill declares at least one check under its `## Checks` heading."
+          ]
+        },
         {
           "heading": "Report contract",
           "sentences": [
