@@ -180,3 +180,50 @@ def test_fenced_checks_list_is_not_a_declared_check(tmp_path):
     assert ("slot-unfilled", "warn", ORACLE) in keys(harness.review(tmp_path))
     write(tmp_path, ORACLE, filled.replace("## Checks\n", "## Checks\n\n<!--\n- Compare mean() to the closed form.\n-->\n"))
     assert ("slot-unfilled", "warn", ORACLE) in keys(harness.review(tmp_path))
+
+
+# ---- finding 2: containment is checked before enumerating or opening ----
+
+
+def _outside(tmp_path):
+    out = tmp_path / "outside"
+    (out / "skills").mkdir(parents=True)
+    return out
+
+
+def _pkg(tmp_path):
+    pkg = tmp_path / "pkg"
+    pkg.mkdir()
+    (pkg / "DESCRIPTION").write_text("Package: mypkg\n", encoding="utf-8")
+    return pkg
+
+
+def test_symlinked_skills_dir_to_outside_is_incomplete_not_none(tmp_path):
+    out, pkg = _outside(tmp_path), _pkg(tmp_path)
+    (pkg / ".claude").mkdir()
+    (pkg / ".claude" / "skills").symlink_to(out / "skills")
+    report = harness.review(pkg)
+    assert report["status"] != "none" and report["incomplete"]
+    assert ("unreadable", "error", ".claude/skills") in keys(report)
+
+
+def test_symlinked_claude_dir_to_outside_is_incomplete_not_none(tmp_path):
+    out, pkg = _outside(tmp_path), _pkg(tmp_path)
+    (out / "agents").mkdir()
+    (pkg / ".claude").symlink_to(out)
+    report = harness.review(pkg)
+    assert report["status"] != "none" and report["incomplete"]
+    assert any(f["id"] == "unreadable" for f in report["findings"])
+
+
+def test_eco_description_symlink_out_is_not_opened(tmp_path):
+    root = tmp_path / "eco"
+    child = root / "child"
+    child.mkdir(parents=True)
+    secret = tmp_path / "secret.txt"
+    secret.write_text("Package: leaked\n", encoding="utf-8")
+    (child / "DESCRIPTION").symlink_to(secret)
+    packages, notes = harness.discover_packages(root)
+    assert any("DESCRIPTION" in n and "outside the package" in n for n in notes)
+    eco = harness.review_eco(root)
+    assert eco["incomplete"] and eco["status"] == "incomplete"

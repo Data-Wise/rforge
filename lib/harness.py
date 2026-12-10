@@ -1598,6 +1598,7 @@ class _Reader:
         self.findings: list[Finding] = []
         self.incomplete = False
         self._cache: dict[str, tuple[str | None, str]] = {}
+        self._flagged: set[str] = set()
 
     def _bad(self, rel: str, why: str) -> tuple[None, str]:
         self.incomplete = True
@@ -1632,7 +1633,31 @@ class _Reader:
         self._cache[real] = result
         return result
 
+    def _contained(self, rel: str) -> bool:
+        """True when `rel` is absent or resolves inside the package; an external target is recorded, never followed."""
+        full = os.path.join(self.arg, rel)
+        try:
+            os.lstat(full)
+        except (FileNotFoundError, NotADirectoryError):
+            return True
+        except OSError as exc:
+            self._bad(rel, exc.strerror or "I/O error")
+            return False
+        real = os.path.realpath(full)
+        try:
+            inside = os.path.commonpath([real, self.real]) == self.real
+        except ValueError:
+            inside = False
+        if not inside:
+            if rel not in self._flagged:
+                self._flagged.add(rel)
+                self._bad(rel, "resolves outside the package; not followed")
+            return False
+        return True
+
     def listdir(self, rel: str) -> list[str]:
+        if not self._contained(rel):
+            return []
         try:
             return sorted(os.listdir(os.path.join(self.arg, rel)))
         except (FileNotFoundError, NotADirectoryError):
@@ -1642,7 +1667,7 @@ class _Reader:
             return []
 
     def isdir(self, rel: str) -> bool:
-        return os.path.isdir(os.path.join(self.arg, rel))
+        return self._contained(rel) and os.path.isdir(os.path.join(self.arg, rel))
 
 
 def _harness_files(rd: _Reader) -> list[str]:
@@ -2121,9 +2146,14 @@ def discover_packages(root: str | os.PathLike[str]) -> tuple[list[str], list[str
             notes.append(f"{shown}: directory not readable ({exc.strerror or 'I/O error'}); not searched")
             continue
         if any(e.name == "DESCRIPTION" for e in entries):
+            desc_path = os.path.join(here, "DESCRIPTION")
             try:
-                with open(os.path.join(here, "DESCRIPTION"), "rb") as handle:
-                    handle.read(1)
+                real_desc, real_here = os.path.realpath(desc_path), os.path.realpath(here)
+                if os.path.commonpath([real_desc, real_here]) != real_here:
+                    notes.append(f"{os.path.join(shown, 'DESCRIPTION')}: resolves outside the package; not followed")
+                else:
+                    with open(desc_path, "rb") as handle:
+                        handle.read(1)
             except OSError as exc:
                 notes.append(f"{os.path.join(shown, 'DESCRIPTION')}: DESCRIPTION not readable "
                              f"({exc.strerror or 'I/O error'})")
