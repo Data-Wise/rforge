@@ -10,6 +10,13 @@ building blocks that both commands share:
   return a frozen `HarnessConfig`. Every unsupported construct is reported as a
   `block-missing` finding naming the field; nothing is silently skipped.
 
+- **Renderer and hashes** (SPEC 3.1-3.3) -- `render()` substitutes `{{rforge:NAME}}`
+  tokens and keeps one runtime's `claude-only`/`codex-only` blocks; `with_header()`,
+  `parse_header()` and `file_sha256()` implement the generated/slot file header and
+  its body hash; `parse_region()`, `region_sha256()` and `stamp_region()` do the same
+  for the pointer region in `CLAUDE.md`/`AGENTS.md`; `strip_blocks()` is the
+  `runtime-drift` normalizer; `slug()` and `find_placeholders()` round it out.
+
 Every function that reads input returns findings (dicts with `id`, `severity`,
 `path`, `message`) instead of raising. Findings never contain absolute paths.
 
@@ -22,9 +29,11 @@ Usage (Python API):
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import unicodedata
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -619,3 +628,493 @@ def read_harness_config(path: str | os.PathLike[str]) -> tuple[HarnessConfig | N
     except ValueError as exc:  # commonpath on mixed drives and similar
         return None, [_finding(unreadable, f".rforge.yaml could not be read: {exc}")]
     return parse_harness_block(text)
+
+
+# ───────────────────────── T2: renderer, headers, regions, runtime blocks ─────────────────────────
+
+HEADER_PREFIX = "<!-- rforge-harness: "
+HEADER_KINDS = ("generated", "slot")
+ZERO_DIGEST = "0" * 64
+MAX_SLUG = 40
+
+_TEMPLATE_ID = r"[a-z0-9][a-z0-9._-]*"
+_VERSION = r"(?:0|[1-9][0-9]*)"
+_HEADER_RE = re.compile(
+    rf"^<!-- rforge-harness: kind=(generated|slot) template=({_TEMPLATE_ID}) version=({_VERSION})"
+    r"(?: body-sha256=([0-9a-f]{64}))? -->$"
+)
+_REGION_MARK = "<!-- rforge-harness:"
+_BEGIN_RE = re.compile(
+    rf"^<!-- rforge-harness:begin template=({_TEMPLATE_ID}) version=({_VERSION}) "
+    r"region-sha256=([0-9a-f]{64}) -->[ \t]*$"
+)
+_END_TEXT = "<!-- rforge-harness:end -->"
+_END_RE = re.compile(r"^<!-- rforge-harness:end -->[ \t]*$")
+_TABLE_BEGIN_RE = re.compile(r"^<!-- rforge-harness:table:begin -->[ \t]*$")
+_TABLE_END_RE = re.compile(r"^<!-- rforge-harness:table:end -->[ \t]*$")
+_BLOCK_RE = re.compile(r"^<!-- (claude|codex)-only:(start|end) -->[ \t]*$")
+_BLOCK_WORD_RE = re.compile(r"(?:claude|codex)-only:(?:start|end)")
+_TOKEN_RE = re.compile(r"\{\{rforge:([A-Za-z][A-Za-z0-9_]*)\}\}")
+_PLACEHOLDER_RE = re.compile(r"\{\{\s*rforge\s*:[^{}]*\}\}")
+
+ParseError = dict[str, str]
+
+
+def _error(code: str, message: str) -> ParseError:
+    return {"code": code, "message": message}
+
+
+def _normalize(text: str) -> str:
+    """CRLF to LF. A lone CR is left alone (and is then ordinary text)."""
+    return text.replace("\r\n", "\n")
+
+
+def _sha256(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _frontmatter_close(lines: list[str]) -> int | None:
+    """Index of the closing `---` of a leading frontmatter, -1 when the file has none.
+
+    `None` means a frontmatter that never closes.
+    """
+    if not lines or lines[0] != "---":
+        return -1
+    for index in range(1, len(lines)):
+        if lines[index] == "---":
+            return index
+    return None
+
+
+# ----- slug and placeholders -----
+
+
+def slug(package: str) -> str:
+    """The `<slug>` of SPEC 3.1: lowercase, runs outside `[a-z0-9]` become one `-`, trimmed.
+
+    `RMediation` gives `rmediation`, `data.table` gives `data-table`. Raises
+    `ValueError` for an empty result or one longer than 40 characters.
+    """
+    result = re.sub(r"[^a-z0-9]+", "-", package.lower()).strip("-")
+    if not result:
+        raise ValueError(f"package name {package!r} has no letters or digits to build a slug from")
+    if len(result) > MAX_SLUG:
+        raise ValueError(f"slug {result!r} is longer than {MAX_SLUG} characters")
+    return result
+
+
+def find_placeholders(text: str) -> list[str]:
+    """Reserved `{{rforge:NAME}}` tokens in `text`, in order, repeats included.
+
+    Anything shaped like a reserved token counts, so a malformed `{{rforge:}}` or
+    `{{ rforge:x }}` cannot slip past. Other double braces (rlang's `{{x}}`) are
+    not placeholders.
+    """
+    return _PLACEHOLDER_RE.findall(text)
+
+
+# ----- runtime blocks -----
+
+
+def _scan_blocks(lines: list[str]) -> tuple[list[tuple[str, int, int]], list[ParseError]]:
+    """Outermost blocks as (runtime, start index, end index), plus structural problems."""
+    spans: list[tuple[str, int, int]] = []
+    problems: list[ParseError] = []
+    stack: list[tuple[str, int]] = []
+    for index, line in enumerate(lines):
+        match = _BLOCK_RE.match(line)
+        if match is None:
+            if _BLOCK_WORD_RE.search(line):
+                problems.append(
+                    _error("malformed", f"line {index + 1}: a runtime block marker must stand alone on its line")
+                )
+            continue
+        runtime, edge = match.group(1), match.group(2)
+        if edge == "start":
+            if stack:
+                problems.append(_error("nested", f"line {index + 1}: runtime blocks must not be nested"))
+            stack.append((runtime, index))
+            continue
+        if not stack:
+            problems.append(_error("unbalanced", f"line {index + 1}: {runtime}-only:end without a start"))
+            continue
+        open_runtime, start = stack.pop()
+        if open_runtime != runtime:
+            problems.append(
+                _error("unbalanced", f"line {index + 1}: {runtime}-only:end closes a {open_runtime}-only block")
+            )
+        elif not stack:
+            spans.append((runtime, start, index))
+    for open_runtime, start in stack:
+        problems.append(_error("unbalanced", f"line {start + 1}: {open_runtime}-only:start is never closed"))
+    return spans, problems
+
+
+def check_runtime_blocks(text: str, runtime: str | None = None) -> list[ParseError]:
+    """Problems with the `claude-only`/`codex-only` markers of `text` (SPEC 3.3 `runtime-block`).
+
+    Reports unbalanced, nested and inline markers (codes `unbalanced`, `nested`,
+    `malformed`). When `runtime` is given, a block of the other runtime is also a
+    problem (code `other-runtime`). An empty list means clean. A template holds
+    both runtimes' blocks, so call it without `runtime`.
+    """
+    if runtime is not None and runtime not in RUNTIMES:
+        raise ValueError(f"unknown runtime {runtime!r}")
+    lines = _normalize(text).split("\n")
+    spans, problems = _scan_blocks(lines)
+    if runtime is not None:
+        for block_runtime, start, _end in spans:
+            if block_runtime != runtime:
+                problems.append(
+                    _error("other-runtime", f"line {start + 1}: a {block_runtime}-only block in a {runtime} copy")
+                )
+    return problems
+
+
+# ----- render -----
+
+
+def render(template_text: str, params: Mapping[str, str], runtime: str) -> str:
+    """Render one template for one runtime (SPEC 3.1, 3.3). Deterministic, LF only.
+
+    Removes the other runtime's marked blocks (the retained runtime's markers stay),
+    then substitutes `{{rforge:NAME}}` tokens from `params`. Raises `ValueError` for
+    an unknown runtime, malformed or unbalanced block markers, an unknown or
+    malformed reserved token, or a parameter value that is not a single-line string
+    free of reserved tokens. Tokens inside a removed block need no parameter. Blank
+    lines left where a block was removed are collapsed so the output has no double
+    blank line the template did not already have.
+    """
+    if runtime not in RUNTIMES:
+        raise ValueError(f"unknown runtime {runtime!r} (expected one of {', '.join(RUNTIMES)})")
+    for name, value in params.items():
+        if not isinstance(value, str):
+            raise ValueError(f"parameter {name!r} must be a string")  # noqa: TRY004
+        if "\n" in value or "\r" in value:
+            raise ValueError(f"parameter {name!r} must be a single line")
+        if find_placeholders(value):
+            raise ValueError(f"parameter {name!r} must not contain a reserved {{{{rforge:...}}}} token")
+    text = _normalize(template_text)
+    if text == "":
+        return ""
+    ends_with_newline = text.endswith("\n")
+    lines = (text[:-1] if ends_with_newline else text).split("\n")
+    spans, problems = _scan_blocks(lines)
+    if problems:
+        raise ValueError(f"template block markers: {problems[0]['message']}")
+    other = "codex" if runtime == "claude" else "claude"
+    removed = {start: end for block_runtime, start, end in spans if block_runtime == other}
+    out: list[str] = []
+    index = 0
+    tail_removed = False
+    while index < len(lines):
+        if index in removed:
+            index = removed[index] + 1
+            if not out or out[-1].strip() == "":
+                while index < len(lines) and lines[index].strip() == "":
+                    index += 1
+            tail_removed = index >= len(lines)
+            continue
+        out.append(lines[index])
+        index += 1
+    if tail_removed:
+        while out and out[-1].strip() == "":
+            out.pop()
+        ends_with_newline = True
+    if not out:
+        return ""
+    rendered = "\n".join(out) + ("\n" if ends_with_newline else "")
+    for token in find_placeholders(rendered):
+        if _TOKEN_RE.fullmatch(token) is None:
+            raise ValueError(f"malformed placeholder {token!r} (expected {{{{rforge:NAME}}}})")
+
+    def substitute(match: re.Match[str]) -> str:
+        name = match.group(1)
+        if name not in params:
+            raise ValueError(f"unknown placeholder {{{{rforge:{name}}}}}")
+        return params[name]
+
+    return _TOKEN_RE.sub(substitute, rendered)
+
+
+# ----- file header and body hash -----
+
+
+@dataclass(frozen=True)
+class Header:
+    """A parsed generated/slot header (SPEC 3.2). `body_sha256` is None for a slot."""
+
+    kind: str
+    template: str
+    version: int
+    body_sha256: str | None
+    line: int  # 0-based index of the header line
+
+
+def parse_header(text: str) -> tuple[Header | None, ParseError | None]:
+    """Parse the one header of a harness file (SPEC 3.2).
+
+    Returns `(header, None)` or `(None, {"code", "message"})`. Codes: `bom`,
+    `frontmatter` (a frontmatter that never closes), `missing` (no header line at
+    all, so the caller decides between foreign and `header-invalid`), `duplicate`,
+    `misplaced` (not the line after the closing `---`, or line 1 without
+    frontmatter) and `malformed` (any other deviation from the strict grammar).
+    CRLF is accepted. Never raises.
+    """
+    if text.startswith("\ufeff"):
+        return None, _error("bom", "the file starts with a byte-order mark")
+    lines = _normalize(text).split("\n")
+    close = _frontmatter_close(lines)
+    if close is None:
+        return None, _error("frontmatter", "the frontmatter is not closed by a `---` line")
+    expected = close + 1 if close >= 0 else 0
+    found = [i for i, line in enumerate(lines) if line.strip().startswith(HEADER_PREFIX)]
+    if not found:
+        return None, _error("missing", "no rforge-harness header")
+    if len(found) > 1:
+        return None, _error("duplicate", f"{len(found)} rforge-harness headers (lines {', '.join(str(i + 1) for i in found)})")
+    index = found[0]
+    if index != expected:
+        return None, _error("misplaced", f"the header is on line {index + 1}, expected line {expected + 1}")
+    match = _HEADER_RE.match(lines[index])
+    if match is None:
+        return None, _error("malformed", f"line {index + 1}: the header does not match the strict grammar")
+    kind, template, version, digest = match.groups()
+    if (kind == "generated") != (digest is not None):
+        return None, _error(
+            "malformed",
+            f"line {index + 1}: a generated header needs body-sha256 and a slot header must not have it",
+        )
+    return Header(kind, template, int(version), digest, index), None
+
+
+def file_sha256(text: str) -> str:
+    """Body hash of a generated file (SPEC 3.2): SHA-256 of the text with CRLF as LF.
+
+    Only the 64 hex digits of the header's own `body-sha256` value (found at the
+    header position, not by searching) are replaced by zeros; the final newline and
+    every other byte count. Raises `ValueError` when the text has no valid generated
+    header, or has a slot header (a slot carries no hash).
+    """
+    header, error = parse_header(text)
+    if error is not None:
+        raise ValueError(f"cannot hash: {error['message']}")
+    assert header is not None
+    if header.body_sha256 is None:
+        raise ValueError("cannot hash: a slot file carries no body hash")
+    lines = _normalize(text).split("\n")
+    line = lines[header.line]
+    at = line.rindex("body-sha256=") + len("body-sha256=")
+    lines[header.line] = line[:at] + ZERO_DIGEST + line[at + 64 :]
+    return _sha256("\n".join(lines))
+
+
+def with_header(text: str, kind: str, template_id: str, version: int) -> str:
+    """Insert a header into header-less `text` (LF output). Generated headers carry the hash.
+
+    The header goes on the line after the closing frontmatter `---`, or on line 1
+    when the file has no frontmatter. Raises `ValueError` for a bad kind, template
+    id or version, a byte-order mark, an existing header, or unclosed frontmatter.
+    """
+    if kind not in HEADER_KINDS:
+        raise ValueError(f"unknown header kind {kind!r}")
+    if not re.fullmatch(_TEMPLATE_ID, template_id):
+        raise ValueError(f"bad template id {template_id!r}")
+    if not isinstance(version, int) or isinstance(version, bool) or version < 0:
+        raise ValueError(f"bad version {version!r}")
+    if text.startswith("\ufeff"):
+        raise ValueError("the text starts with a byte-order mark")
+    lines = _normalize(text).split("\n")
+    if any(line.strip().startswith(HEADER_PREFIX) for line in lines):
+        raise ValueError("the text already has an rforge-harness header")
+    close = _frontmatter_close(lines)
+    if close is None:
+        raise ValueError("the frontmatter is not closed by a `---` line")
+    position = close + 1 if close >= 0 else 0
+    header = f"{HEADER_PREFIX}kind={kind} template={template_id} version={version}"
+    header += f" body-sha256={ZERO_DIGEST} -->" if kind == "generated" else " -->"
+    lines.insert(position, header)
+    result = "\n".join(lines)
+    if kind == "slot":
+        return result
+    digest = file_sha256(result)
+    lines[position] = header.replace(ZERO_DIGEST, digest)
+    return "\n".join(lines)
+
+
+# ----- pointer region -----
+
+
+@dataclass(frozen=True)
+class Region:
+    """A parsed pointer region (SPEC 3.2) with offsets into the original text.
+
+    `start` is the first character of the begin line and `end` is just past the
+    `-->` of the end marker (whitespace after it is outside the region). `text` is
+    that slice as it appears in the file, line terminators included.
+    `table_interior` is the opaque text strictly between the two table marker lines.
+    """
+
+    template: str
+    version: int
+    stored_sha256: str
+    start: int
+    end: int
+    begin_line: int
+    table_begin_line: int
+    table_end_line: int
+    end_line: int
+    text: str
+    table_interior: str
+
+
+def parse_region(text: str) -> tuple[Region | None, ParseError | None]:
+    """Find the single pointer region of a `CLAUDE.md`/`AGENTS.md` text (SPEC 3.2).
+
+    Returns `(region, None)` or `(None, {"code", "message"})`. Code `missing` means
+    no marker at all (the caller appends a region); `malformed`, `duplicate`,
+    `nested`, `unbalanced` and `unordered` are structural errors. Marker lines are
+    recognized only at column 0 in their exact form; prose that merely mentions a
+    marker is not one. Never raises.
+    """
+    offsets: list[int] = []
+    raws = text.split("\n")
+    position = 0
+    for raw in raws:
+        offsets.append(position)
+        position += len(raw) + 1
+    contents = [raw.removesuffix("\r") for raw in raws]
+    marks: dict[str, list[int]] = {"begin": [], "end": [], "tbegin": [], "tend": []}
+    candidates = 0
+    for index, content in enumerate(contents):
+        stripped = content.strip()
+        if not stripped.startswith(_REGION_MARK) or stripped.startswith(HEADER_PREFIX):
+            continue
+        candidates += 1
+        if _BEGIN_RE.match(content):
+            marks["begin"].append(index)
+        elif _END_RE.match(content):
+            marks["end"].append(index)
+        elif _TABLE_BEGIN_RE.match(content):
+            marks["tbegin"].append(index)
+        elif _TABLE_END_RE.match(content):
+            marks["tend"].append(index)
+        else:
+            return None, _error("malformed", f"line {index + 1}: a malformed rforge-harness marker")
+    if candidates == 0:
+        return None, _error("missing", "no rforge-harness region markers")
+    names = {"begin": "begin", "end": "end", "tbegin": "table:begin", "tend": "table:end"}
+    for key, found in marks.items():
+        if len(found) > 1:
+            if key == "begin" and marks["end"] and found[1] < marks["end"][0]:
+                return None, _error("nested", f"line {found[1] + 1}: a region begins inside another region")
+            return None, _error("duplicate", f"more than one {names[key]} marker (lines {', '.join(str(i + 1) for i in found)})")
+    missing = [names[key] for key, found in marks.items() if not found]
+    if missing:
+        return None, _error("unbalanced", f"missing marker: {', '.join(missing)}")
+    begin, tbegin, tend, end = marks["begin"][0], marks["tbegin"][0], marks["tend"][0], marks["end"][0]
+    if not begin < tbegin < tend < end:
+        return None, _error("unordered", "the markers are not in the order begin, table:begin, table:end, end")
+    match = _BEGIN_RE.match(contents[begin])
+    assert match is not None
+    start = offsets[begin]
+    stop = offsets[end] + len(_END_TEXT)
+    interior = text[offsets[tbegin + 1] : offsets[tend]]
+    region = Region(
+        template=match.group(1),
+        version=int(match.group(2)),
+        stored_sha256=match.group(3),
+        start=start,
+        end=stop,
+        begin_line=begin,
+        table_begin_line=tbegin,
+        table_end_line=tend,
+        end_line=end,
+        text=text[start:stop],
+        table_interior=interior,
+    )
+    return region, None
+
+
+def region_sha256(text: str) -> str:
+    """Hash of the pointer region of `text` (SPEC 3.2).
+
+    Covers the begin line through the end marker, CRLF as LF, with the begin
+    marker's 64 hex digits zeroed and the lines strictly between the table markers
+    removed (the table interior is opaque). Raises `ValueError` when the region is
+    missing or malformed.
+    """
+    region, error = parse_region(text)
+    if error is not None or region is None:
+        raise ValueError(f"cannot hash the region: {error['message'] if error else 'no region'}")
+    lines = _normalize(region.text).split("\n")
+    match = _BEGIN_RE.match(lines[0])
+    assert match is not None
+    lines[0] = lines[0][: match.start(3)] + ZERO_DIGEST + lines[0][match.end(3) :]
+    first = region.table_begin_line - region.begin_line
+    last = region.table_end_line - region.begin_line
+    del lines[first + 1 : last]
+    return _sha256("\n".join(lines))
+
+
+def stamp_region(text: str) -> str:
+    """Return `text` with the region's `region-sha256` set to the computed hash.
+
+    Everything else, the table interior included, is kept byte for byte. Raises
+    `ValueError` when the region is missing or malformed.
+    """
+    region, error = parse_region(text)
+    if error is not None or region is None:
+        raise ValueError(f"cannot stamp the region: {error['message'] if error else 'no region'}")
+    digest = region_sha256(text)
+    first_line = text[region.start :].split("\n", 1)[0]
+    content = first_line.removesuffix("\r")
+    match = _BEGIN_RE.match(content)
+    assert match is not None
+    return text[: region.start + match.start(3)] + digest + text[region.start + match.end(3) :]
+
+
+# ----- runtime-drift normalizer -----
+
+
+def strip_blocks(text: str) -> str:
+    """Normalize a generated file for the `runtime-drift` comparison (SPEC 3.3).
+
+    Deletes every `claude-only`/`codex-only` block (markers included), the header
+    line, and the value of the frontmatter `description:` key (it may span several
+    lines; the key stays), turns CRLF into LF and collapses runs of blank lines to
+    one, with no leading or trailing blank lines and one final newline. A
+    `description:` line outside the frontmatter is body text and stays. Raises
+    `ValueError` on unbalanced or nested blocks (the `runtime-block` check reports
+    those first).
+    """
+    lines = _normalize(text).split("\n")
+    spans, problems = _scan_blocks(lines)
+    if problems:
+        raise ValueError(f"block markers: {problems[0]['message']}")
+    dropped = {i for _runtime, start, end in spans for i in range(start, end + 1)}
+    kept = [line for i, line in enumerate(lines) if i not in dropped and not line.strip().startswith(HEADER_PREFIX)]
+    close = _frontmatter_close(kept)
+    if close is not None and close > 0:
+        out: list[str] = []
+        index = 0
+        while index < len(kept):
+            if 0 < index < close and kept[index].startswith("description:"):
+                out.append("description:")
+                index += 1
+                while index < close and kept[index][:1] in (" ", "\t"):
+                    index += 1
+                continue
+            out.append(kept[index])
+            index += 1
+        kept = out
+    collapsed: list[str] = []
+    for line in kept:
+        if line.strip() == "":
+            if collapsed and collapsed[-1] != "":
+                collapsed.append("")
+        else:
+            collapsed.append(line)
+    while collapsed and collapsed[-1] == "":
+        collapsed.pop()
+    return "\n".join(collapsed) + "\n" if collapsed else ""
