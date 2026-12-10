@@ -1768,7 +1768,7 @@ def _review(root: str, expect: str | None, level: str) -> dict[str, Any]:
     if mode == "none":
         if expect:
             F.append(_rf("block-missing", "error", CONFIG_FILE, f"--expect {expect}: no harness found"))
-        messages.append("no harness found; the next step is `/rforge:harness:setup` (it prints the plan)")
+        messages.append("no harness found; the next step is `/rforge:harness:setup` (planned, not in this release)")
         return _report(F, mode=None, status="none", incomplete=rd.incomplete, audited=True, messages=messages,
                        expect=expect, fail_on=level)
 
