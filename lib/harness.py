@@ -1453,7 +1453,12 @@ def render_harness(profile: str, runtimes: Any, params: Mapping[str, Any]) -> di
 
 
 def _usable_lines(lines: list[str]) -> list[tuple[int, str]]:
-    """(index, line) for lines outside frontmatter, code fences and HTML comments."""
+    """(index, line) for the Markdown a reader sees: outside frontmatter, code fences and HTML comments.
+
+    Comments are removed wherever they open, at the start of a line or mid-line, and may span lines; a line that
+    keeps text beside a removed comment keeps that text unstripped, so it never equals a canonical sentence by
+    accident. This is the ONE parse every content predicate (contract sentences, push rule, declared checks) uses.
+    """
     usable: list[tuple[int, str]] = []
     start = 0
     if lines and lines[0] == "---":
@@ -1463,23 +1468,44 @@ def _usable_lines(lines: list[str]) -> list[tuple[int, str]]:
     in_comment = False
     for index in range(start, len(lines)):
         line = lines[index]
-        if fence:
+        if not in_comment and fence:
             if re.match(rf"^[ ]{{0,3}}{re.escape(fence[0])}{{{len(fence)},}}[ \t]*$", line):
                 fence = ""
             continue
-        if in_comment:
-            if "-->" in line:
+        if not in_comment:
+            opener = _FENCE_RE.match(line)
+            if opener:
+                fence = opener.group(1)
+                continue
+        kept = ""
+        had_comment = in_comment
+        rest = line
+        while rest:
+            if in_comment:
+                close_at = rest.find("-->")
+                if close_at < 0:
+                    rest = ""
+                    break
+                rest = rest[close_at + 3 :]
                 in_comment = False
+            else:
+                open_at = rest.find("<!--")
+                if open_at < 0:
+                    kept += rest
+                    rest = ""
+                    break
+                kept += rest[:open_at]
+                rest = rest[open_at + 4 :]
+                in_comment = True
+                had_comment = True
+        if had_comment and kept.strip() == "":
             continue
-        opener = _FENCE_RE.match(line)
-        if opener:
-            fence = opener.group(1)
-            continue
-        if line.lstrip().startswith("<!--"):
-            in_comment = "-->" not in line
-            continue
-        usable.append((index, line))
+        usable.append((index, kept))
     return usable
+
+
+def _markdown_lines(text: str) -> list[str]:
+    return [line for _index, line in _usable_lines(_normalize(text).split("\n"))]
 
 
 def check_contract(text: str, template_id: str, profile: str, package_slug: str) -> list[str]:
@@ -1494,15 +1520,15 @@ def check_contract(text: str, template_id: str, profile: str, package_slug: str)
     problems: list[str] = []
     lines = _normalize(text).split("\n")
     usable = _usable_lines(lines)
-    sections: dict[str, list[str]] = {}
-    current: str | None = None
+    sections: dict[str, list[list[str]]] = {}
+    current: list[str] | None = None
     for _index, line in usable:
         heading = _HEADING_RE.match(line)
         if heading:
-            current = heading.group(1)
-            sections.setdefault(current, [])
+            current = []
+            sections.setdefault(heading.group(1), []).append(current)
         elif current is not None:
-            sections[current].append(line)
+            current.append(line)
     for item in load_manifest()["contract"]:
         if item["template"] != template_id:
             continue
@@ -1513,17 +1539,20 @@ def check_contract(text: str, template_id: str, profile: str, package_slug: str)
             if heading not in sections:
                 problems.append(f"section {heading!r} is missing")
                 continue
-            body = sections[heading]
-            position = -1
-            for raw in section["sentences"]:
-                sentence = raw.replace("{slug}", package_slug)
-                hits = [i for i, line in enumerate(body) if line == sentence]
-                if len(hits) != 1:
-                    problems.append(f"section {heading!r}: the sentence {sentence!r} occurs {len(hits)} times (expected 1)")
-                    continue
-                if hits[0] < position:
-                    problems.append(f"section {heading!r}: the sentence {sentence!r} is out of order")
-                position = max(position, hits[0])
+            instances = sections[heading]
+            if len(instances) > 1:
+                problems.append(f"section {heading!r} occurs {len(instances)} times (expected 1)")
+            for body in instances:  # every instance stands alone: one cannot satisfy another
+                position = -1
+                for raw in section["sentences"]:
+                    sentence = raw.replace("{slug}", package_slug)
+                    hits = [i for i, line in enumerate(body) if line == sentence]
+                    if len(hits) != 1:
+                        problems.append(f"section {heading!r}: the sentence {sentence!r} occurs {len(hits)} times (expected 1)")
+                        continue
+                    if hits[0] < position:
+                        problems.append(f"section {heading!r}: the sentence {sentence!r} is out of order")
+                    position = max(position, hits[0])
     return problems
 
 
@@ -1667,7 +1696,7 @@ def _frontmatter_fields(text: str) -> dict[str, str] | None:
 
 def _declared_check(text: str) -> bool:
     inside = False
-    for line in _normalize(text).split("\n"):
+    for line in _markdown_lines(text):
         heading = _HEADING_RE.match(line)
         if heading:
             inside = heading.group(0).startswith("## ") and heading.group(1).strip() == "Checks"
@@ -2027,7 +2056,7 @@ def _review_contract(texts: dict[str, str], regions: dict[str, Region], pointers
         if entry["template"] == "orchestrator":
             authority = cfg.push_authority[entry["runtime"]]
             rule = "Push rule: " + PUSH_RULES[authority].replace("{base_branch}", cfg.base_branch)
-            hits = [ln for ln in _normalize(texts[rel]).split("\n") if ln == rule]
+            hits = [ln for ln in _markdown_lines(texts[rel]) if ln == rule]
             if len(hits) != 1:
                 F.append(_rf("push-authority", "error", rel,
                              f"the rendered push rule does not match harness.push_authority.{entry['runtime']}: {authority}"))

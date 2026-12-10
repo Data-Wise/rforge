@@ -138,3 +138,45 @@ def test_placeholder_outside_the_table_is_still_an_error(tmp_path):
     text = read(tmp_path, "CLAUDE.md")
     write(tmp_path, "CLAUDE.md", harness.stamp_region(text.replace("Task state lives", "{{rforge:slug}} Task state lives", 1)))
     assert ("placeholder", "error", "CLAUDE.md") in keys(harness.review(tmp_path))
+
+
+# ---- finding 3: one Markdown-aware parse for every content predicate ----
+
+from tests.harness_review_helpers import ORCH, ORACLE, STALE, edit, rehash  # noqa: E402
+
+
+def _contract_keys(root):
+    return [k for k in keys(harness.review(root)) if k[0] in ("contract", "push-authority")]
+
+
+def test_midline_comment_opener_hides_a_sentence(tmp_path):
+    build(tmp_path)
+    assert _contract_keys(tmp_path) == []
+    edit(tmp_path, ORCH, STALE + "\n", "text <!--\n" + STALE + "\n-->\n")
+    assert ("contract", "error", ORCH) in _contract_keys(tmp_path)
+
+
+def test_duplicated_heading_cannot_pool_or_borrow_content(tmp_path):
+    build(tmp_path)
+    text = (tmp_path / ORCH).read_text(encoding="utf-8")
+    head = next(ln for ln in text.split("\n") if ln.startswith("## Phase 5"))
+    # a second, empty instance of the heading must not be satisfied by the first
+    edit(tmp_path, ORCH, "\n" + head + "\n", "\n" + head + "\n\n" + head + "\n\nfiller\n\n" + head + "\n", )
+    assert ("contract", "error", ORCH) in _contract_keys(tmp_path)
+
+
+def test_fenced_push_rule_does_not_count(tmp_path):
+    build(tmp_path)
+    rule = next(ln for ln in (tmp_path / ORCH).read_text(encoding="utf-8").split("\n") if ln.startswith("Push rule: "))
+    edit(tmp_path, ORCH, rule + "\n", "```\n" + rule + "\n```\n")
+    assert ("push-authority", "error", ORCH) in _contract_keys(tmp_path)
+
+
+def test_fenced_checks_list_is_not_a_declared_check(tmp_path):
+    build(tmp_path, "stats")
+    text = (tmp_path / ORACLE).read_text(encoding="utf-8")
+    filled = "\n".join(ln for ln in text.split("\n") if harness.SENTINEL not in ln)
+    write(tmp_path, ORACLE, filled.replace("## Checks\n", "## Checks\n\n```\n- Compare mean() to the closed form.\n```\n"))
+    assert ("slot-unfilled", "warn", ORACLE) in keys(harness.review(tmp_path))
+    write(tmp_path, ORACLE, filled.replace("## Checks\n", "## Checks\n\n<!--\n- Compare mean() to the closed form.\n-->\n"))
+    assert ("slot-unfilled", "warn", ORACLE) in keys(harness.review(tmp_path))
