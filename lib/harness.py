@@ -41,6 +41,7 @@ import json
 import os
 import re
 import unicodedata
+from collections import deque
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -2008,6 +2009,143 @@ def _review_slots(texts: dict[str, str], by_path: dict[str, dict[str, Any]], leg
             F.append(_rf("slot-unfilled", "warn", rel, "declares no check under its `## Checks` heading"))
 
 
+# ----- ecosystem mode (`review --eco`, SPEC 3.6) -----
+
+ECO_MAX_DEPTH = 4
+ECO_MAX_DIRS = 500
+
+
+def discover_packages(root: str | os.PathLike[str]) -> tuple[list[str], list[str]]:
+    """Bounded, containment-aware package discovery for `--eco`: `(package paths, diagnostics)`.
+
+    Breadth-first from `root` (depth 0) to depth `ECO_MAX_DEPTH`, visiting at most
+    `ECO_MAX_DIRS` directories. A directory holding a `DESCRIPTION` is a package and is not
+    searched further. Directory symlinks are never followed and hidden directories are not
+    eligible. Every unreadable directory, unreadable `DESCRIPTION`, skipped symlink and
+    exhausted limit (a cap reached while eligible directories remain unvisited) is a
+    diagnostic string; any diagnostic means the discovery is incomplete. An unreadable root
+    returns no packages and one diagnostic. `lib.discovery` is not used: it drops unreadable
+    items silently.
+    """
+    base = os.fspath(root)
+    packages: list[str] = []
+    notes: list[str] = []
+    if not os.path.isdir(base):
+        return [], [f"{base}: not a readable directory; nothing was discovered"]
+    queue: deque[tuple[str, int]] = deque([(base, 0)])
+    visited = 0
+    while queue:
+        if visited >= ECO_MAX_DIRS:
+            notes.append(f"directory cap ({ECO_MAX_DIRS}) reached with {len(queue)} eligible "
+                         f"directories unvisited; first: {os.path.relpath(queue[0][0], base)}")
+            break
+        here, depth = queue.popleft()
+        visited += 1
+        shown = os.path.relpath(here, base)
+        try:
+            entries = sorted(os.scandir(here), key=lambda e: e.name)
+        except OSError as exc:
+            notes.append(f"{shown}: directory not readable ({exc.strerror or 'I/O error'}); not searched")
+            continue
+        if any(e.name == "DESCRIPTION" for e in entries):
+            try:
+                with open(os.path.join(here, "DESCRIPTION"), "rb") as handle:
+                    handle.read(1)
+            except OSError as exc:
+                notes.append(f"{os.path.join(shown, 'DESCRIPTION')}: DESCRIPTION not readable "
+                             f"({exc.strerror or 'I/O error'})")
+            packages.append(here)
+            continue
+        children: list[str] = []
+        for entry in entries:
+            try:
+                is_link, is_dir = entry.is_symlink(), entry.is_dir(follow_symlinks=False)
+            except OSError:
+                continue
+            if is_link:
+                if os.path.isdir(entry.path):
+                    notes.append(f"{os.path.relpath(entry.path, base)}: directory symlink not followed")
+                continue
+            if is_dir and not entry.name.startswith("."):
+                children.append(entry.path)
+        if depth >= ECO_MAX_DEPTH:
+            if children:
+                notes.append(f"depth cap ({ECO_MAX_DEPTH}) reached at {shown} with {len(children)} "
+                             "eligible subdirectories unsearched")
+            continue
+        queue.extend((child, depth + 1) for child in children)
+    return packages, notes
+
+
+def review_eco(root: str | os.PathLike[str], *, expect: str | None = None, fail_on: str | None = None) -> dict[str, Any]:
+    """Review every package found under `root`; one envelope per package plus a summary (SPEC 3.6).
+
+    The summary is `not_audited` when discovery found no package, `incomplete` when discovery
+    recorded any diagnostic or any package review was incomplete, otherwise the worst package
+    status. `exit_code` of the result is the worst of the packages and of the discovery.
+    """
+    if expect is not None and expect not in PROFILES:
+        raise ValueError(f"unknown profile {expect!r} (expected one of {', '.join(PROFILES)})")
+    if fail_on is not None and fail_on not in ("none", "warn", "error"):
+        raise ValueError(f"unknown fail_on {fail_on!r}")
+    level = fail_on or ("error" if expect else "none")
+    base = os.fspath(root)
+    paths, notes = discover_packages(base)
+    rows: list[dict[str, Any]] = []
+    for path in sorted(paths):
+        rep = review(path, expect=expect, fail_on=level)
+        rows.append({"package": os.path.relpath(path, base), "status": rep["status"], "mode": rep["mode"],
+                     "errors": rep["summary"]["error"], "warns": rep["summary"]["warn"],
+                     "infos": rep["summary"]["info"], "report": rep})
+    audited = bool(rows)
+    incomplete = audited and (bool(notes) or any(r["report"]["incomplete"] or not r["report"]["audited"] for r in rows))
+    top = max((SEVERITY_RANK[r["report"]["max_severity"]] for r in rows if r["report"]["max_severity"]), default=-1)
+    if not audited:
+        state = "not_audited"
+    elif incomplete:
+        state = "incomplete"
+    elif top < 0 and all(r["status"] == "none" for r in rows):
+        state = "none"
+    else:
+        state = {2: "error", 1: "warn"}.get(top, "ok")
+    messages = list(notes)
+    if not audited and not notes:
+        messages.append("no DESCRIPTION found under the root; nothing was inspected")
+    return {
+        "kind": "harness-eco", "status": state, "expect": expect, "fail_on": level, "root": base,
+        "packages": rows, "diagnostics": notes, "summary": {
+            "packages": len(rows), "errors": sum(r["errors"] for r in rows), "warns": sum(r["warns"] for r in rows),
+            "infos": sum(r["infos"] for r in rows)},
+        "max_severity": {2: "error", 1: "warn", 0: "info"}.get(top), "audited": audited, "incomplete": incomplete,
+        "messages": messages,
+    }
+
+
+def format_eco_text(report: dict[str, Any]) -> str:
+    """Summary table, diagnostics and per-package findings; ends `NOT AUDITED` or `INCOMPLETE` when applicable."""
+    lines = [f"harness review --eco: status={report['status']}"]
+    if report["packages"]:
+        width = max(len("package"), *(len(r["package"]) for r in report["packages"]))
+        lines.append(f"{'package':<{width}}  {'status':<11} {'errors':>6} {'warns':>5} {'infos':>5}")
+        for r in report["packages"]:
+            lines.append(f"{r['package']:<{width}}  {r['status']:<11} {r['errors']:>6} {r['warns']:>5} {r['infos']:>5}")
+        for r in report["packages"]:
+            for f in r["report"]["findings"]:
+                lines.append(f"  {r['package']}: {f['severity']:<5} {f['id']:<16} {f['path']}  {f['message']}")
+            for m in r["report"]["messages"]:
+                lines.append(f"  {r['package']}: {m}")
+    lines += report["messages"]
+    if report["audited"] is False:
+        lines.append("NOT AUDITED: nothing was looked at, so this is not a clean result")
+    elif report["incomplete"]:
+        lines.append("INCOMPLETE: discovery or a package review could not finish (see above); do not read this as clean")
+    elif report["status"] == "none":
+        lines.append("no harness found in any package")
+    elif report["max_severity"] is None:
+        lines.append("no findings")
+    return "\n".join(lines)
+
+
 # ----- formatters and CLI -----
 
 
@@ -2041,11 +2179,16 @@ def main(argv: list[str] | None = None) -> int:
     rv.add_argument("--format", choices=["text", "json"], default="text")
     rv.add_argument("--fail-on", choices=["none", "warn", "error"], default=None)
     rv.add_argument("--expect", choices=list(PROFILES), default=None)
+    rv.add_argument("--eco", action="store_true", help="review every package found under the path")
     sub.add_parser("setup", help="not available yet")
     args, _rest = ap.parse_known_args(argv)
     if args.command == "setup":
         print("harness setup is not available yet in this version", file=sys.stderr)
         return 2
+    if args.eco:
+        eco = review_eco(args.path, expect=args.expect, fail_on=args.fail_on)
+        print(format_json(eco) if args.format == "json" else format_eco_text(eco))
+        return exit_code(eco)
     report = review(args.path, expect=args.expect, fail_on=args.fail_on)
     print(format_json(report) if args.format == "json" else format_text(report))
     return exit_code(report)
