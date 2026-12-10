@@ -1486,3 +1486,567 @@ def check_contract(text: str, template_id: str, profile: str, package_slug: str)
                     problems.append(f"section {heading!r}: the sentence {sentence!r} is out of order")
                 position = max(position, hits[0])
     return problems
+
+
+# ───────────────────────── T5-T7: review (read-only) ─────────────────────────
+
+import argparse
+import sys
+
+SEVERITY_RANK = {"info": 0, "warn": 1, "error": 2}
+AGENTS_LIMIT = 24 * 1024
+KNOWN_ROLES = ("orchestrator", "implementer", "gates", "docs", "oracle-qa", "qa", "risk-tier", "oracle-check")
+SLOT_ROLES = ("risk-tier", "oracle-check")
+# Loose per-role keyword sets for a legacy harness (SPEC 3.6): case-insensitive presence anywhere in the file.
+LEGACY_KEYWORDS = {
+    "orchestrator": ("source:", "verdict:", "stale", "leak"),
+    "implementer": ("source:", "verdict:"),
+    "gates": ("source:", "verdict:"),
+    "docs": ("source:", "verdict:"),
+    "oracle-qa": ("source:", "verdict:"),
+}
+_HOME_RE = re.compile(r"(?<![\w.])(?:/Users/[^/\s]+|/home/[A-Za-z][^/\s]*|~/)|[A-Z]:\\Users\\")
+_REF_RE = re.compile(r"`([a-z0-9][a-z0-9-]*-(?:orchestrator|implementer|gates|docs|oracle-qa|risk-tier|oracle-check))`")
+_LIST_ITEM_RE = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+\S")
+_DESC_PKG_RE = re.compile(r"^Package:[ \t]*(\S+)", re.MULTILINE)
+_MIGRATION = "delete the file and run `/rforge:harness:setup` to render it again"
+
+
+def _rf(finding_id: str, severity: str, path: str, message: str) -> Finding:
+    return {"id": finding_id, "severity": severity, "path": path, "message": message}
+
+
+class _Reader:
+    """Reads files inside one package root; never follows a path out of it; notes what it could not read."""
+
+    def __init__(self, root: str) -> None:
+        self.arg = root
+        self.real = os.path.realpath(root)
+        self.findings: list[Finding] = []
+        self.incomplete = False
+        self._cache: dict[str, tuple[str | None, str]] = {}
+
+    def _bad(self, rel: str, why: str) -> tuple[None, str]:
+        self.incomplete = True
+        self.findings.append(_rf("unreadable", "error", rel, f"could not be read: {why}"))
+        return None, "bad"
+
+    def real_of(self, rel: str) -> str:
+        return os.path.realpath(os.path.join(self.arg, rel))
+
+    def read(self, rel: str) -> tuple[str | None, str]:
+        """(text, state) with state `ok`, `absent` or `bad`."""
+        full = os.path.join(self.arg, rel)
+        try:
+            os.lstat(full)
+        except (FileNotFoundError, NotADirectoryError):
+            return None, "absent"
+        except OSError as exc:
+            return self._bad(rel, exc.strerror or "I/O error")
+        real = os.path.realpath(full)
+        if real in self._cache:
+            return self._cache[real]
+        try:
+            if os.path.commonpath([real, self.real]) != self.real:
+                result = self._bad(rel, "resolves outside the package; not followed")
+            else:
+                with open(real, "rb") as handle:
+                    result = (handle.read().decode("utf-8"), "ok")
+        except UnicodeDecodeError:
+            result = self._bad(rel, "not valid UTF-8")
+        except (OSError, ValueError) as exc:
+            result = self._bad(rel, getattr(exc, "strerror", None) or "I/O error")
+        self._cache[real] = result
+        return result
+
+    def listdir(self, rel: str) -> list[str]:
+        try:
+            return sorted(os.listdir(os.path.join(self.arg, rel)))
+        except (FileNotFoundError, NotADirectoryError):
+            return []
+        except OSError as exc:
+            self._bad(rel, exc.strerror or "I/O error")
+            return []
+
+    def isdir(self, rel: str) -> bool:
+        return os.path.isdir(os.path.join(self.arg, rel))
+
+
+def _harness_files(rd: _Reader) -> list[str]:
+    """Agent and skill markdown files of both runtimes (the harness paths), sorted."""
+    out: list[str] = []
+    for name in rd.listdir(".claude/agents"):
+        if name.endswith(".md"):
+            out.append(f".claude/agents/{name}")
+    for base in (".claude", ".agents"):
+        for skill in rd.listdir(f"{base}/skills"):
+            if not rd.isdir(f"{base}/skills/{skill}"):
+                continue
+            if "SKILL.md" in rd.listdir(f"{base}/skills/{skill}"):
+                out.append(f"{base}/skills/{skill}/SKILL.md")
+            for ref in rd.listdir(f"{base}/skills/{skill}/references"):
+                if ref.endswith(".md"):
+                    out.append(f"{base}/skills/{skill}/references/{ref}")
+    return sorted(out)
+
+
+def _runtime_of(path: str) -> str:
+    return "claude" if path.startswith(".claude/") or path == "CLAUDE.md" else "codex"
+
+
+def _role_of(path: str) -> str | None:
+    """The known role a harness file's name ends in, or None (`qa` is reported as `oracle-qa`)."""
+    parts = path.split("/")
+    name = parts[-1][:-3] if parts[-2] == "agents" else (parts[2] if len(parts) > 2 else parts[-1])
+    for role in KNOWN_ROLES:
+        if name == role or name.endswith("-" + role):
+            return "oracle-qa" if role == "qa" else role
+    return None
+
+
+def _frontmatter_fields(text: str) -> dict[str, str] | None:
+    lines = _normalize(text.removeprefix("\ufeff")).split("\n")
+    close = _frontmatter_close(lines)
+    if close is None or close < 0:
+        return None
+    fields: dict[str, str] = {}
+    last: str | None = None
+    for line in lines[1:close]:
+        m = re.match(r"^([A-Za-z][\w-]*):[ \t]*(.*)$", line)
+        if m:
+            last = m.group(1)
+            fields[last] = m.group(2).strip()
+        elif last and line[:1] in (" ", "\t"):
+            fields[last] = (fields[last] + " " + line.strip()).strip()
+    return fields
+
+
+def _declared_check(text: str) -> bool:
+    inside = False
+    for line in _normalize(text).split("\n"):
+        heading = _HEADING_RE.match(line)
+        if heading:
+            inside = heading.group(0).startswith("## ") and heading.group(1).strip() == "Checks"
+            continue
+        if inside and _LIST_ITEM_RE.match(line) and SENTINEL not in line:
+            return True
+    return False
+
+
+def _version_problem(version: int, manifest: dict[str, Any]) -> bool:
+    return version > int(manifest["template_version"]) or version < int(manifest["min_supported_version"])
+
+
+def _ignore_missing(rd: _Reader, record: dict[str, Any]) -> list[str]:
+    text, state = rd.read(record["path"])
+    if state == "bad":
+        return []
+    lines = {ln.strip() for ln in _normalize(text or "").split("\n")}
+    missing = []
+    for value in record["entries"]:
+        accepted = {value, value.rstrip("/"), "/" + value} if record["path"] == ".gitignore" else {value}
+        if not lines & accepted:
+            missing.append(value)
+    return missing
+
+
+def _report(findings: list[Finding], *, mode: str | None, status: str | None, incomplete: bool, audited: bool,
+            messages: list[str], expect: str | None, fail_on: str, profile: str | None = None,
+            runtimes: tuple[str, ...] = ()) -> dict[str, Any]:
+    top = max((SEVERITY_RANK[f["severity"]] for f in findings), default=-1)
+    counts = {sev: sum(1 for f in findings if f["severity"] == sev) for sev in ("error", "warn", "info")}
+    if not audited:
+        state = "not_audited"
+    elif incomplete:
+        state = "incomplete"
+    elif status == "none":
+        state = "none"
+    else:
+        state = {2: "error", 1: "warn"}.get(top, "ok")
+    return {
+        "kind": "harness", "status": state, "mode": mode, "profile": profile, "runtimes": list(runtimes),
+        "expect": expect, "fail_on": fail_on, "findings": findings, "summary": counts,
+        "max_severity": {2: "error", 1: "warn", 0: "info"}.get(top),
+        "audited": audited, "incomplete": incomplete, "messages": messages,
+    }
+
+
+def exit_code(report: dict[str, Any], threshold: str | None = None) -> int:
+    """Exit code of a review report, copying `docaudit.exit_code` (SPEC 3.6).
+
+    `none` is always 0; otherwise an incomplete or not-audited report is 2 before
+    severity is compared, else 1 when the highest severity reaches the threshold.
+    A `status: none` report has no findings (without `--expect`), so it is 0.
+    `threshold` defaults to the report's own `fail_on`.
+    """
+    level = threshold if threshold is not None else report.get("fail_on", "none")
+    if level == "none":
+        return 0
+    if report.get("audited") is False or report.get("incomplete"):
+        return 2
+    top = SEVERITY_RANK.get(report.get("max_severity") or "", -1)
+    return int(top >= {"warn": 1, "error": 2}[level])
+
+
+def review(path: str | os.PathLike[str], *, expect: str | None = None, fail_on: str | None = None) -> dict[str, Any]:
+    """Read-only audit of one package's harness (SPEC 3.6). Returns the house envelope, never raises on input.
+
+    `expect` (`core` or `stats`) asserts that a harness of that profile is present and
+    defaults `fail_on` to `error`; otherwise `fail_on` defaults to `none`. Raises
+    `ValueError` only for a bad `expect` or `fail_on` argument. Any unexpected internal
+    failure becomes an `incomplete` report, never an exception.
+    """
+    if expect is not None and expect not in PROFILES:
+        raise ValueError(f"unknown profile {expect!r} (expected one of {', '.join(PROFILES)})")
+    if fail_on is not None and fail_on not in ("none", "warn", "error"):
+        raise ValueError(f"unknown fail_on {fail_on!r}")
+    level = fail_on or ("error" if expect else "none")
+    try:
+        return _review(os.fspath(path), expect, level)
+    except Exception as exc:  # noqa: BLE001 - the contract is a report, never an exception
+        return _report([], mode=None, status=None, incomplete=True, audited=True, expect=expect, fail_on=level,
+                       messages=[f"internal error ({type(exc).__name__}); the audit did not finish"])
+
+
+def _review(root: str, expect: str | None, level: str) -> dict[str, Any]:
+    if not os.path.isdir(root):
+        return _report([], mode=None, status=None, incomplete=False, audited=False, expect=expect, fail_on=level,
+                       messages=["the path is not a readable directory; nothing was inspected"])
+    rd = _Reader(root)
+    F: list[Finding] = rd.findings
+    messages: list[str] = []
+    manifest = load_manifest()
+    desc, desc_state = rd.read("DESCRIPTION")
+    if desc_state == "absent":
+        return _report([], mode=None, status=None, incomplete=False, audited=False, expect=expect, fail_on=level,
+                       messages=["no DESCRIPTION file: not an R package, nothing was inspected"])
+    package_slug: str | None = None
+    if desc is not None:
+        found = _DESC_PKG_RE.search(_normalize(desc))
+        try:
+            if found is None:
+                raise ValueError("DESCRIPTION has no Package: field")
+            package_slug = slug(found.group(1))
+        except ValueError as exc:
+            F.append(_rf("structural", "error", "DESCRIPTION", str(exc)))
+    cfg, cfg_findings = read_harness_config(root)
+    block_present = cfg is not None or any(f["id"] == "block-missing" for f in cfg_findings)
+    for f in cfg_findings:
+        if f["id"] == "config-unreadable":
+            rd.incomplete = True
+        F.append(f)
+
+    files = _harness_files(rd)
+    texts: dict[str, str] = {}
+    for rel in files:
+        text, _state = rd.read(rel)
+        if text is not None:
+            texts[rel] = text
+    pointers: dict[str, str] = {}
+    for rel in ("CLAUDE.md", "AGENTS.md"):
+        text, _state = rd.read(rel)
+        if text is not None:
+            pointers[rel] = text
+    alias = "AGENTS.md" in pointers and "CLAUDE.md" in pointers and rd.real_of("AGENTS.md") == rd.real_of("CLAUDE.md")
+
+    header_seen = any(ln.strip().startswith(HEADER_PREFIX) for t in texts.values() for ln in t.split("\n"))
+    region_signal = False
+    for rel, text in pointers.items():
+        region, err = parse_region(text)
+        if region is not None or (err is not None and err["code"] != "missing"):
+            region_signal = True
+    recognized = [rel for rel in texts if _role_of(rel)]
+    if block_present or header_seen or region_signal:
+        mode = "headered"
+    elif recognized:
+        mode = "legacy"
+    else:
+        mode = "none"
+
+    if mode == "none":
+        if expect:
+            F.append(_rf("block-missing", "error", CONFIG_FILE, f"--expect {expect}: no harness found"))
+        messages.append("no harness found; the next step is `/rforge:harness:setup` (it prints the plan)")
+        return _report(F, mode=None, status="none", incomplete=rd.incomplete, audited=True, messages=messages,
+                       expect=expect, fail_on=level)
+
+    # ---- resolve profile, runtimes and parameters
+    inferred_runtimes = tuple(r for r in RUNTIMES if any(_runtime_of(p) == r for p in list(texts) + list(pointers)))
+    inferred_profile = "stats" if any((_role_of(p) in ("oracle-qa", "oracle-check")) for p in texts) else "core"
+    if cfg is None:
+        cfg = HarnessConfig(profile=inferred_profile, runtimes=inferred_runtimes or RUNTIMES)
+        if mode == "headered" and not block_present:
+            F.append(_rf("block-missing", "error", CONFIG_FILE,
+                         "the harness has headers or a pointer region but no `harness:` block in .rforge.yaml"))
+    profile, runtimes = cfg.profile, cfg.runtimes
+    legacy = mode == "legacy"
+    expected: list[dict[str, Any]] = []
+    if package_slug:
+        expected = expected_paths(profile, runtimes, package_slug, workspace=cfg.workspace, plan_dir=cfg.plan_dir)
+    by_path = {e["path"]: e for e in expected if e["kind"] in ("generated", "slot")}
+
+    if legacy:
+        F.append(_rf("block-missing", "info", CONFIG_FILE, "legacy-harness: no harness: block, headers or region markers"))
+    if expect and (legacy or (block_present and cfg.profile != expect)):
+        why = "a legacy harness" if legacy else f"profile {cfg.profile!r}"
+        F.append(_rf("block-missing", "error", CONFIG_FILE, f"--expect {expect}: found {why}"))
+
+    sev_h = "warn" if legacy else "error"  # severity of checks that are warn in legacy mode
+    wrong_version = False
+
+    # ---- structural, placeholder, home-path, runtime-block over every harness file
+    if rd.isdir(".claude/commands") or rd.isdir(".agents/commands"):
+        F.append(_rf("structural", "error", ".claude/commands", "a commands/ directory does not belong in the harness"))
+    existing_names = {p.split("/")[-1][:-3] for p in texts if "/agents/" in p}
+    existing_names |= {p.split("/")[2] for p in texts if p.endswith("/SKILL.md")}
+    for rel, text in texts.items():
+        fields = _frontmatter_fields(text)
+        is_ref = "/references/" in rel
+        if not is_ref:
+            expected_name = rel.split("/")[-1][:-3] if "/agents/" in rel else rel.split("/")[2]
+            if fields is None:
+                F.append(_rf("structural", "error", rel, "missing or unclosed frontmatter"))
+            else:
+                for key in ("name", "description"):
+                    if not fields.get(key):
+                        F.append(_rf("structural", "error", rel, f"frontmatter has no {key}"))
+                if fields.get("name") and fields["name"] != expected_name:
+                    F.append(_rf("structural", "error", rel, f"name {fields['name']!r} does not match {expected_name!r}"))
+            if _role_of(rel) == "orchestrator":
+                for ref in dict.fromkeys(_REF_RE.findall(text)):
+                    if ref not in existing_names:
+                        F.append(_rf("structural", "error", rel, f"references {ref!r}, which does not exist"))
+        if find_placeholders(text):
+            F.append(_rf("placeholder", "error", rel, f"unsubstituted placeholder {find_placeholders(text)[0]}"))
+        if _HOME_RE.search(text):
+            F.append(_rf("home-path", sev_h, rel, "an absolute home path"))
+        for problem in check_runtime_blocks(text, _runtime_of(rel)):
+            F.append(_rf("runtime-block", "error", rel, problem["message"]))
+    regions: dict[str, Region] = {}
+    malformed: set[str] = set()
+    for rel, text in pointers.items():
+        if alias and rel == "AGENTS.md":
+            continue  # the same file as CLAUDE.md: read once
+        region, err = parse_region(text)
+        if err is not None:
+            if err["code"] != "missing":
+                malformed.add(rel)
+                F.append(_rf("structural", "error", rel, f"pointer markers: {err['message']}"))
+            continue
+        assert region is not None
+        regions[rel] = region
+        if _HOME_RE.search(region.text):
+            F.append(_rf("home-path", sev_h, rel, "an absolute home path in the pointer region"))
+        if find_placeholders(region.text):
+            F.append(_rf("placeholder", "error", rel, f"unsubstituted placeholder {find_placeholders(region.text)[0]}"))
+        for problem in check_runtime_blocks(region.text, _runtime_of(rel)):
+            F.append(_rf("runtime-block", "error", rel, problem["message"]))
+    if "AGENTS.md" in pointers and len(pointers["AGENTS.md"].encode("utf-8")) > AGENTS_LIMIT:
+        F.append(_rf("agents-size", "warn", "AGENTS.md", "larger than 24 KiB (Codex's default combined cap is 32 KiB)"))
+
+    # ---- headered: ownership, artifacts, drift
+    if not legacy:
+        for entry in expected:
+            if entry["kind"] in ("generated", "slot"):
+                rel = entry["path"]
+                if rel not in texts:
+                    if rd.read(rel)[1] == "absent":
+                        F.append(_rf("artifact-missing", "error", rel, "an expected harness file does not exist"))
+                    continue
+                header, err = parse_header(texts[rel])
+                if err is not None:
+                    F.append(_rf("header-invalid", "error", rel, f"{err['code']}: {err['message']}"))
+                    continue
+                assert header is not None
+                if header.kind != entry["kind"]:
+                    F.append(_rf("header-invalid", "error", rel, f"kind {header.kind!r}, expected {entry['kind']!r}"))
+                elif header.template != entry["template"]:
+                    F.append(_rf("header-invalid", "error", rel, f"template {header.template!r}, expected {entry['template']!r}"))
+                else:
+                    reasons = []
+                    if header.kind == "generated" and header.body_sha256 != file_sha256(texts[rel]):
+                        reasons.append("the file differs from its stored hash (hand edit)")
+                    if header.kind == "generated" and header.version != int(manifest["template_version"]):
+                        reasons.append(f"version {header.version} differs from the shipped version {manifest['template_version']}")
+                    if reasons:
+                        F.append(_rf("template-drift", "warn", rel, "; ".join(reasons)))
+                    if _version_problem(header.version, manifest):
+                        wrong_version = True
+                        messages.append(f"{rel}: header version {header.version} is outside the supported range; {_MIGRATION}")
+            elif entry["kind"] == "region":
+                rel = entry["path"]
+                if rel == "AGENTS.md" and alias:
+                    continue
+                if rel in malformed:
+                    continue
+                if rel not in regions:
+                    if rel in pointers or rd.read(rel)[1] == "absent":
+                        F.append(_rf("artifact-missing", "error", rel, "the pointer region does not exist"))
+                    continue
+                region = regions[rel]
+                reasons = []
+                if region.stored_sha256 != region_sha256(pointers[rel]):
+                    reasons.append("the region differs from its stored hash (hand edit)")
+                if region.version != int(manifest["template_version"]):
+                    reasons.append(f"version {region.version} differs from the shipped version {manifest['template_version']}")
+                if reasons:
+                    F.append(_rf("template-drift", "warn", rel, "; ".join(reasons)))
+                if _version_problem(region.version, manifest):
+                    wrong_version = True
+                    messages.append(f"{rel}: region version {region.version} is outside the supported range; {_MIGRATION}")
+        for record in (e for e in expected if e["kind"] == "ignore"):
+            missing = _ignore_missing(rd, record)
+            if missing:
+                F.append(_rf("ignore-entries", "warn", record["path"], "missing entries: " + ", ".join(missing)))
+        expected_set = set(by_path)
+        for rel, body in texts.items():
+            if rel in expected_set:
+                continue
+            header, err = parse_header(body)
+            if header is None and err is not None and err["code"] == "missing":
+                F.append(_rf("foreign", "info", rel, "a file outside the harness manifest with no header; left alone"))
+            elif header is not None:
+                F.append(_rf("foreign", "info", rel, "a headered file outside the expected set (profile or runtime not requested)"))
+    else:
+        for rel in texts:
+            if _role_of(rel) is None:
+                F.append(_rf("foreign", "info", rel, "a file outside the harness roles with no header; left alone"))
+        wanted = expected_paths("core", cfg.runtimes, package_slug or "pkg")
+        for record in (e for e in wanted if e["kind"] == "ignore"):
+            missing = _ignore_missing(rd, record)
+            if missing:
+                F.append(_rf("ignore-entries", "warn", record["path"], "missing entries: " + ", ".join(missing)))
+
+    _review_pairs(texts, by_path, legacy, F)
+    _review_contract(texts, regions, pointers, by_path, legacy, profile, package_slug, cfg, F)
+    _review_slots(texts, by_path, legacy, F)
+    if wrong_version:
+        rd.incomplete = True
+    return _report(F, mode=mode, status=None, incomplete=rd.incomplete, audited=True, messages=messages,
+                   expect=expect, fail_on=level, profile=None if legacy else profile, runtimes=runtimes)
+
+
+def _is_slot(rel: str, by_path: dict[str, dict[str, Any]], legacy: bool) -> bool:
+    if rel in by_path:
+        return by_path[rel]["kind"] == "slot"
+    return _role_of(rel) in SLOT_ROLES
+
+
+def _review_pairs(texts: dict[str, str], by_path: dict[str, dict[str, Any]], legacy: bool, F: list[Finding]) -> None:
+    """`runtime-drift` (generated pairs) and `slot-drift` (slot pairs) between `.claude` and `.agents` skills."""
+    for rel in sorted(texts):
+        if not rel.startswith(".claude/skills/"):
+            continue
+        twin = ".agents/" + rel[len(".claude/"):]
+        if twin not in texts:
+            continue
+        try:
+            same = strip_blocks(texts[rel]) == strip_blocks(texts[twin])
+        except ValueError:
+            continue  # unbalanced blocks: `runtime-block` reports them
+        if same:
+            continue
+        if _is_slot(rel, by_path, legacy):
+            if not legacy:
+                F.append(_rf("slot-drift", "warn", twin, f"differs from {rel} outside the allowed blocks"))
+        else:
+            F.append(_rf("runtime-drift", "warn" if legacy else "error", twin,
+                         f"differs from {rel} outside the allowed blocks, the description and the header"))
+
+
+def _review_contract(texts: dict[str, str], regions: dict[str, Region], pointers: dict[str, str],
+                     by_path: dict[str, dict[str, Any]], legacy: bool, profile: str, package_slug: str | None,
+                     cfg: HarnessConfig, F: list[Finding]) -> None:
+    """`contract` (current manifest, or loose keywords for legacy) and `push-authority` (headered only)."""
+    if legacy:
+        for rel in sorted(texts):
+            role = _role_of(rel)
+            words = LEGACY_KEYWORDS.get(role or "")
+            if not words or "/references/" in rel:
+                continue
+            low = texts[rel].lower()
+            absent = [w for w in words if w not in low]
+            if absent:
+                F.append(_rf("contract", "warn", rel, "legacy keyword set: missing " + ", ".join(absent)))
+        return
+    if not package_slug:
+        return
+    for rel, entry in sorted(by_path.items()):
+        if entry["kind"] != "generated" or rel not in texts:
+            continue
+        for problem in check_contract(texts[rel], entry["template"], profile, package_slug):
+            F.append(_rf("contract", "error", rel, problem))
+        if entry["template"] == "orchestrator":
+            authority = cfg.push_authority[entry["runtime"]]
+            rule = "Push rule: " + PUSH_RULES[authority].replace("{base_branch}", cfg.base_branch)
+            hits = [ln for ln in _normalize(texts[rel]).split("\n") if ln == rule]
+            if len(hits) != 1:
+                F.append(_rf("push-authority", "error", rel,
+                             f"the rendered push rule does not match harness.push_authority.{entry['runtime']}: {authority}"))
+    seen: set[str] = set()
+    for rel, region in sorted(regions.items()):
+        real = rel
+        if real in seen:
+            continue
+        seen.add(real)
+        for problem in check_contract(region.text, "pointer", profile, package_slug):
+            F.append(_rf("contract", "error", rel, problem))
+
+
+def _review_slots(texts: dict[str, str], by_path: dict[str, dict[str, Any]], legacy: bool, F: list[Finding]) -> None:
+    """`slot-unfilled`: only slot paths are scanned (never the orchestrator)."""
+    for rel in sorted(texts):
+        if not _is_slot(rel, by_path, legacy) or "/references/" in rel:
+            continue
+        text = texts[rel]
+        if SENTINEL in text:
+            F.append(_rf("slot-unfilled", "warn", rel, f"still contains {SENTINEL}"))
+        elif _role_of(rel) == "oracle-check" and not legacy and not _declared_check(text):
+            F.append(_rf("slot-unfilled", "warn", rel, "declares no check under its `## Checks` heading"))
+
+
+# ----- formatters and CLI -----
+
+
+def format_json(report: dict[str, Any]) -> str:
+    return json.dumps(report, indent=2)
+
+
+def format_text(report: dict[str, Any]) -> str:
+    """Text report; ends `NOT AUDITED` or `INCOMPLETE` when applicable, never `no findings` then."""
+    lines = [f"harness review: status={report['status']}" + (f" mode={report['mode']}" if report["mode"] else "")]
+    for f in report["findings"]:
+        lines.append(f"{f['severity']:<5} {f['id']:<16} {f['path']}  {f['message']}")
+    lines += report["messages"]
+    if report["audited"] is False:
+        lines.append("NOT AUDITED: nothing was looked at, so this is not a clean result")
+    elif report["incomplete"]:
+        lines.append("INCOMPLETE: part of the harness could not be audited (see above); "
+                     + ("the findings listed are a lower bound" if report["findings"] else "do not read this as clean"))
+    elif report["status"] == "none":
+        lines.append("no harness found")
+    elif not report["findings"]:
+        lines.append("no findings")
+    return "\n".join(lines)
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="python3 -m lib.harness", description="Review the agent harness of an R package.")
+    sub = ap.add_subparsers(dest="command", required=True)
+    rv = sub.add_parser("review", help="read-only audit of a package's harness")
+    rv.add_argument("path", nargs="?", default=".")
+    rv.add_argument("--format", choices=["text", "json"], default="text")
+    rv.add_argument("--fail-on", choices=["none", "warn", "error"], default=None)
+    rv.add_argument("--expect", choices=list(PROFILES), default=None)
+    sub.add_parser("setup", help="not available yet")
+    args, _rest = ap.parse_known_args(argv)
+    if args.command == "setup":
+        print("harness setup is not available yet in this version", file=sys.stderr)
+        return 2
+    report = review(args.path, expect=args.expect, fail_on=args.fail_on)
+    print(format_json(report) if args.format == "json" else format_text(report))
+    return exit_code(report)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
