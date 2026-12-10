@@ -1,0 +1,229 @@
+{
+  "template_version": 1,
+  "min_supported_version": 1,
+  "files": [
+    {
+      "id": "orchestrator",
+      "source": "core/orchestrator/SKILL.md",
+      "kind": "generated",
+      "profiles": [
+        "core",
+        "stats"
+      ],
+      "targets": {
+        "claude": ".claude/skills/{{rforge:slug}}-orchestrator/SKILL.md",
+        "codex": ".agents/skills/{{rforge:slug}}-orchestrator/SKILL.md"
+      }
+    },
+    {
+      "id": "tools",
+      "source": "core/orchestrator/references/tools.md",
+      "kind": "generated",
+      "profiles": [
+        "core",
+        "stats"
+      ],
+      "targets": {
+        "claude": ".claude/skills/{{rforge:slug}}-orchestrator/references/tools.md",
+        "codex": ".agents/skills/{{rforge:slug}}-orchestrator/references/tools.md"
+      }
+    },
+    {
+      "id": "implementer",
+      "source": "core/agents/implementer.md",
+      "kind": "generated",
+      "profiles": [
+        "core",
+        "stats"
+      ],
+      "targets": {
+        "claude": ".claude/agents/{{rforge:slug}}-implementer.md"
+      }
+    },
+    {
+      "id": "gates",
+      "source": "core/agents/gates.md",
+      "kind": "generated",
+      "profiles": [
+        "core",
+        "stats"
+      ],
+      "targets": {
+        "claude": ".claude/agents/{{rforge:slug}}-gates.md"
+      }
+    },
+    {
+      "id": "docs",
+      "source": "core/agents/docs.md",
+      "kind": "generated",
+      "profiles": [
+        "core",
+        "stats"
+      ],
+      "targets": {
+        "claude": ".claude/agents/{{rforge:slug}}-docs.md"
+      }
+    },
+    {
+      "id": "risk-tier",
+      "source": "core/risk-tier/SKILL.md",
+      "kind": "slot",
+      "profiles": [
+        "core",
+        "stats"
+      ],
+      "targets": {
+        "claude": ".claude/skills/{{rforge:slug}}-risk-tier/SKILL.md",
+        "codex": ".agents/skills/{{rforge:slug}}-risk-tier/SKILL.md"
+      }
+    },
+    {
+      "id": "pointer",
+      "source": "core/pointer.md",
+      "kind": "region",
+      "profiles": [
+        "core",
+        "stats"
+      ],
+      "targets": {
+        "claude": "CLAUDE.md",
+        "codex": "AGENTS.md"
+      }
+    }
+  ],
+  "ignore": [
+    {
+      "path": ".gitignore",
+      "entries": [
+        {
+          "value": "{workspace}/",
+          "runtimes": [
+            "claude",
+            "codex"
+          ]
+        }
+      ]
+    },
+    {
+      "path": ".Rbuildignore",
+      "entries": [
+        {
+          "value": "^\\.claude$",
+          "runtimes": [
+            "claude"
+          ]
+        },
+        {
+          "value": "^\\.agents$",
+          "runtimes": [
+            "codex"
+          ]
+        },
+        {
+          "value": "^{workspace}$",
+          "runtimes": [
+            "claude",
+            "codex"
+          ]
+        },
+        {
+          "value": "^CLAUDE\\.md$",
+          "runtimes": [
+            "claude"
+          ]
+        },
+        {
+          "value": "^AGENTS\\.md$",
+          "runtimes": [
+            "codex"
+          ],
+          "optional": true
+        },
+        {
+          "value": "^{plan_dir}$",
+          "runtimes": [
+            "claude",
+            "codex"
+          ]
+        }
+      ]
+    }
+  ],
+  "contract": [
+    {
+      "template": "orchestrator",
+      "sections": [
+        {
+          "heading": "Phase 0: intake and triage",
+          "sentences": [
+            "Phase 0 answers a question, a read-only explanation, a status check or a one-line edit directly and stops; it starts no stage.",
+            "Phase 0 also stops, and starts no stage, while a slot file listed below still contains the sentinel `TODO(rforge-harness)`; ask the user to fill it in."
+          ]
+        },
+        {
+          "heading": "Phase 5: integrate",
+          "sentences": [
+            "Phase 5 refuses a stale report: a report is stale when a file in its staleness row changed after its `Source:` commit.",
+            "Phase 5 also refuses a report whose `Source:` is not an ancestor of, or equal to, the branch tip.",
+            "Before any push, scan the diff and the PR body for secrets, absolute home paths, email addresses and literal destructive git commands; any hit blocks the push."
+          ]
+        },
+        {
+          "heading": "Report contract",
+          "sentences": [
+            "A report ends with exactly two lines: `Source: <git sha>`, then `Verdict: PASS` or `Verdict: FAIL`.",
+            "A report with a missing, duplicated or reworded `Source:` or `Verdict:` line is a failed stage."
+          ]
+        }
+      ]
+    },
+    {
+      "template": "implementer",
+      "sections": [
+        {
+          "heading": "Report contract",
+          "sentences": [
+            "A report ends with exactly two lines: `Source: <git sha>`, then `Verdict: PASS` or `Verdict: FAIL`.",
+            "A report with a missing, duplicated or reworded `Source:` or `Verdict:` line is a failed stage."
+          ]
+        }
+      ]
+    },
+    {
+      "template": "gates",
+      "sections": [
+        {
+          "heading": "Report contract",
+          "sentences": [
+            "A report ends with exactly two lines: `Source: <git sha>`, then `Verdict: PASS` or `Verdict: FAIL`.",
+            "A report with a missing, duplicated or reworded `Source:` or `Verdict:` line is a failed stage."
+          ]
+        }
+      ]
+    },
+    {
+      "template": "docs",
+      "sections": [
+        {
+          "heading": "Report contract",
+          "sentences": [
+            "A report ends with exactly two lines: `Source: <git sha>`, then `Verdict: PASS` or `Verdict: FAIL`.",
+            "A report with a missing, duplicated or reworded `Source:` or `Verdict:` line is a failed stage."
+          ]
+        }
+      ]
+    },
+    {
+      "template": "pointer",
+      "sections": [
+        {
+          "heading": "Agent harness",
+          "sentences": [
+            "Entry point (advisory): for plan-task work, a bug fix or a re-run of one, invoke the `{slug}-orchestrator` skill first.",
+            "Authority: the harness files named here, not this summary, are the source of truth; if they disagree, the files win."
+          ]
+        }
+      ]
+    }
+  ]
+}

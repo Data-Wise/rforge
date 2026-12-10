@@ -10,6 +10,13 @@ building blocks that both commands share:
   return a frozen `HarnessConfig`. Every unsupported construct is reported as a
   `block-missing` finding naming the field; nothing is silently skipped.
 
+- **Templates** (SPEC 3.1, 3.5, 3.6) -- `load_manifest()` reads the shipped
+  `harness_templates/manifest.json` (expected paths, the contract sentence manifest,
+  template versions); `expected_paths()` resolves it for a profile, runtimes and slug;
+  `render_harness()` renders every generated, slot and region file in memory;
+  `render_profile_blocks()` handles the `stats-only` conditional blocks;
+  `check_contract()` checks one file against the current sentence manifest.
+
 - **Renderer and hashes** (SPEC 3.1-3.3) -- `render()` substitutes `{{rforge:NAME}}`
   tokens and keeps one runtime's `claude-only`/`codex-only` blocks; `with_header()`,
   `parse_header()` and `file_sha256()` implement the generated/slot file header and
@@ -30,11 +37,13 @@ Usage (Python API):
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 # ───────────────────────── constants ─────────────────────────
@@ -1118,3 +1127,362 @@ def strip_blocks(text: str) -> str:
     while collapsed and collapsed[-1] == "":
         collapsed.pop()
     return "\n".join(collapsed) + "\n" if collapsed else ""
+
+
+# ───────────────────────── shipped templates (T3, T4) ─────────────────────────
+
+SENTINEL = "TODO(rforge-harness)"
+TEMPLATE_DIR = Path(__file__).resolve().parent / "harness_templates"
+MANIFEST_FILE = "manifest.json"
+
+# Rendered into the orchestrator per runtime; `review`'s `push-authority` check (T7)
+# compares against these. `{base_branch}` is substituted at render time.
+PUSH_RULES = {
+    "ask": "Ask the user before every push and before opening a PR; this orchestrator never pushes on its own.",
+    "standing": (
+        "After every required report passes with a matching `Source:` line and the leak scan is clean, "
+        "push the feature branch this orchestrator created and open the PR to `{base_branch}`; "
+        "ask before pushing any other branch."
+    ),
+}
+
+ROXYGEN_RULES = {
+    True: "A change that only touches lines starting with `#'` (roxygen comments) does not make a report stale.",
+    False: "Every change counts toward staleness, including lines starting with `#'` (roxygen comments).",
+}
+
+_STATS_MARK_RE = re.compile(r"^<!-- stats-only:(start|end) -->[ \t]*$")
+_STATS_WORD_RE = re.compile(r"stats-only:")
+_SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+_FENCE_RE = re.compile(r"^[ ]{0,3}(`{3,}|~{3,})")
+_HEADING_RE = re.compile(r"^#{1,6}[ \t]+(.+?)[ \t]*$")
+_REQUIRED_PARAMS = (
+    "slug", "base_branch", "plan_dir", "workspace", "command_test", "command_check", "command_lint",
+    "stale_code", "ignore_roxygen_lines", "push_claude", "push_codex",
+)
+
+
+def load_manifest() -> dict[str, Any]:
+    """Read and return the shipped template manifest (a fresh dict on every call)."""
+    return json.loads((TEMPLATE_DIR / MANIFEST_FILE).read_text(encoding="utf-8"))
+
+
+def _check_selection(profile: str, runtimes: Any) -> tuple[str, ...]:
+    if profile not in PROFILES:
+        raise ValueError(f"unknown profile {profile!r} (expected one of {', '.join(PROFILES)})")
+    chosen = tuple(runtimes)
+    if not chosen:
+        raise ValueError("at least one runtime is required")
+    for runtime in chosen:
+        if runtime not in RUNTIMES:
+            raise ValueError(f"unknown runtime {runtime!r} (expected one of {', '.join(RUNTIMES)})")
+    return tuple(dict.fromkeys(chosen))
+
+
+def _escape_regex_dots(value: str) -> str:
+    return value.replace(".", "\\.")
+
+
+def expected_paths(
+    profile: str,
+    runtimes: Any,
+    package_slug: str,
+    *,
+    workspace: str = "_agents_workspace",
+    plan_dir: str = "planning",
+) -> list[dict[str, Any]]:
+    """The expected-path manifest for a profile, runtimes and slug (SPEC 3.1, 3.2).
+
+    One dict per file: `path`, `kind` (`generated`, `slot`, `region`), `template` id
+    and `runtime`. Ignore-file records follow, one per file (`.gitignore`,
+    `.Rbuildignore`): `kind` `ignore`, `template` None, `entries` (always expected)
+    and `optional_entries` (expected only when the setup rules say so, today
+    `^AGENTS\\.md$` when `AGENTS.md` is absent). Raises `ValueError` for an unknown
+    profile or runtime.
+    """
+    chosen = _check_selection(profile, runtimes)
+    manifest = load_manifest()
+    paths: list[dict[str, Any]] = []
+    for entry in manifest["files"]:
+        if profile not in entry["profiles"]:
+            continue
+        for runtime in chosen:
+            target = entry["targets"].get(runtime)
+            if target:
+                paths.append({
+                    "path": target.replace("{{rforge:slug}}", package_slug),
+                    "kind": entry["kind"],
+                    "template": entry["id"],
+                    "runtime": runtime,
+                })
+    for item in manifest["ignore"]:
+        entries: list[str] = []
+        optional: list[str] = []
+        is_gitignore = item["path"] == ".gitignore"
+        for rule in item["entries"]:
+            if not set(rule["runtimes"]) & set(chosen):
+                continue
+            ws = workspace if is_gitignore else _escape_regex_dots(workspace)
+            pd = plan_dir if is_gitignore else _escape_regex_dots(plan_dir)
+            value = rule["value"].replace("{workspace}", ws).replace("{plan_dir}", pd)
+            (optional if rule.get("optional") else entries).append(value)
+        if entries or optional:
+            paths.append({
+                "path": item["path"],
+                "kind": "ignore",
+                "template": None,
+                "runtime": None,
+                "entries": entries,
+                "optional_entries": optional,
+            })
+    return paths
+
+
+# ----- profile (conditional) blocks -----
+
+
+def render_profile_blocks(text: str, profile: str) -> str:
+    """Resolve the `stats-only` conditional blocks of a template (SPEC 3.3, T4).
+
+    A block is a pair of whole lines `<!-- stats-only:start -->` and
+    `<!-- stats-only:end -->`. For `stats` the two marker lines are dropped and the
+    content kept; for `core` the block is dropped with its markers. The markers never
+    reach a rendered file (a retained comment line would split a Markdown table), which
+    is why this is separate from the `claude-only`/`codex-only` blocks, whose markers
+    stay. Blank lines left behind are collapsed as `render()` does. Raises
+    `ValueError` for an unknown profile or a stray, nested or unbalanced marker.
+    """
+    if profile not in PROFILES:
+        raise ValueError(f"unknown profile {profile!r} (expected one of {', '.join(PROFILES)})")
+    normalized = _normalize(text)
+    if normalized == "":
+        return ""
+    ends_with_newline = normalized.endswith("\n")
+    lines = (normalized[:-1] if ends_with_newline else normalized).split("\n")
+    out: list[str] = []
+    inside = False
+    skipping = False
+    collapse = False
+    last_removed = False
+    for index, line in enumerate(lines):
+        match = _STATS_MARK_RE.match(line)
+        if match is None:
+            if _STATS_WORD_RE.search(line) and line.strip().startswith("<!--"):
+                raise ValueError(f"line {index + 1}: a malformed stats-only marker")
+            if skipping:
+                continue
+            if collapse and line.strip() == "" and (not out or out[-1].strip() == ""):
+                continue
+            collapse = False
+            last_removed = False
+            out.append(line)
+        elif match.group(1) == "start":
+            if inside:
+                raise ValueError(f"line {index + 1}: stats-only blocks do not nest")
+            inside = True
+            skipping = profile == "core"
+            collapse = True
+        else:
+            if not inside:
+                raise ValueError(f"line {index + 1}: stats-only:end without a start")
+            inside = False
+            collapse = True
+            if skipping:
+                last_removed = True
+            skipping = False
+    if inside:
+        raise ValueError("a stats-only block is not closed")
+    if last_removed:
+        while out and out[-1].strip() == "":
+            out.pop()
+        ends_with_newline = True
+    if not out:
+        return ""
+    return "\n".join(out) + ("\n" if ends_with_newline else "")
+
+
+def _check_params(params: Mapping[str, Any]) -> dict[str, Any]:
+    missing = [name for name in _REQUIRED_PARAMS if name not in params]
+    if missing:
+        raise ValueError(f"missing render parameter(s): {', '.join(missing)}")
+    values = dict(params)
+    if not isinstance(values["slug"], str) or not _SLUG_RE.match(values["slug"]) or len(values["slug"]) > MAX_SLUG:
+        raise ValueError(f"bad slug {values['slug']!r}")
+    stale = values["stale_code"]
+    if isinstance(stale, str):
+        stale = [stale]
+    if not stale or not all(isinstance(item, str) and item for item in stale):
+        raise ValueError("stale_code must be a non-empty list of non-empty strings")
+    values["stale_code"] = tuple(stale)
+    for name in ("base_branch", "plan_dir", "workspace", "command_test", "command_check", "command_lint"):
+        if not isinstance(values[name], str) or not values[name]:
+            raise ValueError(f"parameter {name!r} must be a non-empty string")
+    for name in ("base_branch", "plan_dir", "workspace", "command_test", "command_check", "command_lint"):
+        if "`" in values[name]:
+            raise ValueError(f"parameter {name!r} must not contain a backtick (it is rendered inside inline code)")
+    if any("`" in item for item in values["stale_code"]):
+        raise ValueError("stale_code entries must not contain a backtick")
+    if not isinstance(values["ignore_roxygen_lines"], bool):
+        raise ValueError("ignore_roxygen_lines must be true or false")  # noqa: TRY004
+    for name in ("push_claude", "push_codex"):
+        if values[name] not in PUSH_AUTHORITIES:
+            raise ValueError(f"parameter {name!r} must be one of {', '.join(PUSH_AUTHORITIES)}")
+    return values
+
+
+def _cell(value: str) -> str:
+    return value.replace("|", "\\|")
+
+
+def params_from_config(config: HarnessConfig, package_slug: str) -> dict[str, Any]:
+    """The `render_harness` parameter dict for a parsed `HarnessConfig` and a slug."""
+    return {
+        "slug": package_slug,
+        "base_branch": config.base_branch,
+        "plan_dir": config.plan_dir,
+        "workspace": config.workspace,
+        "command_test": config.command_test,
+        "command_check": config.command_check,
+        "command_lint": config.command_lint,
+        "stale_code": list(config.stale_code),
+        "ignore_roxygen_lines": config.ignore_roxygen_lines,
+        "push_claude": config.push_claude,
+        "push_codex": config.push_codex,
+    }
+
+
+def _tokens(values: Mapping[str, Any], runtime: str, version: int) -> dict[str, str]:
+    authority = values["push_claude"] if runtime == "claude" else values["push_codex"]
+    return {
+        "slug": values["slug"],
+        "base_branch": values["base_branch"],
+        "plan_dir": values["plan_dir"],
+        "workspace": values["workspace"],
+        "command_test": values["command_test"],
+        "command_check": values["command_check"],
+        "command_lint": values["command_lint"],
+        "command_test_cell": _cell(values["command_test"]),
+        "command_check_cell": _cell(values["command_check"]),
+        "command_lint_cell": _cell(values["command_lint"]),
+        "stale_code": ", ".join(f"`{_cell(item)}`" for item in values["stale_code"]),
+        "roxygen_rule": ROXYGEN_RULES[values["ignore_roxygen_lines"]],
+        "push_rule": PUSH_RULES[authority].replace("{base_branch}", values["base_branch"]),
+        "template_version": str(version),
+        "region_digest": ZERO_DIGEST,
+    }
+
+
+def render_harness(profile: str, runtimes: Any, params: Mapping[str, Any]) -> dict[str, str]:
+    """Render every generated, slot and region file for a profile and runtimes (SPEC 3.1).
+
+    Returns `{relative path: text}` in memory (nothing is written). Generated files
+    carry a `body-sha256` header (`with_header`), slot files a `kind=slot` header, and
+    the `CLAUDE.md`/`AGENTS.md` entries hold the stamped pointer region only (the caller
+    appends it to the existing file). Ignore-file entries are not rendered here (see
+    `expected_paths`). `params` needs `slug`, `base_branch`, `plan_dir`, `workspace`,
+    `command_test`, `command_check`, `command_lint`, `stale_code`,
+    `ignore_roxygen_lines`, `push_claude` and `push_codex`; `params_from_config()`
+    builds it. Deterministic. Raises `ValueError` for a bad selection or parameter.
+    """
+    chosen = _check_selection(profile, runtimes)
+    values = _check_params(params)
+    manifest = load_manifest()
+    version = int(manifest["template_version"])
+    out: dict[str, str] = {}
+    for entry in manifest["files"]:
+        if profile not in entry["profiles"]:
+            continue
+        source = (TEMPLATE_DIR / entry["source"]).read_text(encoding="utf-8")
+        resolved = render_profile_blocks(source, profile)
+        for runtime in chosen:
+            target = entry["targets"].get(runtime)
+            if not target:
+                continue
+            text = render(resolved, _tokens(values, runtime, version), runtime)
+            path = target.replace("{{rforge:slug}}", values["slug"])
+            if entry["kind"] == "generated":
+                text = with_header(text, "generated", entry["id"], version)
+            elif entry["kind"] == "slot":
+                text = with_header(text, "slot", entry["id"], version)
+            elif entry["kind"] == "region":
+                text = stamp_region(text)
+            out[path] = text
+    return out
+
+
+# ----- contract sentence manifest (SPEC 3.6) -----
+
+
+def _usable_lines(lines: list[str]) -> list[tuple[int, str]]:
+    """(index, line) for lines outside frontmatter, code fences and HTML comments."""
+    usable: list[tuple[int, str]] = []
+    start = 0
+    if lines and lines[0] == "---":
+        close = _frontmatter_close(lines)
+        start = (close + 1) if close else 0
+    fence = ""
+    in_comment = False
+    for index in range(start, len(lines)):
+        line = lines[index]
+        if fence:
+            if re.match(rf"^[ ]{{0,3}}{re.escape(fence[0])}{{{len(fence)},}}[ \t]*$", line):
+                fence = ""
+            continue
+        if in_comment:
+            if "-->" in line:
+                in_comment = False
+            continue
+        opener = _FENCE_RE.match(line)
+        if opener:
+            fence = opener.group(1)
+            continue
+        if line.lstrip().startswith("<!--"):
+            in_comment = "-->" not in line
+            continue
+        usable.append((index, line))
+    return usable
+
+
+def check_contract(text: str, template_id: str, profile: str, package_slug: str) -> list[str]:
+    """Check one rendered file against the current contract sentence manifest (SPEC 3.6).
+
+    For each named section (the lines from a heading to the next heading of any level)
+    every canonical sentence must occur as a whole standalone line, verbatim, exactly
+    once, in the manifest's order, outside code fences and HTML comments. Sections
+    marked for another profile are skipped. Returns problem strings (empty when the
+    file conforms); a template with no manifest entry has no problems.
+    """
+    problems: list[str] = []
+    lines = _normalize(text).split("\n")
+    usable = _usable_lines(lines)
+    sections: dict[str, list[str]] = {}
+    current: str | None = None
+    for _index, line in usable:
+        heading = _HEADING_RE.match(line)
+        if heading:
+            current = heading.group(1)
+            sections.setdefault(current, [])
+        elif current is not None:
+            sections[current].append(line)
+    for item in load_manifest()["contract"]:
+        if item["template"] != template_id:
+            continue
+        for section in item["sections"]:
+            if "profiles" in section and profile not in section["profiles"]:
+                continue
+            heading = section["heading"]
+            if heading not in sections:
+                problems.append(f"section {heading!r} is missing")
+                continue
+            body = sections[heading]
+            position = -1
+            for raw in section["sentences"]:
+                sentence = raw.replace("{slug}", package_slug)
+                hits = [i for i, line in enumerate(body) if line == sentence]
+                if len(hits) != 1:
+                    problems.append(f"section {heading!r}: the sentence {sentence!r} occurs {len(hits)} times (expected 1)")
+                    continue
+                if hits[0] < position:
+                    problems.append(f"section {heading!r}: the sentence {sentence!r} is out of order")
+                position = max(position, hits[0])
+    return problems
