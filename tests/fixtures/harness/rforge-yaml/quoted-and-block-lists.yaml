@@ -1,0 +1,14 @@
+harness:
+  profile: core
+  runtimes:
+    - claude
+  base_branch: "release: next # not a comment"
+  plan_dir: "plans"
+  commands:
+    test: "Rscript -e 'testthat::test_local()'  # still: inside quotes"
+  stale:
+    code:
+    - R/
+    - "src/"
+    - DESCRIPTION
+    ignore_roxygen_lines: false
