@@ -109,3 +109,32 @@ def test_unsafe_plan_dir_is_rejected_at_config_and_render(bad):
 
 def json_quote(value: str) -> str:
     return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+# ---- finding 6: the pointer table interior is opaque to every content check ----
+
+from tests.harness_review_helpers import keys, read, write  # noqa: E402
+
+TABLE_END = "<!-- rforge-harness:table:end -->"
+
+
+@pytest.mark.parametrize("row", [
+    "| <!-- rforge-harness: oops --> | x |",
+    "| {{rforge:slug}} | x |",
+    "| ~/notes | x |",
+    "| <!-- rforge-harness:end --> | x |",
+])
+def test_r12_table_interior_is_not_inspected(tmp_path, row):
+    build(tmp_path)
+    base = keys(harness.review(tmp_path))
+    text = read(tmp_path, "CLAUDE.md")
+    write(tmp_path, "CLAUDE.md", text.replace(TABLE_END, row + "\n" + TABLE_END, 1))
+    assert keys(harness.review(tmp_path)) == base
+    assert harness.region_sha256(read(tmp_path, "CLAUDE.md")) == harness.region_sha256(text)
+
+
+def test_placeholder_outside_the_table_is_still_an_error(tmp_path):
+    build(tmp_path)
+    text = read(tmp_path, "CLAUDE.md")
+    write(tmp_path, "CLAUDE.md", harness.stamp_region(text.replace("Task state lives", "{{rforge:slug}} Task state lives", 1)))
+    assert ("placeholder", "error", "CLAUDE.md") in keys(harness.review(tmp_path))

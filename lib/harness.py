@@ -1017,8 +1017,11 @@ def parse_region(text: str) -> tuple[Region | None, ParseError | None]:
     contents = [raw.removesuffix("\r") for raw in raws]
     marks: dict[str, list[int]] = {"begin": [], "end": [], "tbegin": [], "tend": []}
     candidates = 0
+    in_table = False
     for index, content in enumerate(contents):
         stripped = content.strip()
+        if in_table and not (_TABLE_END_RE.match(content) or _TABLE_BEGIN_RE.match(content)):
+            continue  # the table interior is opaque: no marker, placeholder or path in it is inspected
         if not stripped.startswith(_REGION_MARK) or stripped.startswith(HEADER_PREFIX):
             continue
         candidates += 1
@@ -1028,8 +1031,10 @@ def parse_region(text: str) -> tuple[Region | None, ParseError | None]:
             marks["end"].append(index)
         elif _TABLE_BEGIN_RE.match(content):
             marks["tbegin"].append(index)
+            in_table = not marks["tend"]
         elif _TABLE_END_RE.match(content):
             marks["tend"].append(index)
+            in_table = False
         else:
             return None, _error("malformed", f"line {index + 1}: a malformed rforge-harness marker")
     if candidates == 0:
@@ -1065,6 +1070,15 @@ def parse_region(text: str) -> tuple[Region | None, ParseError | None]:
         table_interior=interior,
     )
     return region, None
+
+
+def region_outside_table(region: Region) -> str:
+    """The region text with the opaque table interior removed: what every content check inspects."""
+    lines = region.text.split("\n")
+    first = region.table_begin_line - region.begin_line
+    last = region.table_end_line - region.begin_line
+    del lines[first + 1 : last]
+    return "\n".join(lines)
 
 
 def region_sha256(text: str) -> str:
@@ -1868,11 +1882,12 @@ def _review(root: str, expect: str | None, level: str) -> dict[str, Any]:
             continue
         assert region is not None
         regions[rel] = region
-        if _HOME_RE.search(region.text):
+        outside = region_outside_table(region)
+        if _HOME_RE.search(outside):
             F.append(_rf("home-path", sev_h, rel, "an absolute home path in the pointer region"))
-        if find_placeholders(region.text):
-            F.append(_rf("placeholder", "error", rel, f"unsubstituted placeholder {find_placeholders(region.text)[0]}"))
-        for problem in check_runtime_blocks(region.text, _runtime_of(rel)):
+        if find_placeholders(outside):
+            F.append(_rf("placeholder", "error", rel, f"unsubstituted placeholder {find_placeholders(outside)[0]}"))
+        for problem in check_runtime_blocks(outside, _runtime_of(rel)):
             F.append(_rf("runtime-block", "error", rel, problem["message"]))
     if "AGENTS.md" in pointers and len(pointers["AGENTS.md"].encode("utf-8")) > AGENTS_LIMIT:
         F.append(_rf("agents-size", "warn", "AGENTS.md", "larger than 24 KiB (Codex's default combined cap is 32 KiB)"))
@@ -2022,7 +2037,7 @@ def _review_contract(texts: dict[str, str], regions: dict[str, Region], pointers
         if real in seen:
             continue
         seen.add(real)
-        for problem in check_contract(region.text, "pointer", profile, package_slug):
+        for problem in check_contract(region_outside_table(region), "pointer", profile, package_slug):
             F.append(_rf("contract", "error", rel, problem))
 
 
