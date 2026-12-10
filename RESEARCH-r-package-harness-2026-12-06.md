@@ -6,6 +6,8 @@ Read-only survey for the rforge harness feature. Sources: rforge `dev` (a4a75be)
 
 ## What rforge has today (46 commands)
 
+(Count as written on 2026-12-06; it is 47 commands as of v2.27.0.)
+
 - No harness command. Closest neighbors: `/rforge:restore` and `/rforge:finish` (session boundary, `lib/rstatus.py`,
   dry-run default), `/rforge:init` (context file only, not a package creator), `lib/scaffold.py` (`r:use-test|package|
   vignette|data|citation`, dry-run default, `--write`), `lib/discovery.py` (ecosystem manifest through `.rforge.yaml`).

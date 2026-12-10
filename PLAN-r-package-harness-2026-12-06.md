@@ -2,21 +2,21 @@
 
 Source spec: `SPEC-r-package-harness-2026-12-06.md`. Decisions: `GRILL-r-package-harness-2026-12-06.md`.
 Task state lives in this file (rforge keeps plans at the repo root). Nothing below is implemented; this plan is filed
-for review. Home paths are written with `~`.
+for review. Revision 2 (2026-12-10) follows SPEC revision 2. Home paths are written with `~`.
 
 ## Overview
 
 Two commands and one module: `/rforge:harness:review` (read-only), `/rforge:harness:setup` (the only writer), and
 `lib/harness.py` with shipped templates. Delivery is two PRs into `dev`, each leaving the repo green:
 
-- **PR A (Phases 1-2):** templates, renderer, `review`. Command count 46 to 47.
-- **PR B (Phase 3-4):** `setup`, end-to-end tests, docs and release records. Command count 47 to 48.
+- **PR A (Phases 1-2):** templates, renderer, `review`. Command count 47 to 48.
+- **PR B (Phase 3-4):** `setup`, end-to-end tests, docs and release records. Command count 48 to 49.
 
-A version bump and release (`dev` to `main`) are separate and are not part of this plan.
+Both PRs merge into `dev`; the release is one minor, v2.28.0 with 49 commands. The version bump and `dev` to `main` release
+are separate and are not part of this plan.
 
-Command counts in this plan (46 to 47 to 48) are relative to `dev` at 2026-12-06. Another planned command
-(`r:macbuilder`, #161, see `PLAN-macbuilder-2026-12-06.md`) also adds one; whichever merges second takes the next number, so
-T11 and T15 read the live count from `mkdocs.yml` `command_count` instead of trusting these figures.
+Command counts (47 to 48 to 49) are relative to `dev` at v2.27.0 (2026-12-10); T11 and T15 still read the live count from
+`mkdocs.yml` `command_count` before editing, in case another command lands first.
 
 ## Architecture decisions
 
@@ -49,26 +49,33 @@ T12 plan builder (needs T2,T3,T6) ─> T13 writer ─> T14 --new/--adopt ─> T1
 
 ## Phase 1: Foundation
 
-### T1: Read the `harness:` block (S)
+### T1: Strict `harness:` reader (S)
 
-**Description:** Decide the reader. Try `discovery`'s YAML-subset reader on a fixture `.rforge.yaml` with the full block
-from SPEC 3.4 (nested maps, flow list `[claude, codex]`, block list). If it parses correctly, reuse it; otherwise add a
-small reader for the `harness:` block in `lib/harness.py`. Validate values (profile, runtimes, push authority enum,
-no absolute or `..` paths in `plan_dir`, `workspace`, `stale.code`).
-**Acceptance:** valid block returns a typed config; each invalid value returns a `block-missing` finding with the field name;
-absent block returns `None` (not an error); an existing `site:` block in the same file is not disturbed.
-**Verification:** `tests/test_harness_config.py`; planted defects in the test plan rows C1-C3.
+**Description:** Write the strict reader decided in SPEC 3.4 in `lib/harness.py` (no spike: `discovery`'s reader cannot carry
+nested maps, flow lists or quoted scalars). Subset: `harness:` at column 0, two-space maps, bare or double-quoted scalars,
+flow and block lists; other top-level keys skipped as opaque and never rewritten. Reject tabs, anchors, tags, duplicate keys,
+a byte-order mark, multi-line scalars, and values containing `{{`, `<!--`, `-->`, a newline or a control character. Validate
+values (profile, runtimes, push-authority enum, no absolute or `..` paths in `plan_dir`, `workspace`, `stale.code`).
+**Acceptance:** valid block returns a typed config; each invalid value or unsupported syntax returns a `block-missing`
+finding with the field name; absent block returns `None` (not an error); an existing `site:` block in the same file is not
+disturbed; when PyYAML is installed every valid fixture parses identically.
+**Verification:** `tests/test_harness_config.py`; planted defects in the test plan rows C1-C9.
 **Dependencies:** none. **Files:** `lib/harness.py`, `tests/test_harness_config.py`, `tests/fixtures/harness/rforge-yaml/`.
-**Scope:** S. **Output:** the reader decision is recorded in this file under "Decisions made during build".
+**Scope:** S. **Output:** none to decide; record deviations under "Decisions made during build".
 
 ### T2: Renderer, header hash and runtime blocks (M)
 
-**Description:** Pure functions: `render(template, params, runtime)`, `with_header(text, template_id, version)`,
-`body_sha256`, `parse_header`, `strip_blocks(text)` (the normalizer used by `runtime-drift`), placeholder detection.
-Frontmatter stays first; the header is the line after the closing `---`.
-**Acceptance:** render is deterministic (twice, same bytes); a hand edit changes the hash comparison result; the Codex
-render has no `claude-only` text and the Claude render has no `codex-only` text; an unknown placeholder raises.
-**Verification:** `tests/test_harness_render.py` (rows R1-R4).
+**Description:** Pure functions: `render(template, params, runtime)`, `with_header(text, kind, template_id, version)`,
+`file_sha256` (whole file, LF-normalized, only the header's own hash digits zeroed), `region_sha256` (lines between the
+`begin` and `end` markers, minus the lines between the `table` markers), `parse_header`, `parse_region`,
+`strip_blocks(text)` (the normalizer used by `runtime-drift`, which also drops the multi-line `description:` value and
+collapses blank runs), `slug(package)` (SPEC 3.1), placeholder detection (`{{rforge:NAME}}` only). Frontmatter stays first;
+the generated and slot header is the line after the closing `---`.
+**Acceptance:** render is deterministic (twice, same bytes); a hand edit anywhere, including `description:`, `template=` and
+`version=`, changes the hash comparison result; a change-table row does not change the region hash and an edit to region
+text does; the Codex render has no `claude-only` text and the Claude render has no `codex-only` text; an unknown placeholder
+raises; `RMediation` and `data.table` slug as specified.
+**Verification:** `tests/test_harness_render.py` (rows R1-R8).
 **Dependencies:** none. **Files:** `lib/harness.py`, `tests/test_harness_render.py`. **Scope:** M.
 
 ### T3: Core templates (M)
@@ -78,7 +85,7 @@ Phase 1 prepare, Phase 2 implement, Phase 3 gates, Phase 4 docs and final gates,
 check, leak scan and push rule per runtime, data passing, `Source:`/`Verdict:` contract, staleness table from
 `stale.code`, error handling, test scenarios), `implementer`, `gates`, `docs` agents, `references/tools.md`, the
 `CLAUDE.md`/`AGENTS.md` pointer region (goal, entry-point directive with its reason, authority statement, change table),
-and the two slot stubs (`risk-tier`). Generalized from the medfit files read in `RESEARCH-...`; no medfit-specific text.
+and the slot stub (`risk-tier`, `kind=slot` header, no hash). Rendered text passes markdownlint (SPEC 3.5). Generalized from the medfit files read in `RESEARCH-...`; no medfit-specific text.
 **Acceptance:** rendering with a fixture config yields files with no `{{`, no home path, and none of the forbidden terms
 (`medfit`, `lavaan`, `OpenMx`, `sem_mutate`, `tests/sim`, `check-local.sh`); each SKILL.md under 500 lines; frontmatter has
 `name` and `description` (the orchestrator description opens by calling itself the entry point and carries follow-up trigger
@@ -106,38 +113,45 @@ QA stage text (a conditional block included only for `stats`). Same forbidden-te
 ### T5: Review core and envelope (M)
 
 **Description:** `review(path)`: read the package, report `status: none` (naming `setup` as the next step) when no harness
-exists, run `structural`, `placeholder`, `home-path`, `block-missing` (including legacy mode), `runtime-block`; envelope, text and JSON formatters, `INCOMPLETE` and
+exists, run `structural` (including pointer-marker and slug checks), `placeholder`, `home-path`, `block-missing` (including legacy mode), `runtime-block`, `agents-size`; envelope, text and JSON formatters, `INCOMPLETE` and
 `NOT AUDITED`, `--fail-on`, CLI `python3 -m lib.harness review`.
-**Acceptance:** a never-raises contract (unreadable file becomes an `INCOMPLETE` report, not an exception); exit codes follow
-`--fail-on`; nothing is written (tree hash identical before and after).
+**Acceptance:** a never-raises contract (unreadable file becomes an `INCOMPLETE` report, not an exception); exit codes copy
+`docaudit.exit_code` (`--fail-on none` is 0; `INCOMPLETE` or `NOT AUDITED` is 2 for `warn` and `error`; `status: none` is 0);
+mode (`legacy` or `headered`) is computed once per package; nothing is written (tree hash identical before and after);
+symlinks leaving the package are not followed.
 **Verification:** `tests/test_harness_review.py` rows V1-V6 and the read-only test (V0).
 **Dependencies:** T1, T2. **Files:** `lib/harness.py`, `tests/test_harness_review.py`. **Scope:** M.
 
 ### T6: Drift checks (S)
 
-**Description:** `template-drift`, `foreign`, `slot-unfilled`, `ignore-entries` over the files and the header.
-**Acceptance:** each finding has the severity in SPEC 3.6; a headerless file is `foreign`/`info`, not an error.
-**Verification:** rows V7-V10. **Dependencies:** T5, T3. **Files:** `lib/harness.py`, tests. **Scope:** S.
+**Description:** `template-drift` (file hash and region hash), `foreign`, `slot-unfilled`, `ignore-entries` over the files and the header.
+**Acceptance:** each finding has the severity in SPEC 3.6 for the package's mode; a headerless file is `foreign`/`info`, never an error by itself.
+**Verification:** rows V7-V10 and R5-R8. **Dependencies:** T5, T3. **Files:** `lib/harness.py`, tests. **Scope:** S.
 
 ### T7: Contract checks (M)
 
-**Description:** `contract`, `push-authority`, `runtime-drift` (using `strip_blocks`). `contract` parses the stage files
-and orchestrator into headed sections and requires the promised text inside the named section, outside code fences and
-HTML comments and not negated (`Source:` before `Verdict:`, the Phase 5 stale check, the leak scan, the triage phase, the
-entry-point directive). This is structural, not semantic; the advisory checklist covers meaning. Legacy headerless files
-report `warn`.
+**Description:** `contract`, `push-authority`, `runtime-drift`, `slot-drift` (using `strip_blocks`). `contract` parses the stage
+files and orchestrator into headed sections. Headered harness: each named section must contain each canonical sentence of
+its set (shipped with the templates) verbatim, exactly once, outside code fences and HTML comments (`Source:` before
+`Verdict:`, the Phase 5 stale check, the leak scan, the triage phase, the entry-point directive, the `stats` oracle rule).
+No negation parsing; a negated, reworded, duplicated, commented-out or deleted sentence fails the match. Legacy harness: a
+loose per-section keyword set. Severity follows the package's mode, never the individual file's header: a file whose header
+was deleted from a headered harness is `foreign` (info) and still checked at headered severity. This is tamper-evidence, not
+semantics; the advisory checklist covers meaning.
 **Acceptance:** a hand-edited orchestrator that removes, duplicates, comments out or negates the stale check is an error even
-when the hash header was rewritten to match (the check reads content, not the header); a Codex copy that never asks while `codex: ask` is an error.
-**Verification:** rows V11-V16 and V11b-V11d. **Dependencies:** T5, T3, T4. **Files:** `lib/harness.py`, tests. **Scope:** M.
+when the hash header was rewritten to match (the check reads content, not the header); a Codex copy that never asks while
+`codex: ask` is an error; deleting one header from a headered harness leaves `contract` an error; slot copies never trip
+`runtime-drift`.
+**Verification:** rows V11-V16, V11b-V11d, V8b, V16b. **Dependencies:** T5, T3, T4. **Files:** `lib/harness.py`, tests. **Scope:** M.
 
 ### T8: Record drift (S)
 
 **Description:** `record-drift` from `git log --format=%h%x09%s -- <harness paths>` against the pointer's change table
 (PR number or short hash present in a row), plus the plan-directory pointer (plan file missing or marked complete).
-Read-only git only; a non-git directory is `INCOMPLETE`, not an error.
+Read-only git only; a non-git directory, a shallow clone, or untracked or ignored harness paths make the check `INCOMPLETE`, not clean and not an error. In legacy mode the check is skipped with an `info` (`legacy-harness`) because no change table can be located. A PR number matches only as a whole token; the plan-complete grammar is a first-heading line containing `Status: complete`.
 **Acceptance:** a first-parent commit touching `.claude/agents` with no row is a `warn`; squash-merge hashes unknown at write
 time are matched by PR number in the subject; a bookkeeping commit that touches only the pointer files is not owed a row.
-**Verification:** rows V17, V17b, V18, V18b using a temporary git repository. **Dependencies:** T5. **Files:** `lib/harness.py`, tests.
+**Verification:** rows V17, V17b, V17c, V17d, V18, V18b using a temporary git repository. **Dependencies:** T5. **Files:** `lib/harness.py`, tests.
 **Scope:** S.
 
 ### T9: Medfit snapshot fixture and acceptance AC1 (S)
@@ -146,9 +160,11 @@ time are matched by PR number in the subject; a bookkeeping commit that touches 
 `.agents/skills`, the "Agent Harness" section of `CLAUDE.md`, `AGENTS.md`) into `tests/fixtures/harness/medfit-snapshot/`,
 sanitized (absolute home paths replaced by `~`, no secrets; scan recorded in the PR body). Record the source commit hash.
 **Acceptance:** `review --fail-on error` on the snapshot exits 0 with only `info`/`warn` findings (legacy mode: no block, no
-headers, medfit's `codex-only:start/end` markers); with one planted defect (row S1) the finding set gains a `contract`
-finding for that file. The snapshot also proves the contract phrase set is realistic (every promised phrase exists in
-medfit's own text).
+headers, no region markers, medfit's `codex-only:start/end` markers); with one planted defect (row S1) the finding set gains
+a `contract` finding for that file. The snapshot proves only that the loose legacy keyword set is satisfiable by real text;
+the strict canonical set is not expected to match medfit. A recorded spike (outside the repository, read-only) runs `review`
+on an unsanitized copy of medfit's harness files and its findings are quoted in the PR body, because the sanitized snapshot
+hides the `home-path` findings a real medfit review would raise.
 **Verification:** `tests/test_harness_snapshot.py`; leak scan of the fixture. Cross-repo rule: reading medfit is allowed;
 nothing is written to medfit.
 **Dependencies:** T5-T7. **Files:** `tests/fixtures/harness/medfit-snapshot/**`, test. **Scope:** M (fixture size, one file of
@@ -166,8 +182,8 @@ errors, warns, infos). One package failing to read does not stop the rest and ma
 **Description:** `commands/harness/review.md` (frontmatter `arguments:`, usage, the advisory checklist of SPEC 3.7),
 `docs/commands.md` section with every `--flag`, `docs/reference/harness.md` via `scripts/gen_lib_reference.py`, `mkdocs.yml`
 nav, `docs/lib-modules.md`, `scripts/gen_lib_reference.py` `MODULES`, `tests/cli/automated-tests.sh` `PUBLIC_MODULES`, `CLAUDE.md` and `AGENTS.md` lists,
-orchestrator `HARNESS` row (review auto-runs), command count 46 to 47: the canonical `mkdocs.yml` `command_count`, then
-`version_sync.py`, and the literal `assert commands == 46` in `tests/a2/test_docs.py`; CHANGELOG `[Unreleased]`; then the A2
+orchestrator `HARNESS` row (review auto-runs), command count 47 to 48: the canonical `mkdocs.yml` `command_count`, then
+`version_sync.py`, and the literal `assert commands == 47` in `tests/a2/test_docs.py`; CHANGELOG `[Unreleased]`; then the A2
 re-pin (`scripts/refresh_a2_manifest.py --rehash-only`, after the edits to hashed files); `test-all.sh` check count if it
 changes.
 **Acceptance:** `bash tests/test-all.sh` passes; `_check_commands_doc.py` passes; `mkdocs build --strict` passes.
@@ -186,7 +202,7 @@ changes.
 **Description:** `plan_setup(path, profile, runtimes, adopt)` returns `CREATE`/`UPDATE`/`EDITED`/`FOREIGN`/`SKIP` rows from
 the tree and the renders, plus refusals (not an R package; a target that is a symlink or resolves outside the package; a
 dirty or ignored-but-present target whose content differs from the planned content, via `git status --porcelain
---ignored`; a render that would contain a home path; an existing harness with a different profile and no explicit flag).
+--ignored`; a render that would contain a home path; a `--profile` or `--runtimes` flag that disagrees with the block; malformed pointer markers; a pointer file that is a symlink out of the package). Rows also include `KEPT` (existing slot) and `ORPHAN` (headered file of a profile no longer requested).
 A dirty target identical to the plan is `SKIP`.
 **Acceptance:** the plan is a pure function of the tree; dry-run CLI output equals the plan; tree byte-identical afterwards.
 **Verification:** rows P1-P10. **Dependencies:** T2, T3, T4, T6. **Files:** `lib/harness.py`, tests. **Scope:** M.
@@ -195,9 +211,8 @@ A dirty target identical to the plan is `SKIP`.
 
 **Description:** Apply a plan with `--write`: render files with headers, create `.rforge.yaml` `harness:` block if absent
 (never rewrite an existing one), add `.gitignore` and `.Rbuildignore` lines idempotently, write the `CLAUDE.md` and
-`AGENTS.md` pointer regions (create the file only if absent), append the change-table row (`--reason` required when a row is owed), (only when the plan has a `CREATE` or `UPDATE`), then run
-`review` and print its findings. Containment and dirtiness are re-checked immediately before each rename. Writes use a temp file and rename; a failure after the first file rolls back files written
-in this run (or reports exactly which were written).
+`AGENTS.md` pointer regions (create the file only if absent; append when no `begin` marker and no `Agent Harness` heading; rewrite only when the stored region hash matches, preserving table rows verbatim), append the change-table row (`--reason` required when a row is owed), (only when the plan has a `CREATE` or `UPDATE`), then run
+`review` and print its findings. Containment and dirtiness are re-checked immediately before each rename. Writes use a temp file and rename; a failure after the first file stops, deletes nothing, and reports exactly which files were written. No backup files are written.
 **Acceptance:** AC3, AC4 (idempotent), AC5 (EDITED untouched), AC11 (no home path).
 **Verification:** rows W1-W8. **Dependencies:** T12. **Files:** `lib/harness.py`, tests. **Scope:** M.
 
@@ -212,7 +227,7 @@ file equals a template render, otherwise refuses with a diff summary.
 
 **Description:** `commands/harness/setup.md`, `docs/commands.md` section, Command Guide `docs/guides/harness.md` (new package,
 retrofit runbook, drift report reading, the probmed pilot checklist), nav, `HARNESS` row note (setup recommend-only), count
-47 to 48 (`mkdocs.yml`, `version_sync.py`, the `tests/a2/test_docs.py` literal), CHANGELOG, A2 re-pin, `CLAUDE.md`/`AGENTS.md`
+48 to 49 (`mkdocs.yml`, `version_sync.py`, the `tests/a2/test_docs.py` literal `assert commands == 48`), CHANGELOG, A2 re-pin, `CLAUDE.md`/`AGENTS.md`
 mirror, a `.STATUS` and `CLAUDE.md` state entry for each PR.
 **Acceptance:** same doc gates as T11.
 **Verification:** Gates command set. **Dependencies:** T14. **Files:** about 8. **Scope:** M.
@@ -221,8 +236,8 @@ mirror, a `.STATUS` and `CLAUDE.md` state entry for each PR.
 
 **Description:** In a temporary git repository: `setup --write --profile stats`, commit, change a tracked `R/` file, and
 evaluate the rendered staleness commands with real `git` (they must identify the stale `qa.md`); `setup --write` against a
-dirty target path (must refuse, tree unchanged); `review` after each step. Also a `bare` to `core` to `stats` upgrade.
-**Acceptance:** AC2-AC4, AC7, AC9, AC10 pass in one scripted run whose transcript goes in the PR body.
+dirty target path (must refuse, tree unchanged); `review` after each step. Also a `bare` to `core` to `stats` upgrade in which the test edits the `profile:` line of the block by hand (no flag), then runs `setup --write`.
+**Acceptance:** AC2-AC4, AC7, AC9, AC10, AC12 pass in one scripted run whose transcript goes in the PR body.
 **Verification:** `tests/test_harness_e2e.py`; the script runs under `tests/cli/automated-tests.sh`.
 **Dependencies:** T13, T14. **Files:** tests only. **Scope:** S.
 
@@ -252,46 +267,64 @@ row lists both.
 | C2 | config | `push_authority: {claude: always}` | `block-missing` naming the field |
 | C3 | config | `plan_dir: /abs/path` or `../x` | `block-missing` |
 | C4 | config | `runtimes: [claude, gemini]` | `block-missing` naming `runtimes` |
-| C5 | legacy | no block and no headers (medfit snapshot) | `block-missing` is `info` (`legacy-harness`), not error |
+| C5 | legacy | no block, no headers, no region markers (medfit snapshot) | `block-missing` is `info` (`legacy-harness`), not error |
+| C6 | reader | flow list `[claude, codex]`, quoted scalar containing a colon-space and a hash, block list | parsed values equal PyYAML's (when installed) |
+| C7 | reader | a tab indent, an anchor, a duplicate key, a byte-order mark | `block-missing` naming the syntax, never a silent skip |
+| C8 | reader | `commands.test: "x <!-- y"`, `{{x}}`, a value with a newline escape | `block-missing` (value rendered into prompts) |
+| C9 | reader | `site:` and `docs:` blocks around the `harness:` block | other blocks untouched and ignored |
 | R1 | render | edit one rendered body line, or only the `description:` frontmatter line | stored hash mismatch detected (both) |
-| R1b | render | change only the header `version=` | `template-drift` (version behind), not a hash mismatch |
+| R1b | render | change only the header `version=` or `template=` | hash mismatch detected (both fields are inside the hash) |
 | R2a | render | Codex render with a `claude-only` block left in | `runtime-block` error |
 | R2b | render | change one shared sentence in one copy, then `rehash` | normalized diff nonempty (`runtime-drift`) |
 | R2c | render | delete an `:end` marker | `runtime-block` error (unbalanced) |
 | R3 | render | template with `{{unknown}}` | render raises / `placeholder` |
 | R4 | render | render twice | identical bytes (fails if a timestamp leaks in) |
+| R5 | region | append a row between the `table` markers | stored region hash still matches, no `template-drift` |
+| R6 | region | edit one generated sentence inside the region | `template-drift` warn (region hash mismatch); setup reports `EDITED` |
+| R7 | region | delete or duplicate a `begin`, `end` or `table` marker, or nest them | `structural` error; setup refuses |
+| R8 | slug | `Package: RMediation`, `data.table`, an empty or 41-character name | `rmediation`, `data-table`, refusal |
 | T3a | templates | insert `lavaan` into a template | forbidden-term test fails |
 | T3b | templates | insert an absolute macOS home-directory path into a template | home-path test fails |
 | T3c | templates | SKILL.md grows past 500 lines | size test fails |
 | T4a | templates | `core` render includes `oracle-qa` | profile test fails |
 | T4b | templates | `stats` render without the `qa.md` staleness row | table test fails |
+| T4c | templates | `oracle-qa` render without the refuse-PASS-without-a-declared-check sentence | template test fails |
+| T4d | templates | any render fed to markdownlint | no findings (a mutation adding a fence without a blank line fails) |
 | V0 | read-only | `review` that writes a file | tree-hash test fails |
 | V1 | structural | delete an agent referenced by the orchestrator | `structural` error |
 | V2 | structural | remove `description:` from a skill | `structural` error |
 | V3 | placeholder | leave `{{pkg}}` in a file | `placeholder` error |
 | V4 | home-path | add an absolute home path to an agent | `home-path` error |
 | V5 | status none | package with no harness | `status: none`, names `setup`, exit 0 |
-| V6 | incomplete | make one file unreadable (mode 000) | report ends `INCOMPLETE`, exit follows `--fail-on` |
+| V6 | incomplete | make one file unreadable (mode 000) | report ends `INCOMPLETE`; exit 2 for `--fail-on warn` and `error`, 0 for `none` |
 | V7 | template-drift | edit a generated body | `template-drift` warn |
 | V8 | foreign | add a headerless agent | `foreign` info, file untouched |
+| V8b | contract | delete the header from one generated file of a headered harness, then delete the stale sentence | `foreign` info plus `contract` error (strict set, not legacy) |
 | V9 | slot | leave `TODO(rforge-harness)` in a slot | `slot-unfilled` warn |
 | V10 | ignore | drop `.Rbuildignore` entry | `ignore-entries` warn |
 | V11 | contract | delete the Phase 5 stale-check paragraph, then `rehash` | `contract` error (content, not header) |
 | V11b | contract | duplicate the stale-check paragraph | `contract` error |
 | V11c | contract | wrap the stale-check paragraph in an HTML comment or code fence | `contract` error |
-| V11d | contract | rewrite it as "do not run the leak scan" | `contract` error |
+| V11d | contract | rewrite it as "do not run the leak scan" | `contract` error (canonical sentence no longer present once) |
 | V12 | contract | reword `Verdict:` line in the implementer | `contract` error |
 | V13 | contract | remove the leak-scan step | `contract` error |
 | V14 | push-authority | `claude: ask` in config, `standing` text rendered | `push-authority` error |
 | V15 | push-authority | Codex copy that omits the ask rule while `codex: ask` | `push-authority` error |
 | V16 | runtime-drift | change one shared sentence in the `.agents` copy only | `runtime-drift` error |
+| V16b | slot-drift | fill the `.claude` risk-tier slot only | `slot-drift` warn, no `runtime-drift`, no `template-drift` |
 | V17 | record-drift | first-parent commit touching `.claude/agents` with no table row | `record-drift` warn |
 | V17b | record-drift | commit touching only the pointer table | no finding |
+| V17c | record-drift | legacy harness (no region markers) | check skipped, `info` `legacy-harness`, no warn |
+| V17d | record-drift | shallow clone, or the harness path untracked | report `INCOMPLETE`, never clean |
 | V18 | record-drift | plan pointer names a deleted plan | `record-drift` warn |
 | V18b | record-drift | plan pointer names a plan marked complete | `record-drift` warn |
+| L1 | legacy | an absolute home path in a medfit-snapshot agent | `home-path` warn; the same defect in a headered harness is an `error` |
+| L2 | legacy | divergent `.claude` and `.agents` skill pair in legacy mode | `runtime-drift` warn; headered is `error` |
+| L3 | legacy | a `harness:` block present, every header deleted | headered mode (block alone), `block-missing` and `contract` at headered severity |
+| V21 | agents-size | `AGENTS.md` over 24 KiB | `agents-size` warn |
 | V19 | eco | one of two packages has an error | summary lists both, exit nonzero |
 | V20 | eco | one package unreadable | summary `INCOMPLETE`, other still reported |
-| S1 | snapshot | remove `Source:` text from one medfit agent | finding set gains `contract` (`warn`, legacy) for that file; unmodified snapshot has none |
+| S1 | snapshot | remove `Source:` text from one medfit agent | finding set gains `contract` (`warn`, loose legacy set) for that file; unmodified snapshot has none |
 | P1 | plan | dirty `.claude/agents` path with differing content | setup refuses, no write |
 | P2 | plan | directory with no `DESCRIPTION` | setup refuses |
 | P3 | plan | config makes a render contain a home path | setup refuses |
@@ -299,7 +332,9 @@ row lists both.
 | P5 | plan | foreign file | row `FOREIGN` |
 | P6 | plan | dry-run | tree hash unchanged |
 | P7 | plan | second run after write, committed or not | all `SKIP`, no history row |
-| P8 | plan | different profile without flag | refuses with message |
+| P8 | plan | `--profile stats` (or `--runtimes`) flag disagreeing with the block | refuses, message names the block; a hand-edited block to `stats` yields `CREATE` rows for the oracle files |
+| P12 | plan | malformed pointer markers, or `AGENTS.md` symlinked out of the package | refuses |
+| P13 | plan | `core` files with headers after the block is hand-edited back to `stats`-less profile | `ORPHAN` rows, files untouched |
 | P9 | plan | a target path that is a symlink out of the package, or whose `realpath` escapes it | refuses |
 | P10 | plan | a target present but git-ignored with differing content | refuses; identical content is `SKIP` |
 | P11 | plan | a dirty target identical to the planned content | `SKIP` (idempotent after an uncommitted write) |
@@ -308,13 +343,15 @@ row lists both.
 | W3 | write | existing `.rforge.yaml` with `site:` | `site:` byte-identical |
 | W4 | write | `--write` without `--reason` | refuses |
 | W5 | write | existing `.gitignore` lacking the entry | line added once |
-| W6 | write | write fails midway (read-only directory) | reports or rolls back; no partial silent state |
+| W6 | write | write fails midway (read-only directory) | stops, deletes nothing, reports exactly which files were written; no `.bak` files exist |
+| W12 | write | existing slot filled by hand | `KEPT`, byte-identical afterwards |
+| W13 | write | region present with table rows, then a generated sentence changes in a new template | region rewritten, table rows preserved verbatim |
 | W7 | write | EDITED file | byte-identical after |
 | W8 | write | scan every written file and report | no home path |
 | W9 | new | `--new` | profile `core`, three next actions printed |
 | W10 | adopt | foreign file equal to a render | header added |
 | W11 | adopt | foreign file that differs | refused |
-| M1 | migration | generated file at an older template version, hash matches | row `UPDATE` to the new version |
+| M1 | migration | generated file rendered by an older shipped template (version behind, hash matches) | `template-drift` warn from `review`; row `UPDATE` from `setup` |
 | M2 | migration | same, but hand-edited | row `EDITED`, untouched |
 | I1 | ignore | render `.Rbuildignore` lines and test them against `.claude`, `.agents`, `_agents_workspace`, `AGENTS.md` with `re`; `git check-ignore` for `.gitignore` | every path matched; removing a line fails the test |
 | I2 | installed copy | copy `lib/` (with templates) to a temp directory and run `python3 -m lib.harness review` from another cwd | works; fails if a template path is cwd-relative or missing from the copy |
@@ -334,11 +371,14 @@ the PR body lists the rows run and their red/green results.
 | Setup writes into a repo with active work | High | refuse on dirty target paths; dry-run default; never commit |
 | `.Rbuildignore` omission causes an R CMD check NOTE | Medium | `ignore-entries` check and setup lines |
 | `standing` push authority granted by default | High | default `ask`; `standing` only from the block (V14) |
-| YAML-subset reader cannot carry the block | Low | T1 decides; own reader is the fallback |
+| The strict reader accepts what PyYAML rejects or the reverse | Medium | rows C6-C9 and a PyYAML parity test; unsupported syntax is an error, never a skip |
 | Cascade edits conflict between PR A and PR B | Low | PR B rebases on PR A; count and A2 re-pin repeated per PR |
 | A symlinked or git-ignored target escapes the clean-tree guard | High | `--ignored` status, `realpath` containment, revalidation before each rename (P9, P10) |
-| Hash hides frontmatter edits or normalization hides marker leaks | High | hash covers everything but the header; separate `runtime-block` check (R1, R2a) |
-| Phrase checks accept disabled or negated instructions | Medium | section-scoped parsing and planted negation/comment rows (V11b-d); semantics stay in the advisory checklist |
+| Hash hides frontmatter edits or normalization hides marker leaks | High | file hash covers every byte except the hash digits; region hash excludes only table rows; separate `runtime-block` check (R1, R1b, R2a, R5, R6) |
+| Deleting a header downgrades findings (fail-open) | High | legacy is one harness-level state; a deleted header yields `foreign` plus strict `contract` (V8b, L3) |
+| Incomplete review passes CI | High | exit 2 on `INCOMPLETE` or `NOT AUDITED` unless `--fail-on none` (V6, AC12) |
+| Phrase checks accept disabled or negated instructions | Medium | canonical verbatim sentences, exactly once per section, outside fences and comments (V11b-d); no negation parsing; semantics stay in the advisory checklist |
+| Markdown tooling or a markdownlint hook rewrites a generated file | Medium | renders are markdownlint-clean (T4d); an unexpected hash mismatch is reported as `EDITED`, never auto-fixed |
 | Plugin installed from a cache where templates are missing or cwd differs | Medium | package-relative template path and the installed-copy test (I2); `lib/` is already in `package.json` `files` |
 | Line endings (CRLF) or Windows paths change hashes | Low | hash normalizes to LF; Windows is out of scope (stated in the guide) |
 | Hosted CI differs from local | Medium | `scripts/local-ci.sh` plus quoted hosted CI results before asking for merge |
@@ -364,6 +404,27 @@ were changed. All ten were accepted; none was rejected. Findings 3 and 4 are PLA
 
 Also added from the review's "not examined" list: migration (M1, M2), ignore-rule effectiveness (I1), installed-copy template
 location (I2), and an LF-normalization note. Windows and CRLF behavior remain out of scope.
+
+### Round 2: static re-review, 2026-12-10
+
+A read-only reviewer re-read SPEC revision 1 against the repository (static; no tests run) and found 13 issues; the ten
+marked blockers were spot-checked (reader, exit-code, count) and folded into SPEC revision 2. Lower-severity items were
+folded where cheap and otherwise carried to SPEC 6. A Codex adversarial review of revision 2 follows (round 3, below).
+
+| # | Blocker | Change |
+|---|---|---|
+| 1 | `discovery` has no reader for the nested block | Strict own reader decided in SPEC 3.4 and T1; rows C6-C9; value rejection list; PyYAML parity test |
+| 2 | A whole-file hash cannot verify the pointer region; slots have no header | Region hash in the `begin` marker excluding table rows; `kind=slot` header without hash; T2; rows R5-R7, W12, W13 |
+| 3 | Slot pairs trip `runtime-drift` once filled | Slots excluded from `runtime-drift`; new `slot-drift` warn; V16b |
+| 4 | `contract` severity depends on the file's header (fail-open) | One harness-level mode; deleted header stays strict; V8b, L3 |
+| 5 | The 3-way diff cannot be built; `template=`/`version=` outside the hash | 2-way diff; no `.bak`; the hash covers everything but its own digits; R1b rewritten; M1 rewritten |
+| 6 | Exit code on `INCOMPLETE` | Copies `docaudit.exit_code`; V6; AC12 |
+| 7 | Negation parsing flags the template's own text; T9 claims the phrase set matches medfit | Verbatim canonical set for headered, loose keyword set for legacy; no negation parsing; T7, T9, S1 |
+| 8 | `--profile` upgrade conflicts with "block is never rewritten" | Existing block wins; a disagreeing flag refuses; profile change is a hand edit; P8, P13, T16 |
+| 9 | Stale counts and file list | 47 to 48 to 49, v2.28.0; macbuilder caveat removed; `MODULES`, `PUBLIC_MODULES` and the `test_docs.py` literal listed |
+| 10 | The sanitized medfit snapshot hides real legacy findings | Legacy severities for `home-path`, `runtime-drift`, `record-drift` (L1, L2, V17c); recorded spike on an unsanitized copy |
+
+GRILL and RESEARCH keep their 2026-12-06 counts (46 commands) as dated records; the counts there are superseded by this plan.
 
 ## Decisions made during build
 
