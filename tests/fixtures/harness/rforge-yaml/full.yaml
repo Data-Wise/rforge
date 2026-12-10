@@ -1,0 +1,26 @@
+# rforge config for a stats package
+site:
+  url: https://example.org/pkg
+docs:
+  allowlist: [NEWS.md, "README.md"]
+
+harness:
+  profile: stats           # core | stats
+  runtimes: [claude, codex]
+  base_branch: dev
+  plan_dir: planning
+  workspace: _agents_workspace
+  commands:
+    test: "Rscript -e 'devtools::test()'"
+    check: "R CMD check --as-cran <tarball>"
+    lint: "Rscript -e 'lintr::lint_package()'"
+  stale:
+    code: [R/, src/, data/, tests/, DESCRIPTION, NAMESPACE]
+    ignore_roxygen_lines: true
+  push_authority:
+    claude: ask            # ask | standing
+    codex: standing
+
+manifest:
+  - pkgA
+  - pkgB

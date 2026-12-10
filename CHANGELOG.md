@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- `/rforge:harness:review` (48 commands) and the public module `lib/harness.py`: a read-only audit of an R package's agent harness (`.claude/` and `.agents/` skills and agents, the `CLAUDE.md`/`AGENTS.md` pointer region, the optional `harness:` block in `.rforge.yaml`). It detects legacy, headered or no harness and runs the `structural`, `header-invalid`, `artifact-missing`, `placeholder`, `home-path`, `template-drift`, `foreign`, `runtime-drift`, `slot-drift`, `contract`, `push-authority`, `slot-unfilled`, `ignore-entries`, `block-missing`, `runtime-block` and `agents-size` checks. `--expect core|stats`, `--fail-on none|warn|error` (exit 2 on `INCOMPLETE` or `NOT AUDITED`) and `--eco` (bounded, symlink-safe discovery with a summary table). Docs: Command Guide `docs/guides/harness.md`, commands reference, orchestrator `HARNESS` row.
+- `python3 -m lib.harness review` now exits 2 on an unknown flag (for example `--fail-onn`) instead of ignoring it; `plan_dir` values that cannot sit in YAML frontmatter are rejected.
+- Deferred: `/rforge:harness:setup` (create, update and adopt a harness) is planned and not in this release; `python3 -m lib.harness setup` exits 2.
+
 ## [2.27.0] - 2026-12-07
 
 Adds an opt-in `r:cran-prep --submission-holds` check of CRAN's submission rules (a tarball already in an incoming queue, the 48-hour settle time, the 1-2 month spacing guidance, a version that does not increase) and a CRAN policy-change watch. Docs only otherwise: the home page lists the right release and the three migration pages follow the ADHD page pattern. 47 commands, no command-surface change.
