@@ -22,7 +22,7 @@ Do not expand this adapter into website generation or a full Claude command port
 
 ## Current state (2026-11-30)
 
-**Unreleased (49 commands):** `/rforge:harness:review` (PR A, merged) and `/rforge:harness:setup` (PR B, branch `feature/harness-setup`) over public module `lib/harness.py`: audit, then plan or write an R package's agent harness (dry run by default, never overwrites an edited file, git calls hardened). Records: `.STATUS`, CHANGELOG `[Unreleased]`.
+**v2.28.0 (2026-12-11, minor, 49 commands; two new commands):** `/rforge:harness:review` (PR A, merged) and `/rforge:harness:setup` (PR B, #206) over public module `lib/harness.py`: audit, then plan or write an R package's agent harness (dry run by default, never overwrites an edited file, git calls hardened). Records: `.STATUS`, CHANGELOG `[2.28.0]`.
 
 **v2.27.0 (2026-12-07, minor, 47 commands, no command-surface change):** `/rforge:r:cran-prep --submission-holds` (opt-in, network, advisory; PR #194) reads CRAN's public incoming-queue, package and archive pages through the internal `lib/_cransubmit.py` and warns on a queued tarball, a package published under 48 hours or 30 days ago, or a version that does not increase; the 1-2 month spacing is CRAN's guidance, so 30 to 59 days is info only; unreadable pages are `incomplete`; the kind stays out of `SAFE_AUTORUN`. `python3 -m lib._cransubmit policy [--save]` diffs CRAN's policy page against a saved snapshot and checks five pinned anchor phrases. Docs fixes: home-page What's new, migration-page ADHD pattern (#195-#197). Records: `.STATUS`, CHANGELOG `[2.27.0]`.
 
@@ -61,6 +61,7 @@ Do not expand this adapter into website generation or a full Claude command port
 
 ### Release history — architecture deltas only (release mechanics live in CHANGELOG + git)
 
+- **v2.28.0** — `/rforge:harness:review` (PR #202) and `/rforge:harness:setup` (PR #206), public module `lib/harness.py`, `lib/harness_templates/`, hardened git calls; 47 to 49 commands.
 - **v2.27.0** — opt-in `r:cran-prep --submission-holds` + CRAN policy watch (`lib/_cransubmit.py`, #194); docs fixes (#195-#197). 47 commands.
 - **v2.26.0** — `/rforge:r:cran-status` (#160, `lib/cranstatus.py`), `/rforge:r:macbuilder` (#161, `lib/r/macbuilder.R`), the `cran-tests` stage in `r:cran-prep` (#163, `lib/_crantests.py`, `lib/r/cran-tests.R`), CI `real-r-tests` job. 45→47 commands.
 - **v2.25.0** — `docs:check --release-docs` (#121, `lib/_docrelease.py`); xdist groups + dev-push shards (#158); `scripts/goal-check.sh`. 45 commands.
