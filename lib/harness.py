@@ -2394,6 +2394,7 @@ def _git_env() -> dict[str, str]:
     env = {key: value for key, value in os.environ.items() if key not in _GIT_ENV_DROP}
     env["GIT_CONFIG_NOSYSTEM"] = "1"
     env["GIT_OPTIONAL_LOCKS"] = "0"
+    env["GIT_ATTR_NOSYSTEM"] = "1"
     return env
 
 
@@ -2408,6 +2409,37 @@ def _git(root: str, *args: str, timeout: int = 30) -> "subprocess.CompletedProce
                           env=_git_env(), check=False)
 
 
+_FALSE_VALUES = ("false", "0", "no", "off")
+
+
+def _untrusted_config_keys(root: str) -> list[str] | None:
+    """Keys of the repo's LOCAL config that can make git run a command; None when the config cannot be read.
+
+    Reads `git config --local --null --list` (no includes are followed, nothing is executed). Only key names are
+    returned, never values.
+    """
+    try:
+        run = _git(root, "config", "--local", "--null", "--list")
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if run.returncode not in (0, 1):  # 1: no local config file or no keys
+        return None
+    bad: list[str] = []
+    for entry in run.stdout.split("\0"):
+        if not entry:
+            continue
+        key, _sep, value = entry.partition("\n")
+        low = key.lower()
+        parts = low.split(".")
+        section, name = parts[0], parts[-1]
+        if (section == "filter" or low == "diff.external" or (section == "diff" and name in ("textconv", "command"))
+                or (section == "core" and low == "core.fsmonitor" and value.strip().lower() not in _FALSE_VALUES)
+                or (section == "core" and name.endswith("command") and len(parts) == 2)
+                or section == "include" or section == "includeif"):
+            bad.append(key)
+    return sorted(set(bad))
+
+
 def _git_dirty(root: str, rels: list[str]) -> tuple[str, set[str]]:
     """`(state, flagged)`: state is `ok`, `no-git` or `error`; flagged are paths dirty or ignored-but-present."""
     try:
@@ -2418,6 +2450,11 @@ def _git_dirty(root: str, rels: list[str]) -> tuple[str, set[str]]:
         return "no-git", set()
     flagged: set[str] = set()
     if rels:
+        unsafe = _untrusted_config_keys(root)
+        if unsafe is None:
+            return "error", set()
+        if unsafe:
+            return "untrusted", set(unsafe)
         try:
             run = _git(root, "-c", "core.quotepath=off", "status", "--porcelain", "-z",
                        "--ignored", "--untracked-files=all", "--", *rels, timeout=60)
@@ -2712,6 +2749,11 @@ def _plan_setup(root: str, profile: str | None, runtimes_arg: Any, want_new: boo
     state, flagged = _git_dirty(root, rewrite)
     if state == "no-git":
         messages.append("not a git repository: the uncommitted-change check was skipped")
+    elif state == "untrusted":
+        for key in sorted(flagged):
+            refusals.append(_rf("untrusted-git-config", "error", "",
+                                f"the repository config sets `{key}`, which can make git run a command; inspect "
+                                "the repository config or run setup from a trusted checkout"))
     elif state == "error":
         incomplete = True
         refusals.append(_rf("git-status", "error", "", "git status could not be read; the uncommitted-change check did not finish"))
