@@ -1564,6 +1564,7 @@ import difflib
 import stat
 import subprocess
 import sys
+import tempfile
 
 SEVERITY_RANK = {"info": 0, "warn": 1, "error": 2}
 AGENTS_LIMIT = 24 * 1024
@@ -2797,7 +2798,7 @@ def _plan_adopt(rel: str, by_path: dict[str, dict[str, Any]], rendered: dict[str
 
 def setup_exit_code(plan: dict[str, Any]) -> int:
     """0 plan produced, 1 refusals present, 2 usage or incomplete."""
-    if plan.get("status") in ("usage", "incomplete"):
+    if plan.get("status") in ("usage", "incomplete", "partial"):
         return 2
     return 1 if plan.get("refusals") else 0
 
@@ -2823,6 +2824,136 @@ def format_setup_text(plan: dict[str, Any]) -> str:
         lines.append("REFUSED: nothing was written and nothing would be written until the refusals are resolved")
     elif plan["status"] == "incomplete":
         lines.append("INCOMPLETE: the plan could not be completed (see above); do not read it as clean")
+    return "\n".join(lines)
+
+
+
+# ───────────────────────── T13/T14: writer, `--write`, `--new`, `--adopt` ─────────────────────────
+
+_DRY_RUN_MESSAGE = "dry run: nothing was written"
+
+
+def _checked_plan(path: str | os.PathLike[str], *, profile: str | None, runtimes: Any, new: bool,
+                  adopt: str | None) -> dict[str, Any]:
+    """`plan_setup` for the writer and the CLI."""
+    return plan_setup(path, profile=profile, runtimes=runtimes, new=new, adopt=adopt)
+
+
+def _verify_before_replace(root: str, item: PlannedWrite) -> str | None:
+    """Why `item` must not be written now, or None: containment again, then the plan-time bytes against the current ones."""
+    found = _walk_target(root, item.path, pointer=item.path in ("CLAUDE.md", "AGENTS.md"))
+    if found:
+        return found[0]["message"]
+    full = os.path.join(root, item.path)
+    if item.original_sha256 is None:
+        return "appeared after the plan was made" if os.path.lexists(full) else None
+    try:
+        with open(full, "rb") as handle:
+            current = hashlib.sha256(handle.read()).hexdigest()
+    except OSError as exc:
+        return f"could not be read again: {exc.strerror or 'I/O error'}"
+    return None if current == item.original_sha256 else "changed after the plan was made"
+
+
+def _replace_file(root: str, item: PlannedWrite) -> None:
+    """Write `item.data` through a temp file in the same directory and `os.replace`; the temp file never survives a failure."""
+    full = os.path.join(root, item.path)
+    parent = os.path.dirname(full)
+    os.makedirs(parent, exist_ok=True)
+    fd, temp = tempfile.mkstemp(prefix=".rforge-setup-", suffix=".tmp", dir=parent)
+    try:
+        try:
+            os.fchmod(fd, item.mode)
+            with os.fdopen(fd, "wb") as handle:
+                handle.write(item.data)
+                handle.flush()
+                os.fsync(handle.fileno())
+        except BaseException:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+            raise
+        os.replace(temp, full)
+    except BaseException:
+        try:
+            os.unlink(temp)
+        except OSError:
+            pass
+        raise
+
+
+def apply_setup(path: str | os.PathLike[str], *, profile: str | None = None, runtimes: Any = None,
+                new: bool = False, adopt: str | None = None, _before_replace: Any = None) -> dict[str, Any]:
+    """Plan and apply `setup` (SPEC 3.8 steps 5-7). Never raises.
+
+    Returns the plan envelope with `mode: "write"`, `written` and `not_written` (paths) and
+    `review` (the `review` report of the result, `None` unless every planned file was written).
+    A plan that is not `ok`, or that has a refusal, writes nothing and keeps its status. Files are
+    applied in plan order; right before each one the containment check is repeated and the file's
+    current bytes are compared with the plan-time digest. A mismatch or an OS error stops the run:
+    nothing further is replaced, nothing is deleted, no backup is made, and the status is
+    `partial` (some files written) or `incomplete` (none). A rerun converges, because written files
+    are then `SKIP`. `_before_replace(rel)` is a test seam called before the check of each file.
+    """
+    plan = _checked_plan(path, profile=profile, runtimes=runtimes, new=new, adopt=adopt)
+    plan["mode"] = "write"
+    plan["written"], plan["not_written"], plan["review"] = [], [], None
+    plan["messages"] = [m for m in plan["messages"] if m != _DRY_RUN_MESSAGE]
+    if plan["status"] != "ok" or plan["refusals"]:
+        plan["messages"].append("nothing was written")
+        return plan
+    root = os.fspath(path)
+    writes: list[PlannedWrite] = list(plan["_writes"])
+    written: list[str] = []
+    for index, item in enumerate(writes):
+        why: str | None = None
+        try:
+            if _before_replace is not None:
+                _before_replace(item.path)
+            why = _verify_before_replace(root, item)
+            if why is None:
+                _replace_file(root, item)
+                written.append(item.path)
+        except OSError as exc:
+            why = f"could not be written: {exc.strerror or 'I/O error'}"
+        if why is not None:
+            not_written = [w.path for w in writes[index:]]
+            plan.update(status="partial" if written else "incomplete", written=written, not_written=not_written)
+            plan["messages"] = [m for m in plan["messages"] if not m.startswith("Next:")]
+            plan["messages"].append(f"STOPPED at {item.path}: {why}")
+            plan["messages"].append("written: " + (", ".join(written) if written else "nothing"))
+            plan["messages"].append("not written: " + ", ".join(not_written))
+            plan["messages"].append("nothing was deleted and no backup was made; fix the cause and run setup --write again")
+            return plan
+    plan["written"] = written
+    plan["messages"].append(f"wrote {len(written)} file(s)" if written else "nothing to write: every file is already current")
+    plan["review"] = review(root)
+    return plan
+
+
+def write_exit_code(result: dict[str, Any]) -> int:
+    """0 applied and the review has no error finding, 1 refusal or a review error, 2 partial, incomplete or usage."""
+    code = setup_exit_code(result)
+    if code:
+        return code
+    report = result.get("review")
+    if report is not None and (report.get("incomplete") or report.get("audited") is False):
+        return 2
+    if report is not None and any(f["severity"] == "error" for f in report["findings"]):
+        return 1
+    return 0
+
+
+def format_write_text(result: dict[str, Any]) -> str:
+    """Text of an applied setup: the plan rows, what was written, and the review findings."""
+    lines = format_setup_text(result).split("\n")
+    if result["written"]:
+        lines.append("written: " + ", ".join(result["written"]))
+    report = result.get("review")
+    if report is not None:
+        lines.append("review after writing:")
+        lines += ["  " + ln for ln in format_text(report).split("\n")]
     return "\n".join(lines)
 
 
@@ -2867,14 +2998,15 @@ def main(argv: list[str] | None = None) -> int:
     st.add_argument("--runtimes", default=None, help="comma-separated: claude,codex")
     st.add_argument("--new", action="store_true", help="a new harness: profile core, print the next actions")
     st.add_argument("--adopt", metavar="FILE", default=None, help="add a header to one foreign file that equals a render")
-    st.add_argument("--write", action="store_true", help="apply the plan (not implemented in this phase)")
+    st.add_argument("--write", action="store_true", help="apply the plan (the default is a dry run)")
     st.add_argument("--format", choices=["text", "json"], default="text")
     args = ap.parse_args(argv)
     if args.command == "setup":
         if args.write:
-            print("setup --write: not implemented in this phase; only the dry-run plan is available", file=sys.stderr)
-            return 2
-        plan = plan_setup(args.path, profile=args.profile, runtimes=args.runtimes, new=args.new, adopt=args.adopt)
+            result = apply_setup(args.path, profile=args.profile, runtimes=args.runtimes, new=args.new, adopt=args.adopt)
+            print(format_json(result) if args.format == "json" else format_write_text(result))
+            return write_exit_code(result)
+        plan = _checked_plan(args.path, profile=args.profile, runtimes=args.runtimes, new=args.new, adopt=args.adopt)
         print(format_json(plan) if args.format == "json" else format_setup_text(plan))
         return setup_exit_code(plan)
     if args.eco:

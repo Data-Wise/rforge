@@ -773,8 +773,8 @@ def test_cli_dry_run_matches_the_plan_and_changes_nothing(tmp_path, capsys):
 
 def test_cli_exit_codes(tmp_path, capsys):
     root = written(tmp_path)
-    assert harness.main(["setup", str(root), "--write"]) == 2
-    assert "not implemented in this phase" in capsys.readouterr().err
+    assert harness.main(["setup", str(root), "--write"]) == 0  # applied by the writer (T13); all files already current
+    capsys.readouterr()
     assert harness.main(["setup", str(root), "--profile", "stats"]) == 1  # refusal
     assert "REFUSED flag-disagrees" in capsys.readouterr().out
     assert harness.main(["setup", str(root), "--runtimes", "vim"]) == 2  # usage
