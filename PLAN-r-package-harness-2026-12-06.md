@@ -545,5 +545,37 @@ rest were each reproduced with a failing test before the fix. Tests live in `tes
 
 - Command count 47 to 48 only; the release version stays 2.27.0. `marketplace.json` descriptions carry the count and are not owned by `version_sync.py`: edited by hand.
 - `docs/reference/harness.md` contains literal `{{rforge:NAME}}`, which mkdocs-macros parses as Jinja: `scripts/gen_lib_reference.py` now wraps a generated page in a raw block when it contains `{{` or `{%`, and the Command Guide is wrapped by hand.
-- `setup` is documented only as planned. `python3 -m lib.harness setup` exits 2.
+- `setup` is documented only as planned in PR A. PR B (below) documents it as shipped.
 
+### PR B (T12-T15)
+
+- Dirty or ignored refusal applies only to files setup would rewrite (UPDATE, an appended region, an adopted header); EDITED, FOREIGN and KEPT never trigger it. A dirty file identical to the render is SKIP.
+- P13: when a stats block is edited to core, the orchestrator and the pointer region are UPDATE (rewritten); stats-only files become ORPHAN.
+- `.gitignore` variant rule: an equivalent existing entry counts; only missing entries are appended.
+- `^AGENTS\.md$` is planned for `.Rbuildignore` only when `AGENTS.md` is absent.
+- An existing `harness:` block gives SKIP and is never rewritten; changing profile or runtimes is a hand edit of the block. A disagreeing flag is `flag-disagrees`.
+- `--new` refuses any existing harness, legacy included (`new-on-harness`).
+- `review` is not run after a partial or incomplete write.
+- `apply_setup(_before_replace=...)` is a test seam called before each file's pre-write check (concurrent-edit tests).
+- Git hardening: one `_git` helper (core.fsmonitor=false, empty hooksPath, GIT_CONFIG_NOSYSTEM, GIT_ATTR_NOSYSTEM, GIT_OPTIONAL_LOCKS=0, GIT_DIR/WORK_TREE/INDEX_FILE dropped). Reviews found `fsmonitor=false` is not enough (clean filters, textconv, merge drivers, includes, promisor remotes, `insteadOf`, a separate `config.worktree`), and a denylist kept missing families, so the dirty check is an ALLOWLIST and fails closed: only `git config` runs before the guard; local and worktree keys outside the allowlist (or an unreadable `config.worktree`) give `untrusted-git-config`, naming the first keys, never values, and nothing is written. Git LFS repos (`filter.lfs`) are therefore refused in v1. Helper env also sets GIT_NO_LAZY_FETCH, GIT_TERMINAL_PROMPT=0 and LC_ALL=C. Submodules: `git status --ignore-submodules=all` (+ `diff.ignoreSubmodules=all`, `status.submoduleSummary=false`), and a target that is or sits inside a gitlink (`git ls-files -s`, run after the guard) is refused with the gitlink path. Final hardening round for v1. The dirty check is never skipped instead, which would weaken the overwrite protection.
+- No `--reason` and no change history in v1 (SPEC section 7).
+- Command count 48 to 49; the version stays 2.27.0.
+
+### Round 6: Codex code review of PR B (`setup`), 2026-12-11
+
+Codex statically reviewed the PR B code (HEAD `7bf081f`) and returned ten findings. Each was reproduced with a failing test
+first (run against the pre-fix library); tests live in `tests/test_harness_setup_round5.py` (named for the review round of
+PR B) and `tests/test_harness_setup_write.py` (W1). Findings 1 and 6 were also reproduced by the coordinator.
+
+| # | Sev | Check | Change |
+|---|---|---|---|
+| 1 | P1 | A flow-mapping or marker-bearing `.rforge.yaml` got a block appended and became invalid YAML | `_block_append_problem` admits only plain block-style documents; otherwise `config-append` with the block text |
+| 2 | P1 | Porcelain paths are toplevel-relative; nested packages never matched | Prefix from `rev-parse --show-prefix` stripped; entries outside the package ignored |
+| 3 | P1 | Only existing files reached the gitlink check; a locally deleted tracked file was recreated | Gitlink check on every destination; `ls-files` on creates gives `tracked-deletion` |
+| 4 | P1 | A failed `rev-parse` or `core.bare=true` meant "no git" and skipped the dirty check | `.git` entry found by `os.path`; discovery failure or bare checkout gives `git-unavailable` |
+| 5 | P2 | `AGENTS.md` written before `.Rbuildignore`; a retry computed different exclusions | Write order: `.rforge.yaml`, ignore files, the rest, pointer files last; every interruption prefix converges to the same bytes |
+| 6 | P2 | A FIFO target hung the planner | `non-regular-file` in `_walk_target`; `S_ISREG` check in `_Reader`, config read and discovery; tests run in a subprocess with a timeout |
+| 7 | P2 | A CRLF headerless file equal to the render was adopted and rewritten to LF | `--adopt` refuses it (`adopt`, "line endings") |
+| 8 | P2 | Home-path scan covered renders only; EDITED diffs repeated a home path | Added bytes of every write scanned (`home-path`); diffs and adopt summaries redacted to `<home>` |
+| 9 | P2 | `  ## Agent Harness` not recognized | CommonMark ATX rule: 0-3 leading spaces, optional closing run |
+| 10 | P2 | W1 derived its expected file set from the plan | Literal path sets for core and stats, one and two runtimes |

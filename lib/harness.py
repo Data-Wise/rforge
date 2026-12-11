@@ -1,8 +1,9 @@
 """
 Agent-harness support for R packages (pure functions, stdlib only, no R).
 
-Backs `/rforge:harness:review` (this release) and the planned `/rforge:harness:setup`
-(not in this release; `python3 -m lib.harness setup` exits 2). The contract is
+Backs `/rforge:harness:review` and `/rforge:harness:setup`
+(`plan_setup()` builds the dry-run plan and never writes; `apply_setup()` applies it
+for `setup --write`). The contract is
 `SPEC-r-package-harness-2026-12-06.md` (revision 4); this module holds the pure
 building blocks that both commands share:
 
@@ -649,6 +650,8 @@ def read_harness_config(path: str | os.PathLike[str]) -> tuple[HarnessConfig | N
         real = os.path.realpath(target)
         if os.path.commonpath([real, root]) != root:
             return None, [_finding(unreadable, ".rforge.yaml resolves outside the package; not read")]
+        if not stat.S_ISREG(os.stat(real).st_mode):
+            return None, [_finding(unreadable, ".rforge.yaml is not a regular file; not read")]
         with open(real, "rb") as handle:
             raw = handle.read()
         text = raw.decode("utf-8")
@@ -1559,7 +1562,11 @@ def check_contract(text: str, template_id: str, profile: str, package_slug: str)
 # ───────────────────────── T5-T7: review (read-only) ─────────────────────────
 
 import argparse
+import difflib
+import stat
+import subprocess
 import sys
+import tempfile
 
 SEVERITY_RANK = {"info": 0, "warn": 1, "error": 2}
 AGENTS_LIMIT = 24 * 1024
@@ -1623,6 +1630,8 @@ class _Reader:
         try:
             if os.path.commonpath([real, self.real]) != self.real:
                 result = self._bad(rel, "resolves outside the package; not followed")
+            elif not stat.S_ISREG(os.stat(real).st_mode):
+                result = self._bad(rel, "not a regular file (a FIFO, socket or device is never opened)")
             else:
                 with open(real, "rb") as handle:
                     result = (handle.read().decode("utf-8"), "ok")
@@ -1864,7 +1873,7 @@ def _review(root: str, expect: str | None, level: str) -> dict[str, Any]:
     if mode == "none":
         if expect:
             F.append(_rf("block-missing", "error", CONFIG_FILE, f"--expect {expect}: no harness found"))
-        messages.append("no harness found; the next step is `/rforge:harness:setup` (planned, not in this release)")
+        messages.append("no harness found; the next step is `/rforge:harness:setup`")
         return _report(F, mode=None, status="none", incomplete=rd.incomplete, audited=True, messages=messages,
                        expect=expect, fail_on=level)
 
@@ -2151,6 +2160,8 @@ def discover_packages(root: str | os.PathLike[str]) -> tuple[list[str], list[str
                 real_desc, real_here = os.path.realpath(desc_path), os.path.realpath(here)
                 if os.path.commonpath([real_desc, real_here]) != real_here:
                     notes.append(f"{os.path.join(shown, 'DESCRIPTION')}: resolves outside the package; not followed")
+                elif not stat.S_ISREG(os.stat(desc_path).st_mode):
+                    notes.append(f"{os.path.join(shown, 'DESCRIPTION')}: DESCRIPTION is not a regular file; not read")
                 else:
                     with open(desc_path, "rb") as handle:
                         handle.read(1)
@@ -2249,11 +2260,978 @@ def format_eco_text(report: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+# ───────────────────────── T12: setup plan builder (no writes) ─────────────────────────
+
+SETUP_ACTIONS = ("CREATE", "UPDATE", "EDITED", "FOREIGN", "KEPT", "ORPHAN", "SKIP")
+NEW_NEXT_ACTIONS = (
+    "Next: 1. fill the slots (the `slot-unfilled` stubs of the risk-tier skill"
+    " and, for `stats`, the oracle-check skill)",
+    "Next: 2. review the `harness:` block of .rforge.yaml (profile, runtimes, commands, push_authority)",
+    "Next: 3. commit the new harness files",
+)
+
+
+@dataclass(frozen=True)
+class PlannedWrite:
+    """One file the writer (phase B2) applies, computed once by `plan_setup`.
+
+    `path` is relative to the package root, `data` the complete final bytes (UTF-8,
+    LF in everything setup generates; untouched parts of an existing file are carried
+    over byte for byte), `mode` the permission bits (the existing file's, else 0o644)
+    and `original_sha256` the SHA-256 of the bytes read at plan time (None when the
+    file was absent). The writer compares `original_sha256` with the file's bytes
+    right before the rename and stops on a mismatch. The list rides in the plan
+    envelope under the non-JSON key `_writes` (empty whenever there is a refusal).
+    """
+
+    path: str
+    data: bytes
+    mode: int
+    original_sha256: str | None
+
+
+def _row(action: str, path: str, kind: str, reason: str, diff: str | None = None) -> dict[str, Any]:
+    row: dict[str, Any] = {"action": action, "path": path, "kind": kind, "reason": reason}
+    if diff is not None:
+        row["diff"] = diff
+    return row
+
+
+def _redact_home(text: str) -> str:
+    """Replace every home-path-like string with `<home>`: a report never repeats one (SPEC criterion 11)."""
+    return _HOME_RE.sub(lambda m: "<home>/" if m.group(0) == "~/" else ("<home>\\" if m.group(0).endswith("\\") else "<home>"), text)
+
+
+def _two_way_diff(rel: str, current: str, new: str) -> str:
+    lines = difflib.unified_diff(
+        _normalize(current).splitlines(keepends=True), _normalize(new).splitlines(keepends=True),
+        fromfile=f"{rel} (current)", tofile=f"{rel} (new render)",
+    )
+    return _redact_home("".join(line if line.endswith("\n") else line + "\n" for line in lines))
+
+
+def _added_text(old: str, new: str) -> str:
+    """The lines of `new` that `old` does not carry (what setup adds or changes), for the final home-path scan."""
+    a, b = old.splitlines(keepends=True), new.splitlines(keepends=True)
+    out: list[str] = []
+    for tag, _i1, _i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if tag in ("insert", "replace"):
+            out += b[j1:j2]
+    return "".join(out)
+
+
+_TOP_KEY_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.\-]*[ \t]*:(?:[ \t\r]|$)")
+
+
+def _block_append_problem(existing: str) -> str | None:
+    """Why a top-level block mapping cannot simply be appended after `existing`, or None when it can.
+
+    Conservative: every non-blank, non-comment line must be a plain `key:` entry at column 0 or an
+    indented continuation of one (no tab indentation, no document markers, no flow or sequence at the top).
+    """
+    if existing.startswith("\ufeff"):
+        return "the file starts with a byte-order mark"
+    seen_key = False
+    for number, line in enumerate(existing.split("\n"), 1):
+        body = line.rstrip("\r")
+        if body.strip() == "" or body.lstrip(" \t").startswith("#"):
+            continue
+        indent = body[: len(body) - len(body.lstrip(" \t"))]
+        if "\t" in indent:
+            return f"line {number} is indented with a tab"
+        if indent:
+            if not seen_key:
+                return f"line {number} is indented before any top-level key"
+            continue
+        if _TOP_KEY_RE.match(body) is None:
+            return f"line {number} is not a plain top-level `key:` entry (document marker, flow style, sequence, anchor or scalar)"
+        seen_key = True
+    return None
+
+
+def _setup_envelope(status: str, *, plan: list[dict[str, Any]], refusals: list[Finding], messages: list[str],
+                    profile: str | None, runtimes: tuple[str, ...], writes: list[PlannedWrite]) -> dict[str, Any]:
+    return {
+        "kind": "harness-setup", "status": status, "mode": "dry-run", "profile": profile,
+        "runtimes": list(runtimes), "plan": plan, "refusals": refusals, "messages": messages,
+        "summary": {action: sum(1 for r in plan if r["action"] == action) for action in SETUP_ACTIONS},
+        "_writes": writes if not refusals else [],
+    }
+
+
+def _walk_target(root: str, rel: str, *, links: bool = True, pointer: bool = False) -> list[Finding]:
+    """Containment of one target, by `lstat` from the package root down (no read, no write).
+
+    Refuses a symlink anywhere on the path, a file with more than one hard link, a
+    component that is not a directory, and a `realpath` outside the package.
+    """
+    out: list[Finding] = []
+    hint = "; add the pointer region by hand to the real file" if pointer else ""
+    parts = rel.split("/")
+    current = root
+    for index, part in enumerate(parts):
+        current = os.path.join(current, part)
+        last = index == len(parts) - 1
+        try:
+            st = os.lstat(current)
+        except FileNotFoundError:
+            return out
+        except OSError as exc:
+            return [*out, _rf("unreadable", "error", rel, f"could not be inspected: {exc.strerror or 'I/O error'}")]
+        shown = "/".join(parts[: index + 1])
+        if stat.S_ISLNK(st.st_mode):
+            return [*out, _rf("symlink", "error", rel, f"`{shown}` is a symlink; setup does not read or write through symlinks{hint}")]
+        if not last and not stat.S_ISDIR(st.st_mode):
+            return [*out, _rf("structure", "error", rel, f"`{shown}` exists but is not a directory")]
+        if last and stat.S_ISDIR(st.st_mode):
+            return [*out, _rf("structure", "error", rel, f"`{shown}` is a directory where a file is expected")]
+        if last and not stat.S_ISREG(st.st_mode) and not stat.S_ISDIR(st.st_mode):
+            return [*out, _rf("non-regular-file", "error", rel, f"`{shown}` is not a regular file (a FIFO, socket or device); setup never opens it{hint}")]
+        if last and links and stat.S_ISREG(st.st_mode) and st.st_nlink > 1:
+            return [*out, _rf("hard-link", "error", rel, f"`{shown}` has {st.st_nlink} hard links; renaming over it would split them{hint}")]
+    try:
+        real, base = os.path.realpath(os.path.join(root, rel)), os.path.realpath(root)
+        if os.path.commonpath([real, base]) != base:
+            out.append(_rf("containment", "error", rel, "resolves outside the package"))
+    except ValueError:
+        out.append(_rf("containment", "error", rel, "resolves outside the package"))
+    return out
+
+
+def _block_text(cfg: HarnessConfig) -> str:
+    def quote(value: str) -> str:
+        return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+    return "\n".join([
+        "harness:",
+        f"  profile: {cfg.profile}",
+        f"  runtimes: [{', '.join(cfg.runtimes)}]",
+        f"  base_branch: {cfg.base_branch}",
+        f"  plan_dir: {cfg.plan_dir}",
+        f"  workspace: {cfg.workspace}",
+        "  commands:",
+        f"    test: {quote(cfg.command_test)}",
+        f"    check: {quote(cfg.command_check)}",
+        f"    lint: {quote(cfg.command_lint)}",
+        "  stale:",
+        f"    code: [{', '.join(cfg.stale_code)}]",
+        f"    ignore_roxygen_lines: {'true' if cfg.ignore_roxygen_lines else 'false'}",
+        "  push_authority:",
+        f"    claude: {cfg.push_claude}",
+        f"    codex: {cfg.push_codex}",
+    ]) + "\n"
+
+
+def _append(existing: str, addition: str) -> str:
+    """`addition` after `existing`: a newline if missing, one blank line between non-empty parts."""
+    if existing == "":
+        return addition
+    head = existing if existing.endswith("\n") else existing + "\n"
+    return head + "\n" + addition
+
+
+_ATX_RE = re.compile(r"^ {0,3}#{1,6}[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$")  # CommonMark: 0-3 leading spaces, optional closing run
+
+
+def _has_legacy_heading(text: str) -> bool:
+    """An ATX heading outside code fences and comments whose text contains `agent harness` (parsed, not grepped)."""
+    for line in _markdown_lines(text):
+        found = _ATX_RE.match(line)
+        if found and "agent harness" in found.group(1).lower():
+            return True
+    return False
+
+
+_GIT_ENV_DROP = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")
+
+
+def _git_env() -> dict[str, str]:
+    env = {key: value for key, value in os.environ.items() if key not in _GIT_ENV_DROP}
+    env["GIT_CONFIG_NOSYSTEM"] = "1"
+    env["GIT_OPTIONAL_LOCKS"] = "0"
+    env["GIT_ATTR_NOSYSTEM"] = "1"
+    env["GIT_NO_LAZY_FETCH"] = "1"
+    env["GIT_TERMINAL_PROMPT"] = "0"
+    env["LC_ALL"] = "C"
+    return env
+
+
+def _git_argv(root: str, *args: str) -> list[str]:
+    """The hardened git command line: a repo's own config must not run commands (`core.fsmonitor`, hooks)."""
+    return ["git", "-C", root, "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=",
+            "-c", "diff.ignoreSubmodules=all", "-c", "status.submoduleSummary=false", *args]
+
+
+def _git(root: str, *args: str, timeout: int = 30) -> "subprocess.CompletedProcess[str]":
+    """Run git against an untrusted repository with repo-configured commands disabled."""
+    return subprocess.run(_git_argv(root, *args), capture_output=True, text=True, timeout=timeout,
+                          env=_git_env(), check=False)
+
+
+_ALLOWED_CONFIG_KEYS = frozenset((
+    "core.repositoryformatversion", "core.filemode", "core.bare", "core.logallrefupdates", "core.ignorecase",
+    "core.precomposeunicode", "core.symlinks", "core.autocrlf", "core.eol", "core.safecrlf", "core.quotepath",
+    "core.untrackedcache", "user.name", "user.email", "init.defaultbranch"))
+_ALLOWED_CONFIG_RE = re.compile(
+    r"^(?:branch\..+\.(?:remote|merge|rebase)|remote\..+\.(?:url|fetch|pushurl)|submodule\..+\.(?:active|url)"
+    r"|(?:gc|pull|push|color|advice)\..+)$")
+_TRUE_VALUES = ("true", "yes", "on", "1")
+
+
+def _config_allowed(key: str, value: str) -> bool:
+    low = key.lower()
+    if low == "core.fsmonitor":
+        return value == "false"
+    if low == "extensions.worktreeconfig":
+        return True  # handled by the caller: the worktree config is read and judged too
+    return low in _ALLOWED_CONFIG_KEYS or _ALLOWED_CONFIG_RE.match(low) is not None
+
+
+def _untrusted_config_keys(root: str) -> list[str] | None:
+    """ALLOWLIST guard (fail closed). Offending repository-local and worktree config keys, `[]` when all are allowed,
+    `["<no-git>"]` outside a repository, None when the config cannot be read.
+
+    Runs only `git config`. System, global and command scopes are the user's own and trusted; every other key of the
+    repository (local) or worktree scope that is not on the allowlist can make git run a command (filters, textconv,
+    merge drivers, includes, promisor remotes, `insteadOf`, hooks paths, ...). Only key names are returned.
+    """
+    try:
+        local = _git(root, "config", "--local", "--null", "--list")
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if local.returncode == 128 and "git repository" in local.stderr:
+        return ["<no-git>"]
+    if local.returncode not in (0, 1):
+        return ["config (unreadable)"]
+    worktree = False
+    for entry in local.stdout.split("\0"):
+        key, _sep, value = entry.partition("\n")
+        if key.lower() == "extensions.worktreeconfig" and value.strip().lower() in _TRUE_VALUES:
+            worktree = True
+    try:
+        full = _git(root, "config", "--list", "--null", "--show-scope")
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if full.returncode not in (0, 1):
+        return ["config.worktree (unreadable)" if worktree else "config (unreadable)"]
+    bad: list[str] = []
+    tokens = full.stdout.split("\0")  # scope NUL key NL value NUL, repeated
+    for scope, entry in zip(tokens[0::2], tokens[1::2]):
+        key, _sep, value = entry.partition("\n")
+        if scope in ("local", "worktree") and not _config_allowed(key, value):
+            bad.append(key)
+    return sorted(set(bad))
+
+
+def _submodule_paths(root: str, rels: list[str]) -> list[str] | None:
+    """Gitlink paths (mode 160000) that are, or contain, a harness target; None when `git ls-files` failed."""
+    found: set[str] = set()
+    seen: set[str] = set()
+    for rel in rels:
+        parts = rel.split("/")
+        for depth in range(1, len(parts) + 1):
+            sub = "/".join(parts[:depth])
+            if sub in seen:
+                continue
+            seen.add(sub)
+            run = _git(root, "ls-files", "-s", "--", sub)
+            if run.returncode != 0:
+                if "submodule" in run.stderr:  # a path inside a submodule
+                    found.add(sub)
+                    continue
+                return None
+            for line in run.stdout.splitlines():
+                mode, _tab, name = line.partition("\t")
+                if mode.startswith("160000") and (name == sub or sub.startswith(name + "/")):
+                    found.add(name)
+    return sorted(found)
+
+
+def _has_git_entry(root: str) -> bool:
+    """True when a `.git` entry (directory or file) exists at the package or any parent (os.path only, no git)."""
+    here = os.path.realpath(root)
+    while True:
+        if os.path.lexists(os.path.join(here, ".git")):
+            return True
+        parent = os.path.dirname(here)
+        if parent == here:
+            return False
+        here = parent
+
+
+def _git_dirty(root: str, dests: list[str], rels: list[str]) -> tuple[str, set[str]]:
+    """`(state, flagged)` for the destinations `dests` (every file setup would write) and `rels` (those that exist).
+
+    state is `ok` (flagged = dirty or ignored-but-present among `rels`), `no-git` (confirmed: no `.git` entry anywhere
+    above the package), `git-unavailable` (an entry exists but git could not report on it, or the checkout is bare),
+    `untrusted` (flagged = offending config keys), `submodule` (flagged = gitlink paths), `tracked-deletion`
+    (flagged = tracked destinations missing from the working tree) or `error`.
+    """
+    if not dests:
+        return "ok", set()
+    if not _has_git_entry(root):
+        return "no-git", set()
+    unsafe = _untrusted_config_keys(root)  # only `git config` runs before this guard passes
+    if unsafe is None:
+        return "error", set()
+    if unsafe == ["<no-git>"]:
+        return "git-unavailable", set()
+    if unsafe:
+        return "untrusted", set(unsafe)
+    try:
+        top = _git(root, "rev-parse", "--is-bare-repository", "--show-toplevel", "--show-prefix")
+    except (OSError, subprocess.SubprocessError):
+        return "git-unavailable", set()
+    facts = top.stdout.split("\n")
+    if top.returncode != 0 or len(facts) < 3 or facts[0].strip() != "false":
+        return "git-unavailable", set()
+    prefix = facts[2].strip()  # "" at the toplevel, else "pkgs/demo/"
+    gitlinks = _submodule_paths(root, dests)
+    if gitlinks is None:
+        return "error", set()
+    if gitlinks:
+        return "submodule", set(gitlinks)
+    creates = [rel for rel in dests if rel not in rels]
+    if creates:
+        try:
+            tracked = _git(root, "ls-files", "-z", "--", *creates)
+        except (OSError, subprocess.SubprocessError):
+            return "error", set()
+        if tracked.returncode != 0:
+            return "error", set()
+        missing = {name for name in tracked.stdout.split("\0") if name in creates and not os.path.lexists(os.path.join(root, name))}
+        if missing:
+            return "tracked-deletion", missing
+    flagged: set[str] = set()
+    if rels:
+        try:
+            run = _git(root, "-c", "core.quotepath=off", "status", "--porcelain", "-z",
+                       "--ignored", "--untracked-files=all", "--ignore-submodules=all", "--", *rels, timeout=60)
+        except (OSError, subprocess.SubprocessError):
+            return "error", set()
+        if run.returncode != 0:
+            return "error", set()
+        entries = run.stdout.split("\0")
+        index = 0
+        while index < len(entries):
+            entry = entries[index]
+            index += 1
+            if len(entry) < 4:
+                continue
+            code, name = entry[:2], entry[3:]
+            if code[0] in "RC":
+                index += 1  # the next field is the rename source
+            # porcelain paths are relative to the repository root: make them package-relative
+            if name.startswith(prefix):
+                name = name[len(prefix):]
+            elif name.endswith("/") and prefix.startswith(name):
+                name = ""  # the whole package sits inside this (ignored or untracked) directory
+            else:
+                continue  # outside the package
+            for rel in rels:
+                if rel == name or (name.endswith("/") and rel.startswith(name)) or name == "":
+                    flagged.add(rel)
+    return "ok", flagged
+
+
+def _git_is_toplevel(root: str) -> bool | None:
+    try:
+        top = _git(root, "rev-parse", "--show-toplevel")
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if top.returncode != 0:
+        return None
+    return os.path.realpath(top.stdout.strip()) == os.path.realpath(root)
+
+
+def _write_rank(item: PlannedWrite) -> int:
+    """Write order: `.rforge.yaml`, ignore files, everything else, then the pointer files (whose presence changes later plans)."""
+    if item.path == CONFIG_FILE:
+        return 0
+    if item.path in (".gitignore", ".Rbuildignore"):
+        return 1
+    return 3 if item.path in ("CLAUDE.md", "AGENTS.md") else 2
+
+
+def plan_setup(path: str | os.PathLike[str], *, profile: str | None = None, runtimes: Any = None,
+               new: bool = False, adopt: str | None = None) -> dict[str, Any]:
+    """Plan `setup` for one package without writing anything (SPEC 3.8 steps 1-4). Never raises.
+
+    Returns `{kind: "harness-setup", status, mode, profile, runtimes, plan, refusals,
+    messages, summary, _writes}`. `status` is `ok`, `refused` (exit 1), `incomplete` or
+    `usage` (exit 2). Each `plan` row has `action` (`CREATE`, `UPDATE`, `EDITED`, `FOREIGN`,
+    `KEPT`, `ORPHAN`, `SKIP`), `path`, `kind` (`generated`, `slot`, `region`, `ignore`,
+    `config`, `other`), `reason`, and for `EDITED` a 2-way unified `diff` (current file
+    against the new render). `refusals` are findings (`id`, `severity`, `path`,
+    `message`); with any refusal `_writes` is empty. `_writes` lists `PlannedWrite`
+    records the writer applies without recomputing; the JSON formatter drops it.
+
+    Precedence (SPEC 3.4): an existing `harness:` block wins and a disagreeing
+    `profile`/`runtimes` flag refuses; with no block the flags (default `core`, both
+    runtimes) are used and the block is planned. `new` adds the three next actions to
+    `messages`. `adopt` is a package-relative path of one foreign file to give a header.
+    A dirty target (`git status --porcelain --ignored`) is refused only when setup
+    would rewrite it with different bytes; files setup leaves alone (`EDITED`,
+    `FOREIGN`, `KEPT`) never refuse for being dirty.
+    """
+    try:
+        return _plan_setup(os.fspath(path), profile, runtimes, bool(new), adopt)
+    except Exception as exc:  # noqa: BLE001 - the contract is an envelope, never an exception
+        return _setup_envelope("incomplete", plan=[], refusals=[], profile=profile, runtimes=(), writes=[],
+                               messages=[f"internal error ({type(exc).__name__}); no plan was produced"])
+
+
+def _plan_setup(root: str, profile: str | None, runtimes_arg: Any, want_new: bool, adopt: str | None) -> dict[str, Any]:  # noqa: C901
+    messages: list[str] = []
+
+    def done(status: str, refusals: list[Finding], *, plan: list[dict[str, Any]] | None = None,
+             cfg: HarnessConfig | None = None, writes: list[PlannedWrite] | None = None) -> dict[str, Any]:
+        return _setup_envelope(status, plan=plan or [], refusals=refusals, messages=messages,
+                               profile=cfg.profile if cfg else profile, runtimes=cfg.runtimes if cfg else (),
+                               writes=writes or [])
+
+    if profile is not None and profile not in PROFILES:
+        return done("usage", [_rf("usage", "error", "", f"unknown profile {profile!r} (expected one of {', '.join(PROFILES)})")])
+    wanted_runtimes: tuple[str, ...] = ()
+    if runtimes_arg is not None:
+        items = [r.strip() for r in runtimes_arg.split(",") if r.strip()] if isinstance(runtimes_arg, str) else list(runtimes_arg)
+        try:
+            wanted_runtimes = _check_selection(profile or "core", items)
+        except ValueError as exc:
+            return done("usage", [_rf("usage", "error", "", str(exc))])
+    if not os.path.isdir(root):
+        return done("refused", [_rf("not-a-package", "error", "", "the path is not a directory; nothing was planned")])
+
+    # ---- step 2 (first part): containment of the two files read before anything else
+    early = _walk_target(root, "DESCRIPTION", links=False) + _walk_target(root, CONFIG_FILE)
+    if early:
+        return done("refused", early)
+
+    # ---- step 1: DESCRIPTION and .rforge.yaml
+    try:
+        with open(os.path.join(root, "DESCRIPTION"), "rb") as handle:
+            desc = handle.read().decode("utf-8")
+    except FileNotFoundError:
+        return done("refused", [_rf("not-a-package", "error", "DESCRIPTION", "no DESCRIPTION file: not an R package; nothing was planned")])
+    except (OSError, UnicodeDecodeError):
+        return done("refused", [_rf("not-a-package", "error", "DESCRIPTION", "DESCRIPTION could not be read as UTF-8 text")])
+    found = _DESC_PKG_RE.search(_normalize(desc))
+    try:
+        if found is None:
+            raise ValueError("DESCRIPTION has no Package: field")
+        package_slug = slug(found.group(1))
+    except ValueError as exc:
+        return done("refused", [_rf("slug", "error", "DESCRIPTION", str(exc))])
+
+    cfg, cfg_findings = read_harness_config(root)
+    if any(f["id"] == "config-unreadable" for f in cfg_findings):
+        return done("incomplete", cfg_findings)
+    if cfg_findings:
+        messages.append("fix the `harness:` block of .rforge.yaml by hand, then run setup again")
+        return done("refused", cfg_findings)
+    block_exists = cfg is not None
+    if cfg is not None:
+        refusals: list[Finding] = []
+        if profile is not None and profile != cfg.profile:
+            refusals.append(_rf("flag-disagrees", "error", CONFIG_FILE,
+                                f"--profile {profile} disagrees with the `harness:` block in .rforge.yaml (profile: {cfg.profile}); "
+                                "edit the block by hand, then run setup again"))
+        if wanted_runtimes and set(wanted_runtimes) != set(cfg.runtimes):
+            refusals.append(_rf("flag-disagrees", "error", CONFIG_FILE,
+                                f"--runtimes {','.join(wanted_runtimes)} disagrees with the `harness:` block in .rforge.yaml "
+                                f"(runtimes: {', '.join(cfg.runtimes)}); edit the block by hand, then run setup again"))
+        if refusals:
+            return done("refused", refusals, cfg=cfg)
+    else:
+        cfg = HarnessConfig(profile=profile or "core", runtimes=wanted_runtimes or RUNTIMES)
+
+    # ---- step 2: containment of every target, before any of them is read
+    kwargs = {"workspace": cfg.workspace, "plan_dir": cfg.plan_dir}
+    expected = expected_paths(cfg.profile, cfg.runtimes, package_slug, **kwargs)
+    superset = expected_paths("stats", cfg.runtimes, package_slug, **kwargs)
+    adopt_rel: str | None = None
+    if adopt is not None:
+        shown = adopt
+        candidate = os.path.normpath(adopt)
+        if os.path.isabs(candidate):
+            for base in (root, os.path.realpath(root)):
+                inside = os.path.relpath(candidate, base)
+                if not inside.startswith(".."):
+                    candidate = inside
+                    break
+        adopt_rel = candidate.replace(os.sep, "/")
+        if os.path.isabs(candidate) or adopt_rel == ".." or adopt_rel.startswith("../"):
+            return done("refused", [_rf("containment", "error", "", f"--adopt {shown!r} is outside the package")], cfg=cfg)
+    pointers = {e["path"] for e in superset if e["kind"] == "region"}
+    pre: list[Finding] = []
+    for entry in superset:
+        pre += _walk_target(root, entry["path"], pointer=entry["path"] in pointers)
+    if adopt_rel is not None and adopt_rel not in {e["path"] for e in superset}:
+        pre += _walk_target(root, adopt_rel)
+    if pre:
+        return done("refused", pre, cfg=cfg)
+
+    # ---- step 3: render in memory
+    try:
+        rendered = render_harness(cfg.profile, cfg.runtimes, params_from_config(cfg, package_slug))
+    except ValueError as exc:
+        return done("refused", [_rf("render", "error", CONFIG_FILE, f"the harness could not be rendered: {exc}")], cfg=cfg)
+    bad: list[Finding] = []
+    for rel, text in rendered.items():
+        if _HOME_RE.search(text):
+            bad.append(_rf("home-path", "error", rel, "the render would contain an absolute home path (check the `harness:` block values)"))
+        if find_placeholders(text):
+            bad.append(_rf("placeholder", "error", rel, f"the render would contain an unsubstituted placeholder {find_placeholders(text)[0]}"))
+    if bad:
+        return done("refused", bad, cfg=cfg)
+
+    manifest = load_manifest()
+    rd = _Reader(root)
+    plan: list[dict[str, Any]] = []
+    refusals = []
+    writes: list[PlannedWrite] = []
+    incomplete = False
+    rows_by_path: dict[str, dict[str, Any]] = {}
+    current_text: dict[str, str | None] = {}
+
+    def load(rel: str) -> str | None:
+        nonlocal incomplete
+        if rel in current_text:
+            return current_text[rel]
+        text, state = rd.read(rel)
+        if state == "bad":
+            incomplete = True
+            refusals.append(_rf("unreadable", "error", rel, "could not be read as UTF-8 text inside the package"))
+        current_text[rel] = text
+        return text
+
+    def add(row: dict[str, Any], new_text: str | None = None) -> None:
+        plan.append(row)
+        rows_by_path[row["path"]] = row
+        if new_text is not None:
+            original = current_text.get(row["path"])
+            full = os.path.join(root, row["path"])
+            mode = (os.stat(full).st_mode & 0o777) if original is not None else 0o644
+            digest = hashlib.sha256(original.encode("utf-8")).hexdigest() if original is not None else None
+            writes.append(PlannedWrite(row["path"], new_text.encode("utf-8"), mode, digest))
+
+    # .rforge.yaml block
+    if block_exists:
+        add(_row("SKIP", CONFIG_FILE, "config", "the existing harness: block is kept; it is never rewritten"))
+    else:
+        existing = load(CONFIG_FILE)
+        block = _block_text(cfg)
+        if existing is None:
+            add(_row("CREATE", CONFIG_FILE, "config", "create the harness: block with the defaults"), block)
+        else:
+            merged = _append(existing, block)
+            again, problems = parse_harness_block(merged)
+            why = _block_append_problem(existing)
+            if why is not None or problems or again != cfg:
+                refusals.append(_rf("config-append", "error", CONFIG_FILE,
+                                    "the harness: block cannot be appended to .rforge.yaml safely"
+                                    + (f" ({why})" if why else "") + "; add this block by hand:\n" + block.rstrip("\n")))
+            else:
+                add(_row("UPDATE", CONFIG_FILE, "config", "append the harness: block; every other key is untouched"), merged)
+
+    by_path = {e["path"]: e for e in expected if e["kind"] in ("generated", "slot")}
+    for entry in expected:
+        kind, rel = entry["kind"], entry["path"]
+        if kind == "ignore":
+            continue
+        new = rendered[rel]
+        text = load(rel)
+        if kind == "region":
+            _plan_region(rel, entry, new, text, manifest, refusals, add)
+            continue
+        if text is None:
+            add(_row("CREATE", rel, kind, "does not exist"), new)
+            continue
+        header, err = parse_header(text)
+        if err is not None:
+            if err["code"] == "missing":
+                reason = "a file without a header at an expected path; left alone (`--adopt` can add a header if it equals the render)"
+            else:
+                reason = f"the header is invalid ({err['code']}: {err['message']}); left alone"
+            add(_row("FOREIGN", rel, kind, reason))
+        elif header.kind != kind or header.template != entry["template"]:
+            add(_row("FOREIGN", rel, kind, f"the header (kind {header.kind}, template {header.template}) is not the expected one; left alone"))
+        elif kind == "slot":
+            add(_row("KEPT", rel, kind, "an existing slot is never overwritten"))
+        elif _version_problem(header.version, manifest):
+            add(_row("FOREIGN", rel, kind, f"header version {header.version} is outside the supported range; {_MIGRATION}"))
+        elif text == new:
+            add(_row("SKIP", rel, kind, "identical to the render"))
+        elif header.body_sha256 == file_sha256(text):
+            add(_row("UPDATE", rel, kind, "the stored hash matches (no hand edit); the template changed"), new)
+        else:
+            add(_row("EDITED", rel, kind, "hand edit: the stored hash does not match; left alone (delete the file to render it again)",
+                     _two_way_diff(rel, text, new)))
+
+    for entry in (e for e in expected if e["kind"] == "ignore"):
+        rel = entry["path"]
+        text = load(rel)
+        lines = {ln.strip() for ln in _normalize(text or "").split("\n")}
+        wanted_lines = list(entry["entries"])
+        if "optional_entries" in entry and not os.path.lexists(os.path.join(root, "AGENTS.md")):
+            wanted_lines += entry["optional_entries"]
+        missing = []
+        for value in wanted_lines:
+            accepted = {value, value.rstrip("/"), "/" + value} if rel == ".gitignore" else {value}
+            if not lines & accepted:
+                missing.append(value)
+        if text is None:
+            add(_row("CREATE", rel, "ignore", f"does not exist; {len(missing)} line(s)"), "\n".join(missing) + "\n")
+        elif missing:
+            add(_row("UPDATE", rel, "ignore", f"add {len(missing)} missing line(s): {', '.join(missing)}"),
+                _append_lines(text, missing))
+        else:
+            add(_row("SKIP", rel, "ignore", "all lines present"))
+
+    # files in the harness paths that are not requested: ORPHAN (headered) or FOREIGN
+    requested = {e["path"] for e in expected}
+    in_superset = {e["path"] for e in superset}
+    for rel in _harness_files(rd):
+        if rel in requested:
+            continue
+        if os.path.islink(os.path.join(root, rel)):
+            add(_row("FOREIGN", rel, "other", "a symlink outside the manifest; not read, left alone"))
+            continue
+        text = load(rel)
+        if text is None:
+            continue
+        header, _err = parse_header(text)
+        if header is not None:
+            why = "a profile no longer requested by the harness: block" if rel in in_superset else "outside the requested profile and runtimes"
+            add(_row("ORPHAN", rel, header.kind, f"a headered file of {why}; left alone"))
+        else:
+            add(_row("FOREIGN", rel, "other", "a file outside the manifest with no header; left alone"))
+
+    # ---- step 6: --adopt (one file)
+    if adopt_rel is not None:
+        _plan_adopt(adopt_rel, by_path, rendered, rows_by_path, load, refusals, writes, root)
+
+    # ---- the final payloads: setup's own added bytes may not carry a home path (SPEC criterion 11)
+    for item in writes:
+        if _HOME_RE.search(_added_text(current_text.get(item.path) or "", item.data.decode("utf-8", "replace"))):
+            refusals.append(_rf("home-path", "error", item.path, "what setup would add contains an absolute home path"))
+    # a package with a missing prerequisite writes ignore files first, so an interrupted run converges to the same bytes
+    writes.sort(key=_write_rank)
+
+    # ---- the dirtiness, gitlink and tracked-deletion checks on every destination
+    dests = [w.path for w in writes]
+    rewrite = [w.path for w in writes if w.original_sha256 is not None]
+    state, flagged = _git_dirty(root, dests, rewrite)
+    if state == "no-git":
+        messages.append("not a git repository: the uncommitted-change check was skipped")
+    elif state == "git-unavailable":
+        refusals.append(_rf("git-unavailable", "error", "",
+                            "a git repository is present but git could not report on it (it failed, timed out or the "
+                            "checkout is bare); the uncommitted-change check was not performed, so nothing is written; "
+                            "repair the repository or run setup from a normal checkout"))
+    elif state == "tracked-deletion":
+        for path in sorted(flagged):
+            refusals.append(_rf("tracked-deletion", "error", path,
+                                f"`{path}` is tracked by git but missing from the working tree (deleted locally); setup "
+                                "will not silently recreate it; restore it with git or commit the deletion first"))
+    elif state == "untrusted":
+        keys = sorted(flagged)
+        shown = ", ".join(f"`{k}`" for k in keys[:5]) + (f" and {len(keys) - 5} more" if len(keys) > 5 else "")
+        refusals.append(_rf("untrusted-git-config", "error", "",
+                            f"the repository config has keys setup does not trust ({shown}), and some can make git run "
+                            "a command; inspect the repository config, remove the key, or run setup from a trusted "
+                            "checkout (Git LFS repos use filter.lfs and are refused in v1)"))
+    elif state == "submodule":
+        for path in sorted(flagged):
+            refusals.append(_rf("untrusted-git-config", "error", path,
+                                f"`{path}` is a submodule (gitlink); setup does not write into a submodule, because its "
+                                "own git config is never read; run setup inside the submodule from a trusted checkout"))
+    elif state == "error":
+        incomplete = True
+        refusals.append(_rf("git-status", "error", "", "git status could not be read; the uncommitted-change check did not finish"))
+    else:
+        for rel in sorted(flagged):
+            refusals.append(_rf("dirty-target", "error", rel,
+                                "has uncommitted changes (or is git-ignored) and differs from the bytes setup would write; "
+                                "commit or stash it first"))
+        if _has_git_entry(root) and _git_is_toplevel(root) is False:
+            messages.append("warning: the package is not the git toplevel; Claude Code and Codex discover harness files "
+                            "from the working directory up to the repository root")
+    if want_new:
+        messages.extend(NEW_NEXT_ACTIONS)
+    messages.append("dry run: nothing was written")
+    status = "incomplete" if incomplete else ("refused" if refusals else "ok")
+    return done(status, refusals, plan=plan, cfg=cfg, writes=writes)
+
+
+def _append_lines(text: str, lines: list[str]) -> str:
+    head = text if text == "" or text.endswith("\n") else text + "\n"
+    return head + "\n".join(lines) + "\n"
+
+
+def _plan_region(rel: str, entry: dict[str, Any], new: str, text: str | None, manifest: dict[str, Any],
+                 refusals: list[Finding], add: Any) -> None:
+    """Row for one pointer file (`CLAUDE.md`/`AGENTS.md`): SPEC 3.2 region rules."""
+    new_region, _e = parse_region(new)
+    assert new_region is not None
+    new_slice = new[new_region.start : new_region.end]
+    if text is None:
+        add(_row("CREATE", rel, "region", "does not exist; the file holds the pointer region only"), new_slice + "\n")
+        return
+    region, err = parse_region(text)
+    if err is not None and err["code"] != "missing":
+        refusals.append(_rf("pointer-markers", "error", rel, f"malformed pointer markers ({err['message']}); fix them by hand"))
+        return
+    if region is None:
+        if _has_legacy_heading(text):
+            add(_row("FOREIGN", rel, "region", "(legacy pointer section) an `Agent harness` heading exists; left alone"))
+        else:
+            add(_row("UPDATE", rel, "region", "append the pointer region at the end of the file"), _append(text, new_slice + "\n"))
+        return
+    if region.template != entry["template"]:
+        add(_row("FOREIGN", rel, "region", f"the region's template is {region.template!r}, not {entry['template']!r}; left alone"))
+        return
+    if _version_problem(region.version, manifest):
+        add(_row("FOREIGN", rel, "region", f"region version {region.version} is outside the supported range; {_MIGRATION}"))
+        return
+    if region.stored_sha256 != region_sha256(text):
+        add(_row("EDITED", rel, "region", "hand edit: the region hash does not match; left alone (delete the region to render it again)",
+                 _two_way_diff(rel, region.text, new_slice)))
+        return
+    lines = new_slice.split("\n")
+    first = new_region.table_begin_line - new_region.begin_line
+    last = new_region.table_end_line - new_region.begin_line
+    rebuilt = "\n".join(lines[: first + 1]) + "\n" + region.table_interior + "\n".join(lines[last:])
+    candidate = text[: region.start] + rebuilt + text[region.end :]
+    again, problem = parse_region(candidate)
+    if problem is not None or again is None or again.stored_sha256 != region_sha256(candidate) \
+            or again.table_interior != region.table_interior:
+        refusals.append(_rf("internal", "error", rel, "the rewritten region did not verify; add it by hand"))
+        return
+    if candidate == text:
+        add(_row("SKIP", rel, "region", "identical to the render (table interior kept)"))
+    else:
+        add(_row("UPDATE", rel, "region", "the stored hash matches; rewrite the region, table interior kept byte for byte"), candidate)
+
+
+def _plan_adopt(rel: str, by_path: dict[str, dict[str, Any]], rendered: dict[str, str], rows_by_path: dict[str, dict[str, Any]],
+                load: Any, refusals: list[Finding], writes: list[PlannedWrite], root: str) -> None:
+    """`--adopt FILE`: header a foreign file only when its content equals the render (ignoring the header)."""
+    def refuse(message: str) -> None:
+        refusals.append(_rf("adopt", "error", rel, message))
+
+    if rel not in by_path:
+        refuse("--adopt applies to one generated or slot file of this profile and runtimes; this path is not one")
+        return
+    text = load(rel)
+    if text is None:
+        refuse("the file does not exist; nothing to adopt")
+        return
+    header, err = parse_header(text)
+    if header is not None or err is None or err["code"] != "missing":
+        refuse("the file already has a header or an invalid one; --adopt only adds a header to a header-less file")
+        return
+    new = rendered[rel]
+    head, _e = parse_header(new)
+    assert head is not None
+    body = new.split("\n")
+    del body[head.line]
+    if _normalize(text) == "\n".join(body) and text != "\n".join(body):
+        refuse("the file's line endings differ from the render (CRLF or CR); setup writes LF only, so it will not "
+               "rewrite them; convert the file to LF, then adopt it")
+        return
+    if _normalize(text) != "\n".join(body):
+        shown = _two_way_diff(rel, _normalize(text), "\n".join(body)).rstrip("\n").split("\n")  # already redacted
+        changed = sum(1 for ln in shown if ln[:1] in "+-" and not ln.startswith(("+++", "---")))
+        refuse(f"the content differs from the template render (ignoring the header) in {changed} line(s); not adopted\n"
+               + "\n".join(shown[:24]) + ("\n..." if len(shown) > 24 else ""))
+        return
+    row = rows_by_path[rel]
+    row.update(action="UPDATE", reason="adopt: add the generated header (the content equals the template render)")
+    row.pop("diff", None)
+    mode = os.stat(os.path.join(root, rel)).st_mode & 0o777
+    writes.append(PlannedWrite(rel, new.encode("utf-8"), mode, hashlib.sha256(text.encode("utf-8")).hexdigest()))
+
+
+def setup_exit_code(plan: dict[str, Any]) -> int:
+    """0 plan produced, 1 refusals present, 2 usage or incomplete."""
+    if plan.get("status") in ("usage", "incomplete", "partial"):
+        return 2
+    return 1 if plan.get("refusals") else 0
+
+
+def format_setup_text(plan: dict[str, Any]) -> str:
+    """Text rendering of a setup plan: one line per row, diffs under `EDITED`, refusals, messages."""
+    head = f"harness setup: status={plan['status']}"
+    if plan.get("profile"):
+        head += f" profile={plan['profile']} runtimes={','.join(plan['runtimes'])}"
+    lines = [head]
+    for row in plan["plan"]:
+        lines.append(f"{row['action']:<7} {row['kind']:<9} {row['path']}  {row['reason']}")
+        if row.get("diff"):
+            lines += ["    " + ln for ln in row["diff"].rstrip("\n").split("\n")]
+    for refusal in plan["refusals"]:
+        where = f" {refusal['path']}" if refusal["path"] else ""
+        lines.append(f"REFUSED {refusal['id']}{where}  {refusal['message']}")
+    lines += plan["messages"]
+    if plan["plan"]:
+        counts = ", ".join(f"{n} {a}" for a, n in plan["summary"].items() if n)
+        lines.append(f"summary: {counts}")
+    if plan["status"] == "refused":
+        lines.append("REFUSED: nothing was written and nothing would be written until the refusals are resolved")
+    elif plan["status"] == "incomplete":
+        lines.append("INCOMPLETE: the plan could not be completed (see above); do not read it as clean")
+    return "\n".join(lines)
+
+
+
+# ───────────────────────── T13/T14: writer, `--write`, `--new`, `--adopt` ─────────────────────────
+
+_DRY_RUN_MESSAGE = "dry run: nothing was written"
+
+
+def _has_harness(path: str) -> bool:
+    """True when `review` finds any harness (block, headers, region markers or legacy files) in the package."""
+    return review(path).get("status") != "none"
+
+
+def _checked_plan(path: str | os.PathLike[str], *, profile: str | None, runtimes: Any, new: bool,
+                  adopt: str | None) -> dict[str, Any]:
+    """`plan_setup` plus the `--new` rule: accepted only on a package without a harness (SPEC 3.8 step 4)."""
+    plan = plan_setup(path, profile=profile, runtimes=runtimes, new=new, adopt=adopt)
+    if new and plan["status"] == "ok" and _has_harness(os.fspath(path)):
+        plan = dict(plan)
+        plan.update(status="refused", _writes=[], messages=[m for m in plan["messages"] if not m.startswith("Next:")],
+                    refusals=[_rf("new-on-harness", "error", "",
+                                  "--new is for a package without a harness, and this one already has one; "
+                                  "run setup without --new to update it")])
+    return plan
+
+
+def _verify_before_replace(root: str, item: PlannedWrite) -> str | None:
+    """Why `item` must not be written now, or None: containment again, then the plan-time bytes against the current ones."""
+    found = _walk_target(root, item.path, pointer=item.path in ("CLAUDE.md", "AGENTS.md"))
+    if found:
+        return found[0]["message"]
+    full = os.path.join(root, item.path)
+    if item.original_sha256 is None:
+        return "appeared after the plan was made" if os.path.lexists(full) else None
+    try:
+        with open(full, "rb") as handle:
+            current = hashlib.sha256(handle.read()).hexdigest()
+    except OSError as exc:
+        return f"could not be read again: {exc.strerror or 'I/O error'}"
+    return None if current == item.original_sha256 else "changed after the plan was made"
+
+
+def _replace_file(root: str, item: PlannedWrite) -> None:
+    """Write `item.data` through a temp file in the same directory and `os.replace`; the temp file never survives a failure."""
+    full = os.path.join(root, item.path)
+    parent = os.path.dirname(full)
+    os.makedirs(parent, exist_ok=True)
+    fd, temp = tempfile.mkstemp(prefix=".rforge-setup-", suffix=".tmp", dir=parent)
+    try:
+        try:
+            os.fchmod(fd, item.mode)
+            with os.fdopen(fd, "wb") as handle:
+                handle.write(item.data)
+                handle.flush()
+                os.fsync(handle.fileno())
+        except BaseException:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+            raise
+        os.replace(temp, full)
+    except BaseException:
+        try:
+            os.unlink(temp)
+        except OSError:
+            pass
+        raise
+
+
+def apply_setup(path: str | os.PathLike[str], *, profile: str | None = None, runtimes: Any = None,
+                new: bool = False, adopt: str | None = None, _before_replace: Any = None) -> dict[str, Any]:
+    """Plan and apply `setup` (SPEC 3.8 steps 5-7). Never raises.
+
+    Returns the plan envelope with `mode: "write"`, `written` and `not_written` (paths) and
+    `review` (the `review` report of the result, `None` unless every planned file was written).
+    A plan that is not `ok`, or that has a refusal, writes nothing and keeps its status. Files are
+    applied in plan order; right before each one the containment check is repeated and the file's
+    current bytes are compared with the plan-time digest. A mismatch or an OS error stops the run:
+    nothing further is replaced, nothing is deleted, no backup is made, and the status is
+    `partial` (some files written) or `incomplete` (none). A rerun converges, because written files
+    are then `SKIP`. `_before_replace(rel)` is a test seam called before the check of each file.
+    """
+    plan = _checked_plan(path, profile=profile, runtimes=runtimes, new=new, adopt=adopt)
+    plan["mode"] = "write"
+    plan["written"], plan["not_written"], plan["review"] = [], [], None
+    plan["messages"] = [m for m in plan["messages"] if m != _DRY_RUN_MESSAGE]
+    if plan["status"] != "ok" or plan["refusals"]:
+        plan["messages"].append("nothing was written")
+        return plan
+    root = os.fspath(path)
+    writes: list[PlannedWrite] = list(plan["_writes"])
+    written: list[str] = []
+    for index, item in enumerate(writes):
+        why: str | None = None
+        try:
+            if _before_replace is not None:
+                _before_replace(item.path)
+            why = _verify_before_replace(root, item)
+            if why is None:
+                _replace_file(root, item)
+                written.append(item.path)
+        except OSError as exc:
+            why = f"could not be written: {exc.strerror or 'I/O error'}"
+        if why is not None:
+            not_written = [w.path for w in writes[index:]]
+            plan.update(status="partial" if written else "incomplete", written=written, not_written=not_written)
+            plan["messages"] = [m for m in plan["messages"] if not m.startswith("Next:")]
+            plan["messages"].append(f"STOPPED at {item.path}: {why}")
+            plan["messages"].append("written: " + (", ".join(written) if written else "nothing"))
+            plan["messages"].append("not written: " + ", ".join(not_written))
+            plan["messages"].append("nothing was deleted and no backup was made; fix the cause and run setup --write again")
+            return plan
+    plan["written"] = written
+    plan["messages"].append(f"wrote {len(written)} file(s)" if written else "nothing to write: every file is already current")
+    plan["review"] = review(root)
+    return plan
+
+
+def write_exit_code(result: dict[str, Any]) -> int:
+    """0 applied and the review has no error finding, 1 refusal or a review error, 2 partial, incomplete or usage."""
+    code = setup_exit_code(result)
+    if code:
+        return code
+    report = result.get("review")
+    if report is not None and (report.get("incomplete") or report.get("audited") is False):
+        return 2
+    if report is not None and any(f["severity"] == "error" for f in report["findings"]):
+        return 1
+    return 0
+
+
+def format_write_text(result: dict[str, Any]) -> str:
+    """Text of an applied setup: the plan rows, what was written, and the review findings."""
+    lines = format_setup_text(result).split("\n")
+    if result["written"]:
+        lines.append("written: " + ", ".join(result["written"]))
+    report = result.get("review")
+    if report is not None:
+        lines.append("review after writing:")
+        lines += ["  " + ln for ln in format_text(report).split("\n")]
+    return "\n".join(lines)
+
+
 # ----- formatters and CLI -----
 
 
 def format_json(report: dict[str, Any]) -> str:
-    return json.dumps(report, indent=2)
+    """JSON text of a report or plan; keys starting with an underscore (`_writes`) are internal and dropped."""
+    return json.dumps({k: v for k, v in report.items() if not k.startswith("_")}, indent=2)
 
 
 def format_text(report: dict[str, Any]) -> str:
@@ -2283,11 +3261,23 @@ def main(argv: list[str] | None = None) -> int:
     rv.add_argument("--fail-on", choices=["none", "warn", "error"], default=None)
     rv.add_argument("--expect", choices=list(PROFILES), default=None)
     rv.add_argument("--eco", action="store_true", help="review every package found under the path")
-    sub.add_parser("setup", help="not available yet")
+    st = sub.add_parser("setup", help="plan (dry run) the harness files of a package")
+    st.add_argument("path", nargs="?", default=".")
+    st.add_argument("--profile", choices=list(PROFILES), default=None)
+    st.add_argument("--runtimes", default=None, help="comma-separated: claude,codex")
+    st.add_argument("--new", action="store_true", help="a new harness: profile core, print the next actions")
+    st.add_argument("--adopt", metavar="FILE", default=None, help="add a header to one foreign file that equals a render")
+    st.add_argument("--write", action="store_true", help="apply the plan (the default is a dry run)")
+    st.add_argument("--format", choices=["text", "json"], default="text")
     args = ap.parse_args(argv)
     if args.command == "setup":
-        print("harness setup is not available yet in this version", file=sys.stderr)
-        return 2
+        if args.write:
+            result = apply_setup(args.path, profile=args.profile, runtimes=args.runtimes, new=args.new, adopt=args.adopt)
+            print(format_json(result) if args.format == "json" else format_write_text(result))
+            return write_exit_code(result)
+        plan = _checked_plan(args.path, profile=args.profile, runtimes=args.runtimes, new=args.new, adopt=args.adopt)
+        print(format_json(plan) if args.format == "json" else format_setup_text(plan))
+        return setup_exit_code(plan)
     if args.eco:
         eco = review_eco(args.path, expect=args.expect, fail_on=args.fail_on)
         print(format_json(eco) if args.format == "json" else format_eco_text(eco))

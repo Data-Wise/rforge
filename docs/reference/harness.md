@@ -7,8 +7,9 @@
 
 Agent-harness support for R packages (pure functions, stdlib only, no R).
 
-Backs `/rforge:harness:review` (this release) and the planned `/rforge:harness:setup`
-(not in this release; `python3 -m lib.harness setup` exits 2). The contract is
+Backs `/rforge:harness:review` and `/rforge:harness:setup`
+(`plan_setup()` builds the dry-run plan and never writes; `apply_setup()` applies it
+for `setup --write`). The contract is
 `SPEC-r-package-harness-2026-12-06.md` (revision 4); this module holds the pure
 building blocks that both commands share:
 
@@ -77,6 +78,25 @@ A parsed generated/slot header (SPEC 3.2). `body_sha256` is None for a slot.
 | `body_sha256` | `str | None` | — |
 | `line` | `int` | — |
 
+### `class PlannedWrite`
+
+One file the writer (phase B2) applies, computed once by `plan_setup`.
+
+`path` is relative to the package root, `data` the complete final bytes (UTF-8,
+LF in everything setup generates; untouched parts of an existing file are carried
+over byte for byte), `mode` the permission bits (the existing file's, else 0o644)
+and `original_sha256` the SHA-256 of the bytes read at plan time (None when the
+file was absent). The writer compares `original_sha256` with the file's bytes
+right before the rename and stops on a mismatch. The list rides in the plan
+envelope under the non-JSON key `_writes` (empty whenever there is a refusal).
+
+| Field | Type | Default |
+|---|---|---|
+| `path` | `str` | — |
+| `data` | `bytes` | — |
+| `mode` | `int` | — |
+| `original_sha256` | `str | None` | — |
+
 ### `class Region`
 
 A parsed pointer region (SPEC 3.2) with offsets into the original text.
@@ -101,6 +121,23 @@ that slice as it appears in the file, line terminators included.
 | `table_interior` | `str` | — |
 
 ## Functions
+
+### `apply_setup()`
+
+```python
+def apply_setup(path: 'str | os.PathLike[str]', *, profile: 'str | None' = None, runtimes: 'Any' = None, new: 'bool' = False, adopt: 'str | None' = None, _before_replace: 'Any' = None) -> 'dict[str, Any]'
+```
+
+Plan and apply `setup` (SPEC 3.8 steps 5-7). Never raises.
+
+Returns the plan envelope with `mode: "write"`, `written` and `not_written` (paths) and
+`review` (the `review` report of the result, `None` unless every planned file was written).
+A plan that is not `ok`, or that has a refusal, writes nothing and keeps its status. Files are
+applied in plan order; right before each one the containment check is repeated and the file's
+current bytes are compared with the plan-time digest. A mismatch or an OS error stops the run:
+nothing further is replaced, nothing is deleted, no backup is made, and the status is
+`partial` (some files written) or `incomplete` (none). A rerun converges, because written files
+are then `SKIP`. `_before_replace(rel)` is a test seam called before the check of each file.
 
 ### `check_contract()`
 
@@ -213,7 +250,15 @@ Summary table, diagnostics and per-package findings; ends `NOT AUDITED` or `INCO
 def format_json(report: 'dict[str, Any]') -> 'str'
 ```
 
-_(no docstring)_
+JSON text of a report or plan; keys starting with an underscore (`_writes`) are internal and dropped.
+
+### `format_setup_text()`
+
+```python
+def format_setup_text(plan: 'dict[str, Any]') -> 'str'
+```
+
+Text rendering of a setup plan: one line per row, diffs under `EDITED`, refusals, messages.
 
 ### `format_text()`
 
@@ -222,6 +267,14 @@ def format_text(report: 'dict[str, Any]') -> 'str'
 ```
 
 Text report; ends `NOT AUDITED` or `INCOMPLETE` when applicable, never `no findings` then.
+
+### `format_write_text()`
+
+```python
+def format_write_text(result: 'dict[str, Any]') -> 'str'
+```
+
+Text of an applied setup: the plan rows, what was written, and the review findings.
 
 ### `load_manifest()`
 
@@ -290,6 +343,31 @@ no marker at all (the caller appends a region); `malformed`, `duplicate`,
 `nested`, `unbalanced` and `unordered` are structural errors. Marker lines are
 recognized only at column 0 in their exact form; prose that merely mentions a
 marker is not one. Never raises.
+
+### `plan_setup()`
+
+```python
+def plan_setup(path: 'str | os.PathLike[str]', *, profile: 'str | None' = None, runtimes: 'Any' = None, new: 'bool' = False, adopt: 'str | None' = None) -> 'dict[str, Any]'
+```
+
+Plan `setup` for one package without writing anything (SPEC 3.8 steps 1-4). Never raises.
+
+Returns `{kind: "harness-setup", status, mode, profile, runtimes, plan, refusals,
+messages, summary, _writes}`. `status` is `ok`, `refused` (exit 1), `incomplete` or
+`usage` (exit 2). Each `plan` row has `action` (`CREATE`, `UPDATE`, `EDITED`, `FOREIGN`,
+`KEPT`, `ORPHAN`, `SKIP`), `path`, `kind` (`generated`, `slot`, `region`, `ignore`,
+`config`, `other`), `reason`, and for `EDITED` a 2-way unified `diff` (current file
+against the new render). `refusals` are findings (`id`, `severity`, `path`,
+`message`); with any refusal `_writes` is empty. `_writes` lists `PlannedWrite`
+records the writer applies without recomputing; the JSON formatter drops it.
+
+Precedence (SPEC 3.4): an existing `harness:` block wins and a disagreeing
+`profile`/`runtimes` flag refuses; with no block the flags (default `core`, both
+runtimes) are used and the block is planned. `new` adds the three next actions to
+`messages`. `adopt` is a package-relative path of one foreign file to give a header.
+A dirty target (`git status --porcelain --ignored`) is refused only when setup
+would rewrite it with different bytes; files setup leaves alone (`EDITED`,
+`FOREIGN`, `KEPT`) never refuse for being dirty.
 
 ### `read_harness_config()`
 
@@ -399,6 +477,14 @@ The summary is `not_audited` when discovery found no package, `incomplete` when 
 recorded any diagnostic or any package review was incomplete, otherwise the worst package
 status. `exit_code` of the result is the worst of the packages and of the discovery.
 
+### `setup_exit_code()`
+
+```python
+def setup_exit_code(plan: 'dict[str, Any]') -> 'int'
+```
+
+0 plan produced, 1 refusals present, 2 usage or incomplete.
+
 ### `slug()`
 
 ```python
@@ -448,4 +534,12 @@ Insert a header into header-less `text` (LF output). Generated headers carry the
 The header goes on the line after the closing frontmatter `---`, or on line 1
 when the file has no frontmatter. Raises `ValueError` for a bad kind, template
 id or version, a byte-order mark, an existing header, or unclosed frontmatter.
+
+### `write_exit_code()`
+
+```python
+def write_exit_code(result: 'dict[str, Any]') -> 'int'
+```
+
+0 applied and the review has no error finding, 1 refusal or a review error, 2 partial, incomplete or usage.
 {% endraw %}

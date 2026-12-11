@@ -72,8 +72,9 @@ and `impact` needs `--package <pkg>` — substitute the changed package's name.
 `lib.deps_sync` runs in its dry-run (read-only) form — never pass `--write`.
 `lib.docaudit` (the `DOCS_AUDIT` row) is static and read-only: run only the default invocation above, optionally with
 `--eco`; its `info` findings need `--detailed`, and `status: warn` can hide an `error` (read `max_severity`).
-`lib.harness` (the `HARNESS` row) is read-only: `review` auto-runs, and `--eco` may be added for an ecosystem root. `setup` is not yet
-available: for a package with `status: none`, recommend it as planned and never run it. `status: none` is confirmed absence; read
+`lib.harness` (the `HARNESS` row) is read-only: `review` auto-runs, and `--eco` may be added for an ecosystem root. `setup` is
+recommend-only: it writes files, so never run it (not even the dry run with `--write`). For a package with `status: none`, recommend
+`/rforge:harness:setup --new` and let the user run it. `status: none` is confirmed absence; read
 `INCOMPLETE` and `NOT AUDITED` as not clean. Its advisory checklist never changes the exit code.
 `lib.runiverse` is read-only and advisory (a network *read* that degrades to a
 `warn` envelope offline; it never uploads).

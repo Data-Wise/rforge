@@ -32,7 +32,7 @@ def test_status_guidance_count_sync():
                    and not re.search(r'^description: .*RENAMED', p.read_text(), re.M)
                    for p in (ROOT / 'commands').rglob('*.md'))
     assert f'all {commands} commands' in (ROOT / 'CLAUDE.md').read_text()
-    assert commands == 48
+    assert commands == 49
     assert package['version'] == '2.27.0'
 
 

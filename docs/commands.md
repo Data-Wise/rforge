@@ -19,7 +19,7 @@ Pick the family, then the command. Each family starts with a one-line TL;DR.
 | [Status & Analysis](#status-analysis) | [`status`](#rforgestatus) · [`analyze`](#rforgeanalyze) · [`quick`](#rforgequick) · [`thorough`](#rforgethorough) |
 | [Ecosystem Management](#ecosystem-management) | [`detect`](#rforgedetect) · [`cascade`](#rforgecascade) · [`impact`](#rforgeimpact) · [`release`](#rforgerelease) · [`deps`](#rforgedeps) · [`r:deps-sync`](#rforgerdeps-sync) |
 | [Documentation & Tasks](#documentation-tasks) | [`docs:check`](#rforgedocscheck) · [`announce`](#rforgeannounce) · [`complete`](#rforgecomplete) · [`capture`](#rforgecapture) · [`next`](#rforgenext) |
-| [Agent Harness](#agent-harness) | [`harness:review`](#rforgeharnessreview) |
+| [Agent Harness](#agent-harness) | [`harness:review`](#rforgeharnessreview) · [`harness:setup`](#rforgeharnesssetup) |
 | [Health Checks](#health-checks) | [`health`](#rforgehealth) · [`r:check`](#rforgercheck) |
 | [R Development Cycle](#r-development-cycle) | [`r:load`](#rforgerload) · [`r:document`](#rforgerdocument) · [`r:test`](#rforgertest) · [`r:coverage`](#rforgercoverage) · [`r:build`](#rforgerbuild) · [`r:install`](#rforgerinstall) · [`r:site`](#rforgersite) · [`r:cycle`](#rforgercycle) |
 | [R Quality](#r-quality) | [`r:lint`](#rforgerlint) · [`r:tidy`](#rforgertidy) · [`r:s7-review`](#rforgers7-review) · [`r:spell`](#rforgerspell) · [`r:urlcheck`](#rforgerurlcheck) · [`r:style`](#rforgerstyle) |
@@ -35,7 +35,7 @@ Looking for something else? [By time budget](#by-time-budget), [by use case](#by
 - [Status & Analysis](#status-analysis) (4 commands)
 - [Ecosystem Management](#ecosystem-management) (6 commands)
 - [Documentation & Tasks](#documentation-tasks) (5 commands)
-- [Agent Harness](#agent-harness) (1 command)
+- [Agent Harness](#agent-harness) (2 commands)
 - [Health Checks](#health-checks) (2 commands)
 - [R Development Cycle](#r-development-cycle) (8 commands)
 - [R Quality](#r-quality) (6 commands)
@@ -726,7 +726,7 @@ Get ecosystem-aware next task recommendation.
 ## Agent Harness
 
 !!! tip "TL;DR"
-    Audit the agent harness (skills, agents, pointer region) an R package carries. Read-only. `setup` is planned and is not in this release.
+    Audit (`review`, read-only) and create or update (`setup`, dry run by default) the agent harness an R package carries: skills, agents and the pointer region.
 
 ### /rforge:harness:review
 
@@ -771,6 +771,54 @@ Audit the agent harness of an R package: the `.claude/` and `.agents/` skills an
 **CLI:** `python3 -m lib.harness review [path] [--eco] [--expect core|stats] [--fail-on none|warn|error] [--format text|json]`
 
 **Related commands:** `/rforge:docs:check`, `/rforge:restore`
+
+---
+
+### /rforge:harness:setup
+
+Plan, and with `--write` create or update, the agent harness of an R package: the `.claude/` and `.agents/` skills and agents, the pointer region in `CLAUDE.md` and `AGENTS.md`, the `harness:` block in `.rforge.yaml` and the ignore entries. The default is a dry run that prints a plan. It never overwrites a hand-edited file, never deletes, never writes a backup, never commits or pushes, and writes only inside the package.
+
+**Usage:**
+
+```bash
+/rforge:harness:setup [path] [--profile core|stats] [--runtimes claude,codex] [--new] [--adopt FILE] [--write] [--format text|json]
+```
+
+**Parameters:**
+
+| Flag | Required | What it does |
+|---|---|---|
+| `path` | no | Package root (default: current directory) |
+| `--profile` | no | `core` or `stats`; used only when there is no `harness:` block (an existing block wins) |
+| `--runtimes` | no | Comma-separated `claude`, `codex`; used only when there is no `harness:` block |
+| `--new` | no | A package with no harness: profile defaults to `core`, and the plan ends with the three hand steps (fill slots, review the block, commit); refused when any harness exists, legacy included |
+| `--adopt` | no | Add an rforge header to one foreign file whose content equals a template render; otherwise refuse |
+| `--write` | no | Apply the plan; without it setup prints the plan and stops |
+| `--format` | no | `text` (default) or `json` |
+
+**Examples:**
+
+```bash
+# Dry run
+/rforge:harness:setup
+
+# New package, then write
+/rforge:harness:setup --new --write
+
+# Retrofit with the stats profile
+/rforge:harness:setup --profile stats --runtimes claude,codex --write
+```
+
+**Executes:**
+
+- Plans every file with an action: `CREATE`, `UPDATE`, `EDITED` (reported with a diff, not written), `FOREIGN`, `KEPT` (slot), `ORPHAN`, `SKIP`
+- Refuses, writing nothing, on a symlink or hard-link target, a home path in the render, malformed pointer markers, a flag that disagrees with the block, a repository config key outside a short allowlist (`untrusted-git-config`; filters, textconv, merge drivers, includes and promisor remotes can run commands; Git LFS repos are refused in v1), or a dirty or git-ignored file setup would rewrite
+- With `--write`: temp file and rename, a bytes check before each file, stop on the first mismatch (`partial`), then runs `review`; rerun after a partial write
+- Exit codes: `0` applied or planned, `1` refusals or a review error, `2` usage, `partial`, `incomplete`
+
+**CLI:** `python3 -m lib.harness setup [path] [--profile core|stats] [--runtimes claude,codex] [--new] [--adopt FILE] [--write] [--format text|json]`
+
+**Related commands:** `/rforge:harness:review`, `/rforge:docs:check`
 
 ---
 
