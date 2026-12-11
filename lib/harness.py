@@ -650,6 +650,8 @@ def read_harness_config(path: str | os.PathLike[str]) -> tuple[HarnessConfig | N
         real = os.path.realpath(target)
         if os.path.commonpath([real, root]) != root:
             return None, [_finding(unreadable, ".rforge.yaml resolves outside the package; not read")]
+        if not stat.S_ISREG(os.stat(real).st_mode):
+            return None, [_finding(unreadable, ".rforge.yaml is not a regular file; not read")]
         with open(real, "rb") as handle:
             raw = handle.read()
         text = raw.decode("utf-8")
@@ -1628,6 +1630,8 @@ class _Reader:
         try:
             if os.path.commonpath([real, self.real]) != self.real:
                 result = self._bad(rel, "resolves outside the package; not followed")
+            elif not stat.S_ISREG(os.stat(real).st_mode):
+                result = self._bad(rel, "not a regular file (a FIFO, socket or device is never opened)")
             else:
                 with open(real, "rb") as handle:
                     result = (handle.read().decode("utf-8"), "ok")
@@ -2156,6 +2160,8 @@ def discover_packages(root: str | os.PathLike[str]) -> tuple[list[str], list[str
                 real_desc, real_here = os.path.realpath(desc_path), os.path.realpath(here)
                 if os.path.commonpath([real_desc, real_here]) != real_here:
                     notes.append(f"{os.path.join(shown, 'DESCRIPTION')}: resolves outside the package; not followed")
+                elif not stat.S_ISREG(os.stat(desc_path).st_mode):
+                    notes.append(f"{os.path.join(shown, 'DESCRIPTION')}: DESCRIPTION is not a regular file; not read")
                 else:
                     with open(desc_path, "rb") as handle:
                         handle.read(1)
@@ -2291,12 +2297,56 @@ def _row(action: str, path: str, kind: str, reason: str, diff: str | None = None
     return row
 
 
+def _redact_home(text: str) -> str:
+    """Replace every home-path-like string with `<home>`: a report never repeats one (SPEC criterion 11)."""
+    return _HOME_RE.sub(lambda m: "<home>/" if m.group(0) == "~/" else ("<home>\\" if m.group(0).endswith("\\") else "<home>"), text)
+
+
 def _two_way_diff(rel: str, current: str, new: str) -> str:
     lines = difflib.unified_diff(
         _normalize(current).splitlines(keepends=True), _normalize(new).splitlines(keepends=True),
         fromfile=f"{rel} (current)", tofile=f"{rel} (new render)",
     )
-    return "".join(line if line.endswith("\n") else line + "\n" for line in lines)
+    return _redact_home("".join(line if line.endswith("\n") else line + "\n" for line in lines))
+
+
+def _added_text(old: str, new: str) -> str:
+    """The lines of `new` that `old` does not carry (what setup adds or changes), for the final home-path scan."""
+    a, b = old.splitlines(keepends=True), new.splitlines(keepends=True)
+    out: list[str] = []
+    for tag, _i1, _i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if tag in ("insert", "replace"):
+            out += b[j1:j2]
+    return "".join(out)
+
+
+_TOP_KEY_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.\-]*[ \t]*:(?:[ \t\r]|$)")
+
+
+def _block_append_problem(existing: str) -> str | None:
+    """Why a top-level block mapping cannot simply be appended after `existing`, or None when it can.
+
+    Conservative: every non-blank, non-comment line must be a plain `key:` entry at column 0 or an
+    indented continuation of one (no tab indentation, no document markers, no flow or sequence at the top).
+    """
+    if existing.startswith("\ufeff"):
+        return "the file starts with a byte-order mark"
+    seen_key = False
+    for number, line in enumerate(existing.split("\n"), 1):
+        body = line.rstrip("\r")
+        if body.strip() == "" or body.lstrip(" \t").startswith("#"):
+            continue
+        indent = body[: len(body) - len(body.lstrip(" \t"))]
+        if "\t" in indent:
+            return f"line {number} is indented with a tab"
+        if indent:
+            if not seen_key:
+                return f"line {number} is indented before any top-level key"
+            continue
+        if _TOP_KEY_RE.match(body) is None:
+            return f"line {number} is not a plain top-level `key:` entry (document marker, flow style, sequence, anchor or scalar)"
+        seen_key = True
+    return None
 
 
 def _setup_envelope(status: str, *, plan: list[dict[str, Any]], refusals: list[Finding], messages: list[str],
@@ -2335,6 +2385,8 @@ def _walk_target(root: str, rel: str, *, links: bool = True, pointer: bool = Fal
             return [*out, _rf("structure", "error", rel, f"`{shown}` exists but is not a directory")]
         if last and stat.S_ISDIR(st.st_mode):
             return [*out, _rf("structure", "error", rel, f"`{shown}` is a directory where a file is expected")]
+        if last and not stat.S_ISREG(st.st_mode) and not stat.S_ISDIR(st.st_mode):
+            return [*out, _rf("non-regular-file", "error", rel, f"`{shown}` is not a regular file (a FIFO, socket or device); setup never opens it{hint}")]
         if last and links and stat.S_ISREG(st.st_mode) and st.st_nlink > 1:
             return [*out, _rf("hard-link", "error", rel, f"`{shown}` has {st.st_nlink} hard links; renaming over it would split them{hint}")]
     try:
@@ -2378,10 +2430,13 @@ def _append(existing: str, addition: str) -> str:
     return head + "\n" + addition
 
 
+_ATX_RE = re.compile(r"^ {0,3}#{1,6}[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$")  # CommonMark: 0-3 leading spaces, optional closing run
+
+
 def _has_legacy_heading(text: str) -> bool:
     """An ATX heading outside code fences and comments whose text contains `agent harness` (parsed, not grepped)."""
     for line in _markdown_lines(text):
-        found = _HEADING_RE.match(line)
+        found = _ATX_RE.match(line)
         if found and "agent harness" in found.group(1).lower():
             return True
     return False
@@ -2492,30 +2547,63 @@ def _submodule_paths(root: str, rels: list[str]) -> list[str] | None:
     return sorted(found)
 
 
-def _git_dirty(root: str, rels: list[str]) -> tuple[str, set[str]]:
-    """`(state, flagged)`: state is `ok`, `no-git`, `untrusted` (flagged = offending config keys) or `error`;
-    flagged are paths dirty or ignored-but-present."""
-    if rels:
-        unsafe = _untrusted_config_keys(root)  # only `git config` runs before this guard passes
-        if unsafe is None:
-            return "error", set()
-        if unsafe == ["<no-git>"]:
-            return "no-git", set()
-        if unsafe:
-            return "untrusted", set(unsafe)
+def _has_git_entry(root: str) -> bool:
+    """True when a `.git` entry (directory or file) exists at the package or any parent (os.path only, no git)."""
+    here = os.path.realpath(root)
+    while True:
+        if os.path.lexists(os.path.join(here, ".git")):
+            return True
+        parent = os.path.dirname(here)
+        if parent == here:
+            return False
+        here = parent
+
+
+def _git_dirty(root: str, dests: list[str], rels: list[str]) -> tuple[str, set[str]]:
+    """`(state, flagged)` for the destinations `dests` (every file setup would write) and `rels` (those that exist).
+
+    state is `ok` (flagged = dirty or ignored-but-present among `rels`), `no-git` (confirmed: no `.git` entry anywhere
+    above the package), `git-unavailable` (an entry exists but git could not report on it, or the checkout is bare),
+    `untrusted` (flagged = offending config keys), `submodule` (flagged = gitlink paths), `tracked-deletion`
+    (flagged = tracked destinations missing from the working tree) or `error`.
+    """
+    if not dests:
+        return "ok", set()
+    if not _has_git_entry(root):
+        return "no-git", set()
+    unsafe = _untrusted_config_keys(root)  # only `git config` runs before this guard passes
+    if unsafe is None:
+        return "error", set()
+    if unsafe == ["<no-git>"]:
+        return "git-unavailable", set()
+    if unsafe:
+        return "untrusted", set(unsafe)
     try:
-        top = _git(root, "rev-parse", "--show-toplevel")
+        top = _git(root, "rev-parse", "--is-bare-repository", "--show-toplevel", "--show-prefix")
     except (OSError, subprocess.SubprocessError):
-        return "no-git", set()
-    if top.returncode != 0:
-        return "no-git", set()
+        return "git-unavailable", set()
+    facts = top.stdout.split("\n")
+    if top.returncode != 0 or len(facts) < 3 or facts[0].strip() != "false":
+        return "git-unavailable", set()
+    prefix = facts[2].strip()  # "" at the toplevel, else "pkgs/demo/"
+    gitlinks = _submodule_paths(root, dests)
+    if gitlinks is None:
+        return "error", set()
+    if gitlinks:
+        return "submodule", set(gitlinks)
+    creates = [rel for rel in dests if rel not in rels]
+    if creates:
+        try:
+            tracked = _git(root, "ls-files", "-z", "--", *creates)
+        except (OSError, subprocess.SubprocessError):
+            return "error", set()
+        if tracked.returncode != 0:
+            return "error", set()
+        missing = {name for name in tracked.stdout.split("\0") if name in creates and not os.path.lexists(os.path.join(root, name))}
+        if missing:
+            return "tracked-deletion", missing
     flagged: set[str] = set()
     if rels:
-        gitlinks = _submodule_paths(root, rels)
-        if gitlinks is None:
-            return "error", set()
-        if gitlinks:
-            return "submodule", set(gitlinks)
         try:
             run = _git(root, "-c", "core.quotepath=off", "status", "--porcelain", "-z",
                        "--ignored", "--untracked-files=all", "--ignore-submodules=all", "--", *rels, timeout=60)
@@ -2533,8 +2621,15 @@ def _git_dirty(root: str, rels: list[str]) -> tuple[str, set[str]]:
             code, name = entry[:2], entry[3:]
             if code[0] in "RC":
                 index += 1  # the next field is the rename source
+            # porcelain paths are relative to the repository root: make them package-relative
+            if name.startswith(prefix):
+                name = name[len(prefix):]
+            elif name.endswith("/") and prefix.startswith(name):
+                name = ""  # the whole package sits inside this (ignored or untracked) directory
+            else:
+                continue  # outside the package
             for rel in rels:
-                if rel == name or (name.endswith("/") and rel.startswith(name)):
+                if rel == name or (name.endswith("/") and rel.startswith(name)) or name == "":
                     flagged.add(rel)
     return "ok", flagged
 
@@ -2547,6 +2642,15 @@ def _git_is_toplevel(root: str) -> bool | None:
     if top.returncode != 0:
         return None
     return os.path.realpath(top.stdout.strip()) == os.path.realpath(root)
+
+
+def _write_rank(item: PlannedWrite) -> int:
+    """Write order: `.rforge.yaml`, ignore files, everything else, then the pointer files (whose presence changes later plans)."""
+    if item.path == CONFIG_FILE:
+        return 0
+    if item.path in (".gitignore", ".Rbuildignore"):
+        return 1
+    return 3 if item.path in ("CLAUDE.md", "AGENTS.md") else 2
 
 
 def plan_setup(path: str | os.PathLike[str], *, profile: str | None = None, runtimes: Any = None,
@@ -2722,9 +2826,11 @@ def _plan_setup(root: str, profile: str | None, runtimes_arg: Any, want_new: boo
         else:
             merged = _append(existing, block)
             again, problems = parse_harness_block(merged)
-            if problems or again != cfg:
+            why = _block_append_problem(existing)
+            if why is not None or problems or again != cfg:
                 refusals.append(_rf("config-append", "error", CONFIG_FILE,
-                                    "the harness: block cannot be appended to .rforge.yaml safely; add it by hand"))
+                                    "the harness: block cannot be appended to .rforge.yaml safely"
+                                    + (f" ({why})" if why else "") + "; add this block by hand:\n" + block.rstrip("\n")))
             else:
                 add(_row("UPDATE", CONFIG_FILE, "config", "append the harness: block; every other key is untouched"), merged)
 
@@ -2805,11 +2911,29 @@ def _plan_setup(root: str, profile: str | None, runtimes_arg: Any, want_new: boo
     if adopt_rel is not None:
         _plan_adopt(adopt_rel, by_path, rendered, rows_by_path, load, refusals, writes, root)
 
-    # ---- pointer markers etc. were refused above; now the dirtiness check on files setup would rewrite
+    # ---- the final payloads: setup's own added bytes may not carry a home path (SPEC criterion 11)
+    for item in writes:
+        if _HOME_RE.search(_added_text(current_text.get(item.path) or "", item.data.decode("utf-8", "replace"))):
+            refusals.append(_rf("home-path", "error", item.path, "what setup would add contains an absolute home path"))
+    # a package with a missing prerequisite writes ignore files first, so an interrupted run converges to the same bytes
+    writes.sort(key=_write_rank)
+
+    # ---- the dirtiness, gitlink and tracked-deletion checks on every destination
+    dests = [w.path for w in writes]
     rewrite = [w.path for w in writes if w.original_sha256 is not None]
-    state, flagged = _git_dirty(root, rewrite)
+    state, flagged = _git_dirty(root, dests, rewrite)
     if state == "no-git":
         messages.append("not a git repository: the uncommitted-change check was skipped")
+    elif state == "git-unavailable":
+        refusals.append(_rf("git-unavailable", "error", "",
+                            "a git repository is present but git could not report on it (it failed, timed out or the "
+                            "checkout is bare); the uncommitted-change check was not performed, so nothing is written; "
+                            "repair the repository or run setup from a normal checkout"))
+    elif state == "tracked-deletion":
+        for path in sorted(flagged):
+            refusals.append(_rf("tracked-deletion", "error", path,
+                                f"`{path}` is tracked by git but missing from the working tree (deleted locally); setup "
+                                "will not silently recreate it; restore it with git or commit the deletion first"))
     elif state == "untrusted":
         keys = sorted(flagged)
         shown = ", ".join(f"`{k}`" for k in keys[:5]) + (f" and {len(keys) - 5} more" if len(keys) > 5 else "")
@@ -2830,7 +2954,7 @@ def _plan_setup(root: str, profile: str | None, runtimes_arg: Any, want_new: boo
             refusals.append(_rf("dirty-target", "error", rel,
                                 "has uncommitted changes (or is git-ignored) and differs from the bytes setup would write; "
                                 "commit or stash it first"))
-        if _git_is_toplevel(root) is False:
+        if _has_git_entry(root) and _git_is_toplevel(root) is False:
             messages.append("warning: the package is not the git toplevel; Claude Code and Codex discover harness files "
                             "from the working directory up to the repository root")
     if want_new:
@@ -2912,8 +3036,12 @@ def _plan_adopt(rel: str, by_path: dict[str, dict[str, Any]], rendered: dict[str
     assert head is not None
     body = new.split("\n")
     del body[head.line]
+    if _normalize(text) == "\n".join(body) and text != "\n".join(body):
+        refuse("the file's line endings differ from the render (CRLF or CR); setup writes LF only, so it will not "
+               "rewrite them; convert the file to LF, then adopt it")
+        return
     if _normalize(text) != "\n".join(body):
-        shown = _two_way_diff(rel, _normalize(text), "\n".join(body)).rstrip("\n").split("\n")
+        shown = _two_way_diff(rel, _normalize(text), "\n".join(body)).rstrip("\n").split("\n")  # already redacted
         changed = sum(1 for ln in shown if ln[:1] in "+-" and not ln.startswith(("+++", "---")))
         refuse(f"the content differs from the template render (ignoring the header) in {changed} line(s); not adopted\n"
                + "\n".join(shown[:24]) + ("\n..." if len(shown) > 24 else ""))

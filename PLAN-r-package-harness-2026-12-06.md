@@ -561,3 +561,21 @@ rest were each reproduced with a failing test before the fix. Tests live in `tes
 - No `--reason` and no change history in v1 (SPEC section 7).
 - Command count 48 to 49; the version stays 2.27.0.
 
+### Round 6: Codex code review of PR B (`setup`), 2026-12-11
+
+Codex statically reviewed the PR B code (HEAD `7bf081f`) and returned ten findings. Each was reproduced with a failing test
+first (run against the pre-fix library); tests live in `tests/test_harness_setup_round5.py` (named for the review round of
+PR B) and `tests/test_harness_setup_write.py` (W1). Findings 1 and 6 were also reproduced by the coordinator.
+
+| # | Sev | Check | Change |
+|---|---|---|---|
+| 1 | P1 | A flow-mapping or marker-bearing `.rforge.yaml` got a block appended and became invalid YAML | `_block_append_problem` admits only plain block-style documents; otherwise `config-append` with the block text |
+| 2 | P1 | Porcelain paths are toplevel-relative; nested packages never matched | Prefix from `rev-parse --show-prefix` stripped; entries outside the package ignored |
+| 3 | P1 | Only existing files reached the gitlink check; a locally deleted tracked file was recreated | Gitlink check on every destination; `ls-files` on creates gives `tracked-deletion` |
+| 4 | P1 | A failed `rev-parse` or `core.bare=true` meant "no git" and skipped the dirty check | `.git` entry found by `os.path`; discovery failure or bare checkout gives `git-unavailable` |
+| 5 | P2 | `AGENTS.md` written before `.Rbuildignore`; a retry computed different exclusions | Write order: `.rforge.yaml`, ignore files, the rest, pointer files last; every interruption prefix converges to the same bytes |
+| 6 | P2 | A FIFO target hung the planner | `non-regular-file` in `_walk_target`; `S_ISREG` check in `_Reader`, config read and discovery; tests run in a subprocess with a timeout |
+| 7 | P2 | A CRLF headerless file equal to the render was adopted and rewritten to LF | `--adopt` refuses it (`adopt`, "line endings") |
+| 8 | P2 | Home-path scan covered renders only; EDITED diffs repeated a home path | Added bytes of every write scanned (`home-path`); diffs and adopt summaries redacted to `<home>` |
+| 9 | P2 | `  ## Agent Harness` not recognized | CommonMark ATX rule: 0-3 leading spaces, optional closing run |
+| 10 | P2 | W1 derived its expected file set from the plan | Literal path sets for core and stats, one and two runtimes |

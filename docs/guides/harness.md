@@ -74,15 +74,18 @@ Any refusal means nothing is written (exit 1).
 |---|---|
 | `not-a-package`, `slug` | no readable `DESCRIPTION`, or the package name cannot make a slug |
 | `containment`, `symlink`, `hard-link` | a target escapes the package, is behind a symlink, or has more than one hard link; fix the layout |
-| `home-path` | the render would write an absolute home path; fix the parameter that carries it |
+| `home-path` | the render, or bytes setup itself adds, would contain an absolute home path; fix the parameter that carries it. Existing hand-written text is kept and shown as `<home>` |
 | `pointer-markers` | `CLAUDE.md` or `AGENTS.md` has malformed region markers; fix them by hand |
 | `flag-disagrees` | `--profile` or `--runtimes` differs from the block; edit the block |
 | `dirty-target` | a file setup would rewrite has uncommitted changes or is git-ignored; commit, stash or unignore it. Files setup leaves alone never trigger this |
 | `untrusted-git-config` | the repository's local or worktree git config has a key outside the allowlist (any filter, diff, merge, include, extension, promisor, hooks-path, credential or `insteadOf` key can make git run a command); remove the key, inspect the config or run from a trusted checkout. Git LFS repos (`filter.lfs`) are refused in v1. The same id also covers a target inside a submodule (the message names the gitlink path). Setup never skips the dirty check instead |
 | `git-status` | git status could not be read; the plan is `incomplete` |
+| `git-unavailable` | a `.git` entry exists but git could not read the repository (failure, timeout, bare checkout); the dirty check was not performed, so nothing is written |
+| `tracked-deletion` | a file setup would create is tracked but deleted locally; restore it or stage the deletion |
+| `non-regular-file` | a harness target is a FIFO, socket or device; setup never opens it |
 | `new-on-harness` | `--new` on a package that already has any harness (legacy included) |
 | `adopt` | the file is not foreign or does not equal a render |
-| `config-append` | the `harness:` block cannot be appended to `.rforge.yaml` safely; add it by hand |
+| `config-append` | `.rforge.yaml` is not a plain block-style mapping (flow style, markers, tabs, sequence), so the block cannot be appended safely; the message prints the block to add by hand |
 
 ## After a partial write
 

@@ -50,6 +50,13 @@ def test_w1_bare_core_write_creates_exactly_the_planned_files_and_review_is_clea
     plan = harness.plan_setup(root)
     result = ok(harness.apply_setup(root))
     planned = set(actions(plan))
+    assert planned == {  # pinned independently of the manifest: an omission there fails here
+        ".rforge.yaml", ".gitignore", ".Rbuildignore", "CLAUDE.md", "AGENTS.md",
+        ".claude/skills/demo-pkg-orchestrator/SKILL.md", ".claude/skills/demo-pkg-orchestrator/references/tools.md",
+        ".agents/skills/demo-pkg-orchestrator/SKILL.md", ".agents/skills/demo-pkg-orchestrator/references/tools.md",
+        ".claude/agents/demo-pkg-implementer.md", ".claude/agents/demo-pkg-gates.md", ".claude/agents/demo-pkg-docs.md",
+        ".claude/skills/demo-pkg-risk-tier/SKILL.md", ".agents/skills/demo-pkg-risk-tier/SKILL.md",
+    }
     assert result["mode"] == "write" and result["written"] == [w.path for w in plan["_writes"]]
     assert tree(root) == planned | {"DESCRIPTION"} and junk(root) == []
     assert {".rforge.yaml", ".gitignore", ".Rbuildignore", "CLAUDE.md", "AGENTS.md", AGENT, ORCH, RISK} <= planned
