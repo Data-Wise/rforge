@@ -87,7 +87,7 @@ rforge/
 │   │   └── pretooluse.py      # R-aware Write/Edit guard
 │   └── skills/
 │       └── validation/        # Autonomous validation skills
-├── commands/                  # 45 slash commands (/rforge:*)
+├── commands/                  # Slash commands (/rforge:*); count in the plugin manifest
 ├── agents/                    # Orchestrator agent
 │   └── orchestrator.md        # Pattern recognition + delegation
 ├── docs/                      # 👈 You are here

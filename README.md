@@ -181,7 +181,7 @@ From inside Claude Code:
 The marketplace install reads `.claude-plugin/marketplace.json` from the
 repository, fetches the plugin into `~/.claude/plugins/rforge`, and wires
 it up automatically. Works on macOS, Linux, and Windows. Update later with
-`/plugin update rforge`.
+`/plugin update rforge`, or `claude plugin update rforge` in a terminal (restart to apply).
 
 #### Option 2: Homebrew (macOS)
 
@@ -454,7 +454,7 @@ Plugin settings in `plugin.json`:
 ```
 ~/.claude/plugins/rforge/
 ├── .claude-plugin/
-│   ├── plugin.json          # Plugin manifest (v2.21.0)
+│   ├── plugin.json          # Plugin manifest (v2.27.0)
 │   ├── marketplace.json     # Marketplace install metadata
 │   ├── config.json          # User-tunable options (CRAN mirror, etc.)
 │   ├── hooks/
@@ -462,7 +462,7 @@ Plugin settings in `plugin.json`:
 │   └── skills/
 │       └── validation/
 │           └── description-sync.md  # DESCRIPTION ↔ NEWS.md drift check
-├── commands/                # 45 slash commands (/rforge:*)
+├── commands/                # Slash commands (/rforge:*); count in the plugin manifest
 ├── agents/
 │   └── orchestrator.md      # Pattern recognition + delegation
 ├── lib/                     # Pure-Python analysis modules
@@ -472,7 +472,8 @@ Plugin settings in `plugin.json`:
 │   ├── init.py              # ~/.rforge/context.json initializer
 │   ├── rcmd.py              # R dev-cycle + quality + CRAN-submission engines (v2.7.0)
 │   ├── cranlint.py          # CRAN-incoming linter — DESCRIPTION + build-hygiene (v2.3.0)
-│   └── formatters.py        # Output formatting helpers
+│   ├── formatters.py        # Output formatting helpers
+│   └── ...                  # more modules: see docs/lib-modules.md
 └── docs/                    # User-facing docs
 ```
 
