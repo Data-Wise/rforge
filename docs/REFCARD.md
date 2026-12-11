@@ -92,6 +92,7 @@ The slash commands below are for Claude Code.
 │                                                                             │
 │  AGENT HARNESS                                                              │
 │    /rforge:harness:review Read-only audit of the agent harness (--eco)      │
+│    /rforge:harness:setup  Plan or write harness files (dry run by default)  │
 │                                                                             │
 │  CRAN-INCOMING STRICT (v2.3.0)                                              │
 │    r:check --strict       Both Suggests-withholding flavor passes           │

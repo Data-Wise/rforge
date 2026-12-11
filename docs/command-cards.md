@@ -82,6 +82,7 @@ Handy one-line descriptions grouped by purpose.
 | Command | What it does |
 |---------|-------------|
 | `/rforge:harness:review` | Read-only audit of the package's agent harness (`--eco` for every package) |
+| `/rforge:harness:setup` | Plan (dry run) or write the harness files; never overwrites an edited file |
 
 ## S7 review
 

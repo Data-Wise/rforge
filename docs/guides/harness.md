@@ -1,13 +1,13 @@
 {% raw %}
-# Agent harness review (`/rforge:harness:review`)
+# Agent harness (`/rforge:harness:review` and `/rforge:harness:setup`)
 
 !!! tip adhd-tldr "TL;DR (30 seconds)"
-    - **What:** audits the agent harness an R package carries: the orchestrator skill, the agents, the pointer region in `CLAUDE.md` and `AGENTS.md`, and the optional `harness:` block in `.rforge.yaml`.
-    - **Why:** a harness that drifts, loses a required sentence or leaks a home path fails quietly; this finds it. Read-only, no R, no network.
-    - **How:** `/rforge:harness:review` in a package, or `--eco` for every package under a root.
-    - **Next:** fix the first `error`, then re-run.
+    - **What:** `review` audits the agent harness an R package carries (orchestrator skill, agents, pointer region, `harness:` block); `setup` creates or updates it.
+    - **Why:** a harness that drifts, loses a required sentence or leaks a home path fails quietly; `review` finds it, `setup` renders it from one template.
+    - **How:** `/rforge:harness:setup --new` for a new package (dry run first, then `--write`); `/rforge:harness:review` to audit; `--eco` for every package under a root.
+    - **Next:** run the dry run and read the plan; fix the first `error` in a review, then re-run.
 
-⏱️ **10 minutes** • 🔵 Intermediate • ✓ 6 sections
+⏱️ **15 minutes** • 🔵 Intermediate • ✓ 10 sections
 { .adhd-meta }
 
 ## What the harness is
@@ -17,9 +17,80 @@ staged pipeline (triage, implement, gates, docs, integrate), agents for each sta
 pointer region in `CLAUDE.md` and `AGENTS.md` that sends the agent to the orchestrator. Claude Code reads `.claude/`;
 Codex reads `.agents/skills/` and `AGENTS.md`. `review` checks both copies.
 
-!!! note "Expected behavior in this release"
-    Only `review` ships. `setup`, the command that creates or updates a harness, is planned and is not in this release.
-    On a package with no harness, `review` reports `status: none` and names `setup` as the next step.
+!!! note "Two commands"
+    `review` is read-only. `setup` writes files, so it is a dry run unless you pass `--write`, and it is never auto-run by
+    the orchestrator. On a package with no harness, `review` reports `status: none` and names `setup` as the next step.
+
+## New-package runbook (`setup --new`)
+
+```bash
+python3 -m lib.harness setup . --new            # 1. read the plan; nothing is written
+python3 -m lib.harness setup . --new --write    # 2. write it
+python3 -m lib.harness review .                 # 3. expect only slot-unfilled warnings
+```
+
+Then three hand steps: fill the slot files (replace `TODO(rforge-harness)`), review the `harness:` block that setup appended
+to `.rforge.yaml`, and commit. Setup never commits.
+
+## Retrofit runbook (an existing package, such as a stats package)
+
+1. `review . --format json`. A hand-written harness shows as `legacy`; nothing is changed yet.
+2. `setup . --profile stats --runtimes claude,codex` (dry run). Hand-written files come back as `FOREIGN` and are left alone;
+   `--new` is refused here because a harness exists.
+3. Commit or stash any change to a file the plan would `UPDATE`; setup refuses to rewrite a dirty file.
+4. `--write`, then `review . --expect stats --fail-on error`.
+5. To claim one hand-copied file that already equals a render: `setup . --adopt <file> --write`.
+
+To change the profile or runtimes later, edit the `profile:` or `runtimes:` line of the `harness:` block by hand and run setup
+again. An existing block wins over `--profile` and `--runtimes`; a flag that disagrees is a refusal, not an override.
+
+## Reading a plan
+
+```text
+harness setup: status=ok profile=core runtimes=claude,codex
+CREATE   .claude/agents/demo-gates.md
+UPDATE   CLAUDE.md          append the pointer region at the end of the file
+KEPT     .claude/skills/demo-risk-tier/SKILL.md
+EDITED   .claude/agents/demo-implementer.md   (diff follows)
+```
+
+| Action | Meaning |
+|---|---|
+| `CREATE` | new file |
+| `UPDATE` | a generated file with a matching hash, or an appended region; rewritten |
+| `EDITED` | hash differs: someone edited it. Shown with a diff, never overwritten |
+| `FOREIGN` | no rforge header; left alone (`--adopt` can claim it) |
+| `KEPT` | a slot file you own |
+| `ORPHAN` | a headered file for a profile no longer requested; never deleted |
+| `SKIP` | already identical |
+
+A second `--write` after a clean first one reports only `SKIP` and `KEPT`.
+
+## Setup refusals
+
+Any refusal means nothing is written (exit 1).
+
+| id | Cause and fix |
+|---|---|
+| `not-a-package`, `slug` | no readable `DESCRIPTION`, or the package name cannot make a slug |
+| `containment`, `symlink`, `hard-link` | a target escapes the package, is behind a symlink, or has more than one hard link; fix the layout |
+| `home-path` | the render would write an absolute home path; fix the parameter that carries it |
+| `pointer-markers` | `CLAUDE.md` or `AGENTS.md` has malformed region markers; fix them by hand |
+| `flag-disagrees` | `--profile` or `--runtimes` differs from the block; edit the block |
+| `dirty-target` | a file setup would rewrite has uncommitted changes or is git-ignored; commit, stash or unignore it. Files setup leaves alone never trigger this |
+| `untrusted-git-config` | the repository's local git config can run a command (`filter.*`, `diff.external`, a textconv, `core.fsmonitor`, `core.*Command`, includes); inspect the config or run from a trusted checkout. Setup never skips the dirty check instead |
+| `git-status` | git status could not be read; the plan is `incomplete` |
+| `new-on-harness` | `--new` on a package that already has any harness (legacy included) |
+| `adopt` | the file is not foreign or does not equal a render |
+| `config-append` | the `harness:` block cannot be appended to `.rforge.yaml` safely; add it by hand |
+
+## After a partial write
+
+Files are written one at a time through a temp file and a rename, each after a bytes check against the plan. A mismatch or OS
+error stops the run: no further file is written, nothing is deleted, no backup is made, and the status is `partial` or
+`incomplete` with the written and not-written paths listed. Fix the cause and run `--write` again: written files are now `SKIP`,
+the rest are still `CREATE`. The review does not run on a partial result. A concurrent edit between the check and the rename
+is a documented window.
 
 ## Reading a report
 
@@ -94,9 +165,11 @@ sentinel hide a filler slot. These never change the exit code.
 
 ## What is deferred
 
-- `/rforge:harness:setup` (create, update and adopt a harness) is planned and is not in this release.
+- Change history: setup does not append change-table rows, has no `--reason`, and there is no `record-drift` check; the table interior is hand-maintained.
+- Historical contract manifests: the current manifest applies to every headered file; an unsupported template version is `INCOMPLETE` and the remedy is `setup`.
+- Directory-descriptor anchoring of writes against concurrent edits.
 - Drift between a harness and an upstream template beyond the shipped version is not tracked.
 
 !!! success adhd-next "Next step"
-    Fix the first `error` in your report, re-run `/rforge:harness:review`, then see the [command reference](../commands.md#rforgeharnessreview).
+    Run `/rforge:harness:setup` as a dry run, read the plan, then see the command reference for [review](../commands.md#rforgeharnessreview) and [setup](../commands.md#rforgeharnesssetup).
 {% endraw %}
