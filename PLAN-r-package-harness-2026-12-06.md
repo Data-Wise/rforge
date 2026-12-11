@@ -545,5 +545,19 @@ rest were each reproduced with a failing test before the fix. Tests live in `tes
 
 - Command count 47 to 48 only; the release version stays 2.27.0. `marketplace.json` descriptions carry the count and are not owned by `version_sync.py`: edited by hand.
 - `docs/reference/harness.md` contains literal `{{rforge:NAME}}`, which mkdocs-macros parses as Jinja: `scripts/gen_lib_reference.py` now wraps a generated page in a raw block when it contains `{{` or `{%`, and the Command Guide is wrapped by hand.
-- `setup` is documented only as planned. `python3 -m lib.harness setup` exits 2.
+- `setup` is documented only as planned in PR A. PR B (below) documents it as shipped.
+
+### PR B (T12-T15)
+
+- Dirty or ignored refusal applies only to files setup would rewrite (UPDATE, an appended region, an adopted header); EDITED, FOREIGN and KEPT never trigger it. A dirty file identical to the render is SKIP.
+- P13: when a stats block is edited to core, the orchestrator and the pointer region are UPDATE (rewritten); stats-only files become ORPHAN.
+- `.gitignore` variant rule: an equivalent existing entry counts; only missing entries are appended.
+- `^AGENTS\.md$` is planned for `.Rbuildignore` only when `AGENTS.md` is absent.
+- An existing `harness:` block gives SKIP and is never rewritten; changing profile or runtimes is a hand edit of the block. A disagreeing flag is `flag-disagrees`.
+- `--new` refuses any existing harness, legacy included (`new-on-harness`).
+- `review` is not run after a partial or incomplete write.
+- `apply_setup(_before_replace=...)` is a test seam called before each file's pre-write check (concurrent-edit tests).
+- Git hardening: one `_git` helper (core.fsmonitor=false, empty hooksPath, GIT_CONFIG_NOSYSTEM, GIT_ATTR_NOSYSTEM, GIT_OPTIONAL_LOCKS=0, GIT_DIR/WORK_TREE/INDEX_FILE dropped). A review found `fsmonitor=false` is not enough (clean filters, textconv, `diff.external`, `core.*Command`, includes), so the dirty check fails closed: `untrusted-git-config` names the offending key and writes nothing. The dirty check is never skipped instead, which would weaken the overwrite protection.
+- No `--reason` and no change history in v1 (SPEC section 7).
+- Command count 48 to 49; the version stays 2.27.0.
 

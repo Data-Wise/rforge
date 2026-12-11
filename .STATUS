@@ -1,3 +1,8 @@
+# /rforge:harness:setup built on feature/harness-setup — 2026-12-11 (unreleased, PR B not yet opened)
+# `setup` (dry run, --write, --new, --adopt; 49 commands, version stays 2.27.0), git calls hardened (fsmonitor off, fail-closed
+# `untrusted-git-config` guard), docs and count cascade. v2.28.0 release is a separate step. Not verified: real Claude Code or
+# Codex loading rendered files, setup on a real package.
+
 # /rforge:harness:review merged to dev — 2026-12-10 (unreleased)
 # PR A of the R-package agent harness (SPEC/PLAN-r-package-harness-2026-12-06.md) merged as PR #202 (squash 7abd842): read-only
 # `review` command (48 commands) and public module lib/harness.py (reader, renderer/hashes, core and stats templates, checks,
