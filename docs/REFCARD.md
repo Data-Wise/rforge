@@ -255,7 +255,7 @@ From inside Claude Code:
 /plugin install rforge
 ```
 
-Update later with `/plugin update rforge`. Works on macOS, Linux, Windows.
+Update later with `/plugin update rforge`, or `claude plugin update rforge` in a terminal (restart to apply). Works on macOS, Linux, Windows.
 
 **Homebrew (macOS):**
 
