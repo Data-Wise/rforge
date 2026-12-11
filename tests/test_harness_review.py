@@ -535,5 +535,5 @@ def test_formatters_and_cli(tmp_path, capsys):
     assert str(tmp_path) not in json.dumps(data)
     assert harness.main(["review", str(tmp_path / "nowhere"), "--fail-on", "error"]) == 2
     assert "NOT AUDITED" in capsys.readouterr().out
-    assert harness.main(["setup"]) == 2
-    assert "not available" in capsys.readouterr().err
+    assert harness.main(["setup", "--write", str(tmp_path)]) == 2
+    assert "not implemented" in capsys.readouterr().err
