@@ -812,7 +812,7 @@ Plan, and with `--write` create or update, the agent harness of an R package: th
 **Executes:**
 
 - Plans every file with an action: `CREATE`, `UPDATE`, `EDITED` (reported with a diff, not written), `FOREIGN`, `KEPT` (slot), `ORPHAN`, `SKIP`
-- Refuses, writing nothing, on a symlink or hard-link target, a home path in the render, malformed pointer markers, a flag that disagrees with the block, a repository config key that can run a command (`untrusted-git-config`), or a dirty or git-ignored file setup would rewrite
+- Refuses, writing nothing, on a symlink or hard-link target, a home path in the render, malformed pointer markers, a flag that disagrees with the block, a repository config key outside a short allowlist (`untrusted-git-config`; filters, textconv, merge drivers, includes and promisor remotes can run commands; Git LFS repos are refused in v1), or a dirty or git-ignored file setup would rewrite
 - With `--write`: temp file and rename, a bytes check before each file, stop on the first mismatch (`partial`), then runs `review`; rerun after a partial write
 - Exit codes: `0` applied or planned, `1` refusals or a review error, `2` usage, `partial`, `incomplete`
 

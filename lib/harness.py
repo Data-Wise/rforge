@@ -2395,6 +2395,9 @@ def _git_env() -> dict[str, str]:
     env["GIT_CONFIG_NOSYSTEM"] = "1"
     env["GIT_OPTIONAL_LOCKS"] = "0"
     env["GIT_ATTR_NOSYSTEM"] = "1"
+    env["GIT_NO_LAZY_FETCH"] = "1"
+    env["GIT_TERMINAL_PROMPT"] = "0"
+    env["LC_ALL"] = "C"
     return env
 
 
@@ -2409,39 +2412,72 @@ def _git(root: str, *args: str, timeout: int = 30) -> "subprocess.CompletedProce
                           env=_git_env(), check=False)
 
 
-_FALSE_VALUES = ("false", "0", "no", "off")
+_ALLOWED_CONFIG_KEYS = frozenset((
+    "core.repositoryformatversion", "core.filemode", "core.bare", "core.logallrefupdates", "core.ignorecase",
+    "core.precomposeunicode", "core.symlinks", "core.autocrlf", "core.eol", "core.safecrlf", "core.quotepath",
+    "core.untrackedcache", "user.name", "user.email", "init.defaultbranch"))
+_ALLOWED_CONFIG_RE = re.compile(
+    r"^(?:branch\..+\.(?:remote|merge|rebase)|remote\..+\.(?:url|fetch|pushurl)|submodule\..+\.(?:active|url)"
+    r"|(?:gc|pull|push|color|advice)\..+)$")
+_TRUE_VALUES = ("true", "yes", "on", "1")
+
+
+def _config_allowed(key: str, value: str) -> bool:
+    low = key.lower()
+    if low == "core.fsmonitor":
+        return value == "false"
+    if low == "extensions.worktreeconfig":
+        return True  # handled by the caller: the worktree config is read and judged too
+    return low in _ALLOWED_CONFIG_KEYS or _ALLOWED_CONFIG_RE.match(low) is not None
 
 
 def _untrusted_config_keys(root: str) -> list[str] | None:
-    """Keys of the repo's LOCAL config that can make git run a command; None when the config cannot be read.
+    """ALLOWLIST guard (fail closed). Offending repository-local and worktree config keys, `[]` when all are allowed,
+    `["<no-git>"]` outside a repository, None when the config cannot be read.
 
-    Reads `git config --local --null --list` (no includes are followed, nothing is executed). Only key names are
-    returned, never values.
+    Runs only `git config`. System, global and command scopes are the user's own and trusted; every other key of the
+    repository (local) or worktree scope that is not on the allowlist can make git run a command (filters, textconv,
+    merge drivers, includes, promisor remotes, `insteadOf`, hooks paths, ...). Only key names are returned.
     """
     try:
-        run = _git(root, "config", "--local", "--null", "--list")
+        local = _git(root, "config", "--local", "--null", "--list")
     except (OSError, subprocess.SubprocessError):
         return None
-    if run.returncode not in (0, 1):  # 1: no local config file or no keys
-        return None
-    bad: list[str] = []
-    for entry in run.stdout.split("\0"):
-        if not entry:
-            continue
+    if local.returncode == 128 and "git repository" in local.stderr:
+        return ["<no-git>"]
+    if local.returncode not in (0, 1):
+        return ["config (unreadable)"]
+    worktree = False
+    for entry in local.stdout.split("\0"):
         key, _sep, value = entry.partition("\n")
-        low = key.lower()
-        parts = low.split(".")
-        section, name = parts[0], parts[-1]
-        if (section == "filter" or low == "diff.external" or (section == "diff" and name in ("textconv", "command"))
-                or (section == "core" and low == "core.fsmonitor" and value.strip().lower() not in _FALSE_VALUES)
-                or (section == "core" and name.endswith("command") and len(parts) == 2)
-                or section == "include" or section == "includeif"):
+        if key.lower() == "extensions.worktreeconfig" and value.strip().lower() in _TRUE_VALUES:
+            worktree = True
+    try:
+        full = _git(root, "config", "--list", "--null", "--show-scope")
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if full.returncode not in (0, 1):
+        return ["config.worktree (unreadable)" if worktree else "config (unreadable)"]
+    bad: list[str] = []
+    tokens = full.stdout.split("\0")  # scope NUL key NL value NUL, repeated
+    for scope, entry in zip(tokens[0::2], tokens[1::2]):
+        key, _sep, value = entry.partition("\n")
+        if scope in ("local", "worktree") and not _config_allowed(key, value):
             bad.append(key)
     return sorted(set(bad))
 
 
 def _git_dirty(root: str, rels: list[str]) -> tuple[str, set[str]]:
-    """`(state, flagged)`: state is `ok`, `no-git` or `error`; flagged are paths dirty or ignored-but-present."""
+    """`(state, flagged)`: state is `ok`, `no-git`, `untrusted` (flagged = offending config keys) or `error`;
+    flagged are paths dirty or ignored-but-present."""
+    if rels:
+        unsafe = _untrusted_config_keys(root)  # only `git config` runs before this guard passes
+        if unsafe is None:
+            return "error", set()
+        if unsafe == ["<no-git>"]:
+            return "no-git", set()
+        if unsafe:
+            return "untrusted", set(unsafe)
     try:
         top = _git(root, "rev-parse", "--show-toplevel")
     except (OSError, subprocess.SubprocessError):
@@ -2450,11 +2486,6 @@ def _git_dirty(root: str, rels: list[str]) -> tuple[str, set[str]]:
         return "no-git", set()
     flagged: set[str] = set()
     if rels:
-        unsafe = _untrusted_config_keys(root)
-        if unsafe is None:
-            return "error", set()
-        if unsafe:
-            return "untrusted", set(unsafe)
         try:
             run = _git(root, "-c", "core.quotepath=off", "status", "--porcelain", "-z",
                        "--ignored", "--untracked-files=all", "--", *rels, timeout=60)
@@ -2750,10 +2781,12 @@ def _plan_setup(root: str, profile: str | None, runtimes_arg: Any, want_new: boo
     if state == "no-git":
         messages.append("not a git repository: the uncommitted-change check was skipped")
     elif state == "untrusted":
-        for key in sorted(flagged):
-            refusals.append(_rf("untrusted-git-config", "error", "",
-                                f"the repository config sets `{key}`, which can make git run a command; inspect "
-                                "the repository config or run setup from a trusted checkout"))
+        keys = sorted(flagged)
+        shown = ", ".join(f"`{k}`" for k in keys[:5]) + (f" and {len(keys) - 5} more" if len(keys) > 5 else "")
+        refusals.append(_rf("untrusted-git-config", "error", "",
+                            f"the repository config has keys setup does not trust ({shown}), and some can make git run "
+                            "a command; inspect the repository config, remove the key, or run setup from a trusted "
+                            "checkout (Git LFS repos use filter.lfs and are refused in v1)"))
     elif state == "error":
         incomplete = True
         refusals.append(_rf("git-status", "error", "", "git status could not be read; the uncommitted-change check did not finish"))

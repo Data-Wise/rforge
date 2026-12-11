@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
-- `lib/harness.py` runs every git call through one hardened helper (`core.fsmonitor=false`, empty `core.hooksPath`, `GIT_CONFIG_NOSYSTEM`, `GIT_ATTR_NOSYSTEM`, `GIT_OPTIONAL_LOCKS=0`, `GIT_DIR`/`GIT_WORK_TREE`/`GIT_INDEX_FILE` dropped), and `setup` refuses with `untrusted-git-config` before `git status` when the repository's local config sets a key that can run a command (`filter.*`, `diff.external`, `diff.*.textconv`, `core.fsmonitor`, `core.*Command`, `include.path`, `includeIf`); the finding names the key, never the value.
+- `lib/harness.py` runs every git call through one hardened helper (`core.fsmonitor=false`, empty `core.hooksPath`, `GIT_CONFIG_NOSYSTEM`, `GIT_ATTR_NOSYSTEM`, `GIT_OPTIONAL_LOCKS=0`, `GIT_DIR`/`GIT_WORK_TREE`/`GIT_INDEX_FILE` dropped), and `setup` fails closed with `untrusted-git-config`: before `git status` it reads the repository-local and worktree config (only `git config` runs first) and refuses on any key outside an allowlist (core file-mode keys, `core.fsmonitor=false`, user, branch tracking, remote url/fetch/pushurl, gc/pull/push/color/advice). Filters, textconv, merge drivers, includes, extensions, promisor remotes, hooks paths, credentials and `insteadOf` are refused; an unreadable `config.worktree` is refused. The finding names the first keys, never the values. Git LFS repos (`filter.lfs`) are refused in v1.
 
 ## [2.27.0] - 2026-12-07
 

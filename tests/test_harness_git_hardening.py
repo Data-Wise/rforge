@@ -111,20 +111,95 @@ def test_clean_repo_still_plans_normally(tmp_path):
     ("filter.x.process", "true"),
     ("diff.external", "true"),
     ("diff.d.textconv", "true"),
+    ("merge.x.driver", "true"),
     ("core.sshCommand", "true"),
     ("core.fsmonitor", "/bin/true"),
+    ("core.hooksPath", "hooks"),
+    ("core.attributesFile", "attrs"),
     ("include.path", "other"),
     ("includeIf.gitdir:/x/.path", "other"),
+    ("remote.origin.promisor", "true"),
+    ("remote.origin.partialclonefilter", "blob:none"),
+    ("url.x.insteadOf", "y"),
+    ("credential.helper", "true"),
+    ("extensions.partialClone", "origin"),
 ])
-def test_each_key_family_is_refused_by_key_name(tmp_path, key, value):
+def test_each_refused_family_is_refused_by_key_name(tmp_path, key, value):
     root = _stale_repo(tmp_path)
     _config(root, key, value)
     before = snap(root)
     plan = harness.plan_setup(root)
     refused(plan, "untrusted-git-config", root, before)
     message = [f for f in plan["refusals"] if f["id"] == "untrusted-git-config"][0]["message"]
-    assert key.split(".")[0].lower() in message.lower() and "run setup from a trusted checkout" in message
+    assert key.lower() in message.lower() and "run setup from a trusted checkout" in message
     assert f"`{value}`" not in message
+
+
+def test_merge_driver_command_is_never_run(tmp_path):
+    root = _stale_repo(tmp_path)
+    script, marker = _marker_script(tmp_path)
+    _config(root, "merge.x.driver", f"{script} %O %A %B")
+    harness.plan_setup(root)
+    assert not marker.exists()
+
+
+def test_worktree_config_filter_is_refused_and_never_run(tmp_path):
+    root = _stale_repo(tmp_path)
+    script, marker = _marker_script(tmp_path)
+    _config(root, "core.repositoryformatversion", "1")
+    _config(root, "extensions.worktreeConfig", "true")
+    (root / ".git" / "config.worktree").write_text(f'[filter "y"]\n\tclean = {script}\n', encoding="utf-8")
+    (root / ".gitattributes").write_text("* filter=y\n", encoding="utf-8")
+    before = snap(root)
+    plan = harness.plan_setup(root)
+    refused(plan, "untrusted-git-config", root, before)
+    assert "filter.y.clean" in plan["refusals"][0]["message"]
+    assert not marker.exists()
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root can read a mode-000 file")
+def test_unreadable_worktree_config_is_refused(tmp_path):
+    root = _stale_repo(tmp_path)
+    _config(root, "core.repositoryformatversion", "1")
+    _config(root, "extensions.worktreeConfig", "true")
+    target = root / ".git" / "config.worktree"
+    target.write_text("[user]\n\tname = a\n", encoding="utf-8")
+    target.chmod(0)
+    try:
+        plan = harness.plan_setup(root)
+    finally:
+        target.chmod(0o644)
+    assert plan["status"] == "refused" and plan["_writes"] == []
+    assert "untrusted-git-config" in [f["id"] for f in plan["refusals"]]
+
+
+def test_typical_repo_config_still_plans_normally(tmp_path):
+    root = _stale_repo(tmp_path)
+    _config(root, "user.name", "someone")
+    _config(root, "user.email", "s@example.org")
+    _config(root, "remote.origin.url", "https://example.org/x.git")
+    _config(root, "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*")
+    _config(root, "branch.main.remote", "origin")
+    _config(root, "branch.main.merge", "refs/heads/main")
+    _config(root, "core.fsmonitor", "false")
+    plan = harness.plan_setup(root)
+    assert "untrusted-git-config" not in [f["id"] for f in plan["refusals"]]
+    assert [f["path"] for f in plan["refusals"] if f["id"] == "dirty-target"] == [AGENT]  # git status really ran
+
+
+def test_only_git_config_runs_before_the_guard_passes(tmp_path, monkeypatch):
+    root = _stale_repo(tmp_path)
+    _config(root, "filter.x.clean", "true")
+    seen: list[str] = []
+    real = harness._git
+
+    def spy(r, *args, **kw):
+        seen.append(args[0])
+        return real(r, *args, **kw)
+
+    monkeypatch.setattr(harness, "_git", spy)
+    harness.plan_setup(root)
+    assert seen and set(seen) == {"config"}
 
 
 def test_plain_git_runs_the_repo_configured_clean_filter(tmp_path):
