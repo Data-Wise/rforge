@@ -2387,12 +2387,31 @@ def _has_legacy_heading(text: str) -> bool:
     return False
 
 
+_GIT_ENV_DROP = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")
+
+
+def _git_env() -> dict[str, str]:
+    env = {key: value for key, value in os.environ.items() if key not in _GIT_ENV_DROP}
+    env["GIT_CONFIG_NOSYSTEM"] = "1"
+    env["GIT_OPTIONAL_LOCKS"] = "0"
+    return env
+
+
+def _git_argv(root: str, *args: str) -> list[str]:
+    """The hardened git command line: a repo's own config must not run commands (`core.fsmonitor`, hooks)."""
+    return ["git", "-C", root, "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=", *args]
+
+
+def _git(root: str, *args: str, timeout: int = 30) -> "subprocess.CompletedProcess[str]":
+    """Run git against an untrusted repository with repo-configured commands disabled."""
+    return subprocess.run(_git_argv(root, *args), capture_output=True, text=True, timeout=timeout,
+                          env=_git_env(), check=False)
+
+
 def _git_dirty(root: str, rels: list[str]) -> tuple[str, set[str]]:
     """`(state, flagged)`: state is `ok`, `no-git` or `error`; flagged are paths dirty or ignored-but-present."""
-    env = dict(os.environ, GIT_OPTIONAL_LOCKS="0")
     try:
-        top = subprocess.run(["git", "-C", root, "rev-parse", "--show-toplevel"], capture_output=True, text=True,
-                             timeout=30, env=env, check=False)
+        top = _git(root, "rev-parse", "--show-toplevel")
     except (OSError, subprocess.SubprocessError):
         return "no-git", set()
     if top.returncode != 0:
@@ -2400,10 +2419,8 @@ def _git_dirty(root: str, rels: list[str]) -> tuple[str, set[str]]:
     flagged: set[str] = set()
     if rels:
         try:
-            run = subprocess.run(
-                ["git", "-C", root, "--no-optional-locks", "-c", "core.quotepath=off", "status", "--porcelain", "-z",
-                 "--ignored", "--untracked-files=all", "--", *rels],
-                capture_output=True, text=True, timeout=60, env=env, check=False)
+            run = _git(root, "-c", "core.quotepath=off", "status", "--porcelain", "-z",
+                       "--ignored", "--untracked-files=all", "--", *rels, timeout=60)
         except (OSError, subprocess.SubprocessError):
             return "error", set()
         if run.returncode != 0:
@@ -2426,8 +2443,7 @@ def _git_dirty(root: str, rels: list[str]) -> tuple[str, set[str]]:
 
 def _git_is_toplevel(root: str) -> bool | None:
     try:
-        top = subprocess.run(["git", "-C", root, "rev-parse", "--show-toplevel"], capture_output=True, text=True,
-                             timeout=30, check=False)
+        top = _git(root, "rev-parse", "--show-toplevel")
     except (OSError, subprocess.SubprocessError):
         return None
     if top.returncode != 0:
