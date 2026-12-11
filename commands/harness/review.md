@@ -35,8 +35,8 @@ region in `CLAUDE.md` and `AGENTS.md`, and the optional `harness:` block in `.rf
 read-only: it reads files inside the package, never writes, never runs R and never follows a symlink out
 of the package.
 
-`setup`, the command that creates or updates a harness, is planned and is not in this release. When a
-package has no harness, `review` reports `status: none` and names `setup` as the next step.
+`/rforge:harness:setup` creates or updates a harness. When a package has no harness, `review` reports
+`status: none` and names `setup` as the next step.
 
 ## Usage
 
@@ -137,7 +137,7 @@ errors {n} / warns {n} / infos {n}
 - {item}: {answer with evidence}
 
 ### Next step
-{one action, e.g. fix the first error, or "no harness: setup (planned) will create one"}
+{one action, e.g. fix the first error, or "no harness: setup will create one"}
 ```
 
 ## Examples
