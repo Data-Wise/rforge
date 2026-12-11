@@ -1,9 +1,9 @@
 """
 Agent-harness support for R packages (pure functions, stdlib only, no R).
 
-Backs `/rforge:harness:review` and the planned `/rforge:harness:setup`
-(`plan_setup()` builds the dry-run plan and never writes; `setup --write` is not
-implemented yet and exits 2). The contract is
+Backs `/rforge:harness:review` and `/rforge:harness:setup`
+(`plan_setup()` builds the dry-run plan and never writes; `apply_setup()` applies it
+for `setup --write`). The contract is
 `SPEC-r-package-harness-2026-12-06.md` (revision 4); this module holds the pure
 building blocks that both commands share:
 
@@ -1869,7 +1869,7 @@ def _review(root: str, expect: str | None, level: str) -> dict[str, Any]:
     if mode == "none":
         if expect:
             F.append(_rf("block-missing", "error", CONFIG_FILE, f"--expect {expect}: no harness found"))
-        messages.append("no harness found; the next step is `/rforge:harness:setup` (planned, not in this release)")
+        messages.append("no harness found; the next step is `/rforge:harness:setup`")
         return _report(F, mode=None, status="none", incomplete=rd.incomplete, audited=True, messages=messages,
                        expect=expect, fail_on=level)
 
