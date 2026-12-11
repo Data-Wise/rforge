@@ -78,7 +78,7 @@ Any refusal means nothing is written (exit 1).
 | `pointer-markers` | `CLAUDE.md` or `AGENTS.md` has malformed region markers; fix them by hand |
 | `flag-disagrees` | `--profile` or `--runtimes` differs from the block; edit the block |
 | `dirty-target` | a file setup would rewrite has uncommitted changes or is git-ignored; commit, stash or unignore it. Files setup leaves alone never trigger this |
-| `untrusted-git-config` | the repository's local or worktree git config has a key outside the allowlist (any filter, diff, merge, include, extension, promisor, hooks-path, credential or `insteadOf` key can make git run a command); remove the key, inspect the config or run from a trusted checkout. Git LFS repos (`filter.lfs`) are refused in v1. Setup never skips the dirty check instead |
+| `untrusted-git-config` | the repository's local or worktree git config has a key outside the allowlist (any filter, diff, merge, include, extension, promisor, hooks-path, credential or `insteadOf` key can make git run a command); remove the key, inspect the config or run from a trusted checkout. Git LFS repos (`filter.lfs`) are refused in v1. The same id also covers a target inside a submodule (the message names the gitlink path). Setup never skips the dirty check instead |
 | `git-status` | git status could not be read; the plan is `incomplete` |
 | `new-on-harness` | `--new` on a package that already has any harness (legacy included) |
 | `adopt` | the file is not foreign or does not equal a render |

@@ -211,3 +211,49 @@ def test_plain_git_runs_the_repo_configured_clean_filter(tmp_path):
     (root / "DESCRIPTION").write_text("Package: demo.pkg\nVersion: 0.0.2\n", encoding="utf-8")
     subprocess.run(["git", "-C", str(root), "status", "--porcelain"], capture_output=True, check=False)
     assert marker.exists()
+
+
+def _git_run(root: Path, *args: str) -> str:
+    done = subprocess.run(["git", "-C", str(root), "-c", "protocol.file.allow=always", "-c", "user.name=t",
+                           "-c", "user.email=t@example.org", "-c", "commit.gpgsign=false", *args],
+                          check=True, capture_output=True, text=True)
+    return done.stdout.strip()
+
+
+def test_submodule_with_a_command_filter_is_never_run(tmp_path):
+    root = written(tmp_path)
+    init_git(root)
+    upstream = tmp_path / "upstream"
+    upstream.mkdir()
+    _git_run(upstream, "init", "-q")
+    (upstream / "f.txt").write_text("one\n", encoding="utf-8")
+    _git_run(upstream, "add", "-A")
+    _git_run(upstream, "commit", "-q", "-m", "x")
+    _git_run(root, "submodule", "add", "-q", str(upstream), "vendor/sub")
+    _git_run(root, "commit", "-q", "-m", "add submodule")
+    script, marker = _marker_script(tmp_path)
+    sub = root / "vendor" / "sub"
+    (sub / ".gitattributes").write_text("* filter=x\n", encoding="utf-8")
+    _git_run(sub, "config", "filter.x.clean", str(script))
+    (sub / "f.txt").write_text("two\n", encoding="utf-8")  # a modified file inside the submodule
+    stale_agent(root)
+    plan = harness.plan_setup(root)
+    assert not marker.exists()
+    assert "untrusted-git-config" not in [f["id"] for f in plan["refusals"]]
+    assert [f["path"] for f in plan["refusals"] if f["id"] == "dirty-target"] == [AGENT]  # ordinary plan, git status ran
+    # control: plain `git status` recurses into the submodule and runs its filter
+    subprocess.run(["git", "-C", str(root), "status", "--porcelain"], capture_output=True, check=False)
+    if not marker.exists():
+        pytest.skip("this git version does not run the submodule filter on status")
+
+
+def test_harness_target_inside_a_gitlink_is_refused(tmp_path):
+    root = _stale_repo(tmp_path)
+    head = _git_run(root, "rev-parse", "HEAD")
+    _git_run(root, "rm", "-r", "-q", "--cached", ".claude/agents")
+    _git_run(root, "update-index", "--add", "--cacheinfo", f"160000,{head},.claude/agents")
+    before = snap(root)
+    plan = harness.plan_setup(root)
+    refused(plan, "untrusted-git-config", root, before)
+    finding = [f for f in plan["refusals"] if f["id"] == "untrusted-git-config"][0]
+    assert finding["path"] == ".claude/agents" and "submodule" in finding["message"]

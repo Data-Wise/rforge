@@ -2403,7 +2403,8 @@ def _git_env() -> dict[str, str]:
 
 def _git_argv(root: str, *args: str) -> list[str]:
     """The hardened git command line: a repo's own config must not run commands (`core.fsmonitor`, hooks)."""
-    return ["git", "-C", root, "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=", *args]
+    return ["git", "-C", root, "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=",
+            "-c", "diff.ignoreSubmodules=all", "-c", "status.submoduleSummary=false", *args]
 
 
 def _git(root: str, *args: str, timeout: int = 30) -> "subprocess.CompletedProcess[str]":
@@ -2467,6 +2468,30 @@ def _untrusted_config_keys(root: str) -> list[str] | None:
     return sorted(set(bad))
 
 
+def _submodule_paths(root: str, rels: list[str]) -> list[str] | None:
+    """Gitlink paths (mode 160000) that are, or contain, a harness target; None when `git ls-files` failed."""
+    found: set[str] = set()
+    seen: set[str] = set()
+    for rel in rels:
+        parts = rel.split("/")
+        for depth in range(1, len(parts) + 1):
+            sub = "/".join(parts[:depth])
+            if sub in seen:
+                continue
+            seen.add(sub)
+            run = _git(root, "ls-files", "-s", "--", sub)
+            if run.returncode != 0:
+                if "submodule" in run.stderr:  # a path inside a submodule
+                    found.add(sub)
+                    continue
+                return None
+            for line in run.stdout.splitlines():
+                mode, _tab, name = line.partition("\t")
+                if mode.startswith("160000") and (name == sub or sub.startswith(name + "/")):
+                    found.add(name)
+    return sorted(found)
+
+
 def _git_dirty(root: str, rels: list[str]) -> tuple[str, set[str]]:
     """`(state, flagged)`: state is `ok`, `no-git`, `untrusted` (flagged = offending config keys) or `error`;
     flagged are paths dirty or ignored-but-present."""
@@ -2486,9 +2511,14 @@ def _git_dirty(root: str, rels: list[str]) -> tuple[str, set[str]]:
         return "no-git", set()
     flagged: set[str] = set()
     if rels:
+        gitlinks = _submodule_paths(root, rels)
+        if gitlinks is None:
+            return "error", set()
+        if gitlinks:
+            return "submodule", set(gitlinks)
         try:
             run = _git(root, "-c", "core.quotepath=off", "status", "--porcelain", "-z",
-                       "--ignored", "--untracked-files=all", "--", *rels, timeout=60)
+                       "--ignored", "--untracked-files=all", "--ignore-submodules=all", "--", *rels, timeout=60)
         except (OSError, subprocess.SubprocessError):
             return "error", set()
         if run.returncode != 0:
@@ -2787,6 +2817,11 @@ def _plan_setup(root: str, profile: str | None, runtimes_arg: Any, want_new: boo
                             f"the repository config has keys setup does not trust ({shown}), and some can make git run "
                             "a command; inspect the repository config, remove the key, or run setup from a trusted "
                             "checkout (Git LFS repos use filter.lfs and are refused in v1)"))
+    elif state == "submodule":
+        for path in sorted(flagged):
+            refusals.append(_rf("untrusted-git-config", "error", path,
+                                f"`{path}` is a submodule (gitlink); setup does not write into a submodule, because its "
+                                "own git config is never read; run setup inside the submodule from a trusted checkout"))
     elif state == "error":
         incomplete = True
         refusals.append(_rf("git-status", "error", "", "git status could not be read; the uncommitted-change check did not finish"))
