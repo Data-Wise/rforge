@@ -2787,7 +2787,10 @@ def _plan_adopt(rel: str, by_path: dict[str, dict[str, Any]], rendered: dict[str
     body = new.split("\n")
     del body[head.line]
     if _normalize(text) != "\n".join(body):
-        refuse("the content differs from the template render (ignoring the header); not adopted")
+        shown = _two_way_diff(rel, _normalize(text), "\n".join(body)).rstrip("\n").split("\n")
+        changed = sum(1 for ln in shown if ln[:1] in "+-" and not ln.startswith(("+++", "---")))
+        refuse(f"the content differs from the template render (ignoring the header) in {changed} line(s); not adopted\n"
+               + "\n".join(shown[:24]) + ("\n..." if len(shown) > 24 else ""))
         return
     row = rows_by_path[rel]
     row.update(action="UPDATE", reason="adopt: add the generated header (the content equals the template render)")
@@ -2833,10 +2836,22 @@ def format_setup_text(plan: dict[str, Any]) -> str:
 _DRY_RUN_MESSAGE = "dry run: nothing was written"
 
 
+def _has_harness(path: str) -> bool:
+    """True when `review` finds any harness (block, headers, region markers or legacy files) in the package."""
+    return review(path).get("status") != "none"
+
+
 def _checked_plan(path: str | os.PathLike[str], *, profile: str | None, runtimes: Any, new: bool,
                   adopt: str | None) -> dict[str, Any]:
-    """`plan_setup` for the writer and the CLI."""
-    return plan_setup(path, profile=profile, runtimes=runtimes, new=new, adopt=adopt)
+    """`plan_setup` plus the `--new` rule: accepted only on a package without a harness (SPEC 3.8 step 4)."""
+    plan = plan_setup(path, profile=profile, runtimes=runtimes, new=new, adopt=adopt)
+    if new and plan["status"] == "ok" and _has_harness(os.fspath(path)):
+        plan = dict(plan)
+        plan.update(status="refused", _writes=[], messages=[m for m in plan["messages"] if not m.startswith("Next:")],
+                    refusals=[_rf("new-on-harness", "error", "",
+                                  "--new is for a package without a harness, and this one already has one; "
+                                  "run setup without --new to update it")])
+    return plan
 
 
 def _verify_before_replace(root: str, item: PlannedWrite) -> str | None:

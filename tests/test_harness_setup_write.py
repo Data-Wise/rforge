@@ -342,6 +342,65 @@ def test_w8_no_written_file_and_no_report_contains_a_home_path(tmp_path, capsys)
 # ───────────────────────── W9-W11: --new and --adopt ─────────────────────────
 
 
+def test_w9_new_defaults_to_core_and_prints_the_three_next_actions(tmp_path, capsys):
+    root = bare(tmp_path / "pkg")
+    assert harness.main(["setup", str(root), "--write", "--new"]) == 0
+    out = capsys.readouterr().out
+    assert [ln for ln in out.split("\n") if ln.startswith("Next:")].__len__() == 3
+    assert harness.read_harness_config(root)[0].profile == "core" and not any("oracle" in t for t in tree(root))
+    # clean pair: without --new there are no next actions
+    other = bare(tmp_path / "other")
+    assert harness.main(["setup", str(other), "--write"]) == 0
+    assert "Next:" not in capsys.readouterr().out
+
+
+def test_w9_new_is_refused_on_a_package_that_already_has_a_harness(tmp_path, capsys):
+    root = bare(tmp_path / "pkg")
+    ok(harness.apply_setup(root))
+    before = snap(root)
+    result = harness.apply_setup(root, new=True)
+    assert result["status"] == "refused" and [f["id"] for f in result["refusals"]] == ["new-on-harness"]
+    assert snap(root) == before and not [m for m in result["messages"] if m.startswith("Next:")]
+    assert harness.main(["setup", str(root), "--write", "--new"]) == 1
+    assert harness.main(["setup", str(root), "--new"]) == 1  # the dry run refuses too
+    assert "--new is for a package without a harness" in capsys.readouterr().out
+    assert snap(root) == before
+
+
+def _headerless(root: Path, rel: str) -> str:
+    rendered = harness.render_harness("core", BOTH, P)[rel]
+    header, _ = harness.parse_header(rendered)
+    body = "\n".join(line for i, line in enumerate(rendered.split("\n")) if i != header.line)
+    (root / rel).write_text(body, encoding="utf-8")
+    return rendered
+
+
+def test_w10_adopt_adds_one_header_and_touches_nothing_else(tmp_path):
+    root = bare(tmp_path / "pkg")
+    ok(harness.apply_setup(root))
+    rendered = _headerless(root, AGENT)
+    others = {rel: (root / rel).read_bytes() for rel in tree(root) if rel != AGENT}
+    assert rows(ok(harness.apply_setup(root)))[AGENT]["action"] == "FOREIGN"  # without --adopt
+    result = ok(harness.apply_setup(root, adopt=AGENT))
+    assert result["written"] == [AGENT] and read(root, AGENT) == rendered
+    assert {rel: (root / rel).read_bytes() for rel in tree(root) if rel != AGENT} == others
+    assert junk(root) == []
+
+
+def test_w11_adopt_refuses_a_differing_file_with_a_diff_summary_and_writes_nothing(tmp_path, capsys):
+    root = bare(tmp_path / "pkg")
+    ok(harness.apply_setup(root))
+    (root / AGENT).write_text("---\nname: demo-pkg-gates\ndescription: mine\n---\nHand written.\n", encoding="utf-8")
+    before = snap(root)
+    result = harness.apply_setup(root, adopt=AGENT)
+    assert result["status"] == "refused" and harness.write_exit_code(result) == 1 and result["written"] == []
+    message = [f for f in result["refusals"] if f["id"] == "adopt"][0]["message"]
+    assert "line(s)" in message and "(new render)" in message
+    assert snap(root) == before
+    assert harness.main(["setup", str(root), "--write", "--adopt", AGENT]) == 1
+    assert "not adopted" in capsys.readouterr().out and snap(root) == before
+
+
 # ───────────────────────── exit codes, JSON, flags ─────────────────────────
 
 
