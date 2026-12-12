@@ -159,8 +159,12 @@ Restart Claude Code so the commands register, then verify with `/help` (look for
 
 ## 🆕 What's new in {{ rforge.version }}
 
-- **`r:cran-prep --submission-holds`.** An opt-in, read-only check of CRAN's submission rules: a tarball already in an incoming queue, a package published under 48 hours or 30 days ago, a version that does not increase. Advisory only, and it never blocks `ready`. See [commands](commands.md).
-- **CRAN policy watch.** `python3 -m lib._cransubmit policy` compares CRAN's policy page against a saved snapshot and reports when a pinned rule phrase goes missing.
+- **`/rforge:harness:review`.** A read-only audit of an R package's agent harness: hand edits, missing files, drifted Claude and Codex copies, changed contract sentences, with `--expect` and `--eco`. It exits 2 on an incomplete audit. See [commands](commands.md) and the [harness guide](guides/harness.md).
+- **`/rforge:harness:setup`.** The only writer: plans, and with `--write` applies, a harness. Dry run by default; it never overwrites an edited file, a filled slot or an existing config block, and never commits or pushes.
+
+??? note "From 2.27.0"
+    - **`r:cran-prep --submission-holds`.** An opt-in, read-only check of CRAN's submission rules (a queued tarball, the 48-hour and 30-day spacing, a version that does not increase).
+    - **CRAN policy watch.** `python3 -m lib._cransubmit policy` compares CRAN's policy page against a saved snapshot.
 
 ??? note "From 2.26.0"
     - **`/rforge:r:cran-status`.** Reads CRAN's check pages for a package, joins each flavor to its OS and CPU, classifies failures, and diffs against a saved baseline (#160).

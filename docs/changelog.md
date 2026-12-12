@@ -13,6 +13,14 @@ The full changelog lives in the repository:
 
 ---
 
+## 2.28.0 — 2026-12-11
+
+Adds the R package agent harness: `/rforge:harness:review` (a read-only audit) and `/rforge:harness:setup`
+(the only writer, dry run by default), with git calls hardened against repository-configured commands.
+49 commands.
+
+---
+
 ## 2.27.0 — 2026-12-07
 
 Adds an opt-in `r:cran-prep --submission-holds` check of CRAN's submission rules (a tarball already

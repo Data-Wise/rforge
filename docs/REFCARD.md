@@ -90,6 +90,10 @@ The slash commands below are for Claude Code.
 │    /rforge:r:cran-status  CRAN check results per OS/CPU + baseline diff     │
 │    /rforge:r:macbuilder   Upload to macOS builder after confirm — async     │
 │                                                                             │
+│  AGENT HARNESS                                                              │
+│    /rforge:harness:review Read-only audit of the agent harness (--eco)      │
+│    /rforge:harness:setup  Plan or write harness files (dry run by default)  │
+│                                                                             │
 │  CRAN-INCOMING STRICT (v2.3.0)                                              │
 │    r:check --strict       Both Suggests-withholding flavor passes           │
 │    r:check --incoming     + opt-in CRAN-incoming _R_CHECK_* bundle          │
@@ -252,7 +256,7 @@ From inside Claude Code:
 /plugin install rforge
 ```
 
-Update later with `/plugin update rforge`. Works on macOS, Linux, Windows.
+Update later with `/plugin update rforge`, or `claude plugin update rforge` in a terminal (restart to apply). Works on macOS, Linux, Windows.
 
 **Homebrew (macOS):**
 

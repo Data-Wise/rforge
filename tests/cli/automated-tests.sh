@@ -121,6 +121,7 @@ PUBLIC_MODULES=(
     lib.docaudit
     lib.announce
     lib.cranstatus
+    lib.harness
 )
 
 for mod in "${PUBLIC_MODULES[@]}"; do

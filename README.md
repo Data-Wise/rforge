@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/github/license/Data-Wise/rforge?color=green)](https://github.com/Data-Wise/rforge/blob/main/LICENSE)
 [![CI](https://github.com/Data-Wise/rforge/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Data-Wise/rforge/actions/workflows/ci.yml)
 
-**R package ecosystem orchestrator for Claude Code — 47 commands, R-aware hooks, validation skills.**
+**R package ecosystem orchestrator for Claude Code — 49 commands, R-aware hooks, validation skills.**
 
 Self-contained R package analysis for Claude Code. As of v1.3.0 the plugin is fully self-sufficient — pure-Python `lib/` modules handle discovery, dependencies, status, and init. No MCP server required.
 
@@ -22,6 +22,11 @@ adapter release or a port of the Claude command catalog and hooks.
 
 Start with the [Codex installation and checks guide](docs/guides/codex-checks.md). Claude
 marketplace and Homebrew installation below do not install these Codex skills.
+
+## What's new in v2.28.0
+
+- **`/rforge:harness:review`.** A read-only audit of an R package's agent harness (the `.claude/` and `.agents/` skills and agents, the `CLAUDE.md`/`AGENTS.md` pointer region and the `harness:` block). It tells a legacy hand-written harness from a generated one, reports hand edits, missing files, drifted Claude and Codex copies and changed contract sentences, and exits 2 on an incomplete audit. `--expect` and `--eco` are available.
+- **`/rforge:harness:setup`.** The only writer: plans, and with `--write` applies, a harness for a new or existing package. Dry run by default; it never overwrites an edited file, a filled slot or an existing config block, and never commits or pushes. Git calls are hardened against repository-configured commands.
 
 ## What's new in v2.27.0
 
@@ -181,7 +186,7 @@ From inside Claude Code:
 The marketplace install reads `.claude-plugin/marketplace.json` from the
 repository, fetches the plugin into `~/.claude/plugins/rforge`, and wires
 it up automatically. Works on macOS, Linux, and Windows. Update later with
-`/plugin update rforge`.
+`/plugin update rforge`, or `claude plugin update rforge` in a terminal (restart to apply).
 
 #### Option 2: Homebrew (macOS)
 
@@ -454,7 +459,7 @@ Plugin settings in `plugin.json`:
 ```
 ~/.claude/plugins/rforge/
 ├── .claude-plugin/
-│   ├── plugin.json          # Plugin manifest (v2.21.0)
+│   ├── plugin.json          # Plugin manifest (v2.28.0)
 │   ├── marketplace.json     # Marketplace install metadata
 │   ├── config.json          # User-tunable options (CRAN mirror, etc.)
 │   ├── hooks/
@@ -462,7 +467,7 @@ Plugin settings in `plugin.json`:
 │   └── skills/
 │       └── validation/
 │           └── description-sync.md  # DESCRIPTION ↔ NEWS.md drift check
-├── commands/                # 45 slash commands (/rforge:*)
+├── commands/                # Slash commands (/rforge:*); count in the plugin manifest
 ├── agents/
 │   └── orchestrator.md      # Pattern recognition + delegation
 ├── lib/                     # Pure-Python analysis modules
@@ -472,7 +477,8 @@ Plugin settings in `plugin.json`:
 │   ├── init.py              # ~/.rforge/context.json initializer
 │   ├── rcmd.py              # R dev-cycle + quality + CRAN-submission engines (v2.7.0)
 │   ├── cranlint.py          # CRAN-incoming linter — DESCRIPTION + build-hygiene (v2.3.0)
-│   └── formatters.py        # Output formatting helpers
+│   ├── formatters.py        # Output formatting helpers
+│   └── ...                  # more modules: see docs/lib-modules.md
 └── docs/                    # User-facing docs
 ```
 
@@ -497,6 +503,6 @@ MIT
 
 ---
 
-**Version:** 2.27.0
+**Version:** 2.28.0
 **Status:** Active development
 **Compatibility:** Claude Code 0.1.0+
