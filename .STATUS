@@ -1,4 +1,10 @@
-# v2.28.0 prepared — 2026-12-11 (release to main pending)
+# v2.28.0 released — 2026-12-11
+# Prep PR #207 (983dd61), release PR #208 (dev to main) merge 7f5ac02, tag v2.28.0, GitHub release, 49 commands. Main CI (incl. a2-release
+# on ubuntu-24.04 and macos-15) and Deploy Documentation green on 7f5ac02. Tap PR Data-Wise/homebrew-tap#262 merged, squash 5774688
+# (formula url/sha256 0cb91c9f…, 49 commands; generate.py rforge --diff IDENTICAL, ruby -c OK, tap CI green). On #208 Python 3.12
+# failed once on the wall-clock test_guardian heartbeat-cadence test (slow-runner flake class) and passed on rerun.
+# Not verified: brew audit, brew upgrade rforge (user).
+# Harness detail:
 # Harness: `/rforge:harness:review` (PR #202, squash 7abd842) and `/rforge:harness:setup` (PR #206, squash 1bbeb26), 49 commands.
 # Gates before merge of #206: harness tests 544 passed, test-all 47/47, A2-first pytest 4214 passed / 10 skipped, hosted CI green incl.
 # Python 3.15. Not verified: real Claude Code or Codex loading rendered files, setup on a real package outside fixtures, a second
