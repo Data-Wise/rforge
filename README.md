@@ -23,6 +23,11 @@ adapter release or a port of the Claude command catalog and hooks.
 Start with the [Codex installation and checks guide](docs/guides/codex-checks.md). Claude
 marketplace and Homebrew installation below do not install these Codex skills.
 
+## What's new in v2.28.0
+
+- **`/rforge:harness:review`.** A read-only audit of an R package's agent harness (the `.claude/` and `.agents/` skills and agents, the `CLAUDE.md`/`AGENTS.md` pointer region and the `harness:` block). It tells a legacy hand-written harness from a generated one, reports hand edits, missing files, drifted Claude and Codex copies and changed contract sentences, and exits 2 on an incomplete audit. `--expect` and `--eco` are available.
+- **`/rforge:harness:setup`.** The only writer: plans, and with `--write` applies, a harness for a new or existing package. Dry run by default; it never overwrites an edited file, a filled slot or an existing config block, and never commits or pushes. Git calls are hardened against repository-configured commands.
+
 ## What's new in v2.27.0
 
 - **`r:cran-prep --submission-holds`.** An opt-in, read-only check of CRAN's submission rules: a tarball already in an incoming queue, a package published under 48 hours or 30 days ago, a version that does not increase. Advisory only, and it never blocks `ready`. The 1-2 month spacing is CRAN's guidance, not a block.
@@ -454,7 +459,7 @@ Plugin settings in `plugin.json`:
 ```
 ~/.claude/plugins/rforge/
 ├── .claude-plugin/
-│   ├── plugin.json          # Plugin manifest (v2.27.0)
+│   ├── plugin.json          # Plugin manifest (v2.28.0)
 │   ├── marketplace.json     # Marketplace install metadata
 │   ├── config.json          # User-tunable options (CRAN mirror, etc.)
 │   ├── hooks/
@@ -498,6 +503,6 @@ MIT
 
 ---
 
-**Version:** 2.27.0
+**Version:** 2.28.0
 **Status:** Active development
 **Compatibility:** Claude Code 0.1.0+

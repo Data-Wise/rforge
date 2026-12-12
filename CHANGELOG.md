@@ -7,7 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [Unreleased]
+## [2.28.0] - 2026-12-11
+
+Adds the R package agent harness: `/rforge:harness:review` (read-only audit) and `/rforge:harness:setup` (the only writer, dry run by default) over the new public module `lib/harness.py`, with git calls hardened against repository-configured commands. 49 commands.
 
 ### Added
 

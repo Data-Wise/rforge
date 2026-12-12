@@ -57,9 +57,9 @@ extra_css:
 # scripts/version_sync.py — do not hand-edit version/prev_version/release_date.
 extra:
   rforge:
-    version: "2.27.0"
-    prev_version: "2.26.0"
-    release_date: "2026-12-07"
+    version: "2.28.0"
+    prev_version: "2.27.0"
+    release_date: "2026-12-11"
     command_count: 49
 
 plugins:
