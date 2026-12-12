@@ -1855,6 +1855,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#agent-harness" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Agent harness
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#s7-review" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2396,6 +2407,34 @@
     
   
     Docs audit (docs:check)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/harness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent harness (harness:review, harness:setup)
   
 
     
@@ -3018,6 +3057,34 @@
     
   
     cranstatus
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/harness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    harness
   
 
     
@@ -3676,6 +3743,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#agent-harness" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Agent harness
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#s7-review" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4063,6 +4141,25 @@
 <tr>
 <td><code>/rforge:r:cran-status</code></td>
 <td>Read CRAN's check results per OS and CPU; diff against a saved baseline</td>
+</tr>
+</tbody>
+</table>
+<h2 id="agent-harness">Agent harness<a class="headerlink" href="#agent-harness" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/rforge:harness:review</code></td>
+<td>Read-only audit of the package's agent harness (<code>--eco</code> for every package)</td>
+</tr>
+<tr>
+<td><code>/rforge:harness:setup</code></td>
+<td>Plan (dry run) or write the harness files; never overwrites an edited file</td>
 </tr>
 </tbody>
 </table>

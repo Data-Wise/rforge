@@ -537,10 +537,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#whats-new-in-2270" class="md-nav__link">
+  <a href="#whats-new-in-2280" class="md-nav__link">
     <span class="md-ellipsis">
       
-        🆕 What's new in 2.27.0
+        🆕 What's new in 2.28.0
       
     </span>
   </a>
@@ -2393,6 +2393,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="guides/harness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent harness (harness:review, harness:setup)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -3002,6 +3030,34 @@
     
   
     cranstatus
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="reference/harness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    harness
   
 
     
@@ -3666,10 +3722,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#whats-new-in-2270" class="md-nav__link">
+  <a href="#whats-new-in-2280" class="md-nav__link">
     <span class="md-ellipsis">
       
-        🆕 What's new in 2.27.0
+        🆕 What's new in 2.28.0
       
     </span>
   </a>
@@ -3757,12 +3813,12 @@
 <p><a href="https://github.com/Data-Wise/rforge/releases"><img alt="Version" src="https://img.shields.io/github/package-json/v/Data-Wise/rforge?label=version&amp;color=blue" /></a>
 <a href="https://github.com/Data-Wise/rforge/blob/main/LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/Data-Wise/rforge?color=green" /></a>
 <a href="https://github.com/Data-Wise/rforge/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Data-Wise/rforge/actions/workflows/ci.yml/badge.svg?branch=main" /></a></p>
-<p><strong>R package ecosystem orchestrator for Claude Code — 47 commands, R-aware hooks, validation skills.</strong></p>
+<p><strong>R package ecosystem orchestrator for Claude Code — 49 commands, R-aware hooks, validation skills.</strong></p>
 <p>⏱️ <strong>5 minutes</strong> • 🟢 Beginner • ✓ 3 steps (install, restart, first command)</p>
 <div class="admonition tip">
 <p class="admonition-title">TL;DR (30 seconds)</p>
 <ul>
-<li><strong>What:</strong> R package <em>ecosystem</em> analysis from inside Claude Code. 47 slash commands.</li>
+<li><strong>What:</strong> R package <em>ecosystem</em> analysis from inside Claude Code. 49 slash commands.</li>
 <li><strong>Why:</strong> Fast feedback on multi-package R repos: discovery, dependencies, change impact, CRAN cascade planning.</li>
 <li><strong>How:</strong> <code>/plugin install rforge</code> (or <code>brew install data-wise/tap/rforge</code>), then <code>/rforge:analyze "&lt;what changed&gt;"</code>.</li>
 <li><strong>Next:</strong> pick a card in <a href="#what-do-you-want-to-do">What do you want to do?</a> or follow the <a href="quickstart/">Quick Start</a>.</li>
@@ -3824,9 +3880,9 @@
     H -- "no" --&gt; J{"Deep dive / release prep?"}
     J -- "yes" --&gt; K["/rforge:thorough"]
     J -- "no" --&gt; L["Browse the Reference Card"]</code></pre>
-<p>Not sure yet? Start with <code>/rforge:quick</code>, then see the <a href="REFCARD/">Reference Card</a> for all 47 commands.</p>
+<p>Not sure yet? Start with <code>/rforge:quick</code>, then see the <a href="REFCARD/">Reference Card</a> for all 49 commands.</p>
 <h2 id="what-youll-run-daily">⚡ What you'll run daily<a class="headerlink" href="#what-youll-run-daily" title="Permanent link">&para;</a></h2>
-<p>Most work runs through these four; the rest of the 47 commands are specialized.</p>
+<p>Most work runs through these four; the rest of the 49 commands are specialized.</p>
 <div class="grid cards">
 <ul>
 <li>
@@ -3908,11 +3964,18 @@ wraps the standard R toolchain; it doesn't replace it.</p>
 <p class="admonition-title">Migrating from v1.2.x?</p>
 <p>If <code>~/.claude/settings.json</code> still has an <code>mcpServers.rforge</code> entry, it's no longer needed; remove it. See the <a href="migration/rforge-mcp-deprecation/">migration guide</a>.</p>
 </div>
-<h2 id="whats-new-in-2270">🆕 What's new in 2.27.0<a class="headerlink" href="#whats-new-in-2270" title="Permanent link">&para;</a></h2>
+<h2 id="whats-new-in-2280">🆕 What's new in 2.28.0<a class="headerlink" href="#whats-new-in-2280" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong><code>r:cran-prep --submission-holds</code>.</strong> An opt-in, read-only check of CRAN's submission rules: a tarball already in an incoming queue, a package published under 48 hours or 30 days ago, a version that does not increase. Advisory only, and it never blocks <code>ready</code>. See <a href="commands/">commands</a>.</li>
-<li><strong>CRAN policy watch.</strong> <code>python3 -m lib._cransubmit policy</code> compares CRAN's policy page against a saved snapshot and reports when a pinned rule phrase goes missing.</li>
+<li><strong><code>/rforge:harness:review</code>.</strong> A read-only audit of an R package's agent harness: hand edits, missing files, drifted Claude and Codex copies, changed contract sentences, with <code>--expect</code> and <code>--eco</code>. It exits 2 on an incomplete audit. See <a href="commands/">commands</a> and the <a href="guides/harness/">harness guide</a>.</li>
+<li><strong><code>/rforge:harness:setup</code>.</strong> The only writer: plans, and with <code>--write</code> applies, a harness. Dry run by default; it never overwrites an edited file, a filled slot or an existing config block, and never commits or pushes.</li>
 </ul>
+<details class="note">
+<summary>From 2.27.0</summary>
+<ul>
+<li><strong><code>r:cran-prep --submission-holds</code>.</strong> An opt-in, read-only check of CRAN's submission rules (a queued tarball, the 48-hour and 30-day spacing, a version that does not increase).</li>
+<li><strong>CRAN policy watch.</strong> <code>python3 -m lib._cransubmit policy</code> compares CRAN's policy page against a saved snapshot.</li>
+</ul>
+</details>
 <details class="note">
 <summary>From 2.26.0</summary>
 <ul>
@@ -4026,7 +4089,7 @@ marketplace and Homebrew installation above do not install these Codex skills.</
 </details>
 <h2 id="more-documentation">📚 More documentation<a class="headerlink" href="#more-documentation" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong><a href="REFCARD/">Reference Card</a></strong> — all 47 commands on one page</li>
+<li><strong><a href="REFCARD/">Reference Card</a></strong> — all 49 commands on one page</li>
 <li><strong><a href="command-cards/">Quick-Reference Cards</a></strong> — commands grouped by purpose</li>
 <li><strong><a href="commands/">Commands</a></strong> — full per-command reference</li>
 <li><strong><a href="tutorials/ecosystem-orchestration/">Ecosystem orchestration</a></strong> — managing several packages at once</li>

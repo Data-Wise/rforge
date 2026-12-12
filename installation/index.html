@@ -2439,6 +2439,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/harness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent harness (harness:review, harness:setup)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -3048,6 +3076,34 @@
     
   
     cranstatus
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/harness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    harness
   
 
     
@@ -3902,7 +3958,7 @@ The Claude methods below do not install the native Codex skills.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>/plugin marketplace add Data-Wise/rforge
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>/plugin install rforge
 </span></code></pre></div>
-<p>Works on macOS, Linux, and Windows. Updates with <code>/plugin update rforge</code>.</p>
+<p>Works on macOS, Linux, and Windows. Updates with <code>/plugin update rforge</code>, or <code>claude plugin update rforge</code> in a terminal (restart Claude Code to apply).</p>
 <h3 id="homebrew-macos-recommended-for-cli-users">Homebrew (macOS, recommended for CLI users)<a class="headerlink" href="#homebrew-macos-recommended-for-cli-users" title="Permanent link">&para;</a></h3>
 <div class="language-zsh highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>brew<span class="w"> </span>install<span class="w"> </span>data-wise/tap/rforge
 </span></code></pre></div>
@@ -3918,7 +3974,7 @@ The Claude methods below do not install the native Codex skills.</p>
 <p>After any method, confirm Claude Code sees the plugin:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>/help
 </span></code></pre></div>
-<p>Expected: 47 commands prefixed <code>/rforge:</code> appear in the listing. If they
+<p>Expected: 49 commands prefixed <code>/rforge:</code> appear in the listing. If they
 don't, restart Claude Code and try again.</p>
 <p>A quicker confirmation from the shell:</p>
 <div class="language-zsh highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>ls<span class="w"> </span>~/.claude/plugins/rforge/commands/
@@ -3977,7 +4033,7 @@ for fixes to common install errors (plugin not loading, symlink permission
 issues on macOS).</p>
 <h2 id="what-you-get">What you get<a class="headerlink" href="#what-you-get" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>47 slash commands</strong> for R-package ecosystem analysis (see <a href="../REFCARD/">REFCARD</a>)</li>
+<li><strong>49 slash commands</strong> for R-package ecosystem analysis (see <a href="../REFCARD/">REFCARD</a>)</li>
 <li><strong>Pure-Python <code>lib/</code> modules</strong> invokable as <code>python3 -m lib.&lt;mod&gt;</code> (see <a href="../lib-modules/">Lib Modules</a>)</li>
 <li><strong>R-aware <code>PreToolUse</code> hook</strong> that protects roxygen-generated files</li>
 <li><strong>Validation skills</strong> for pre-CRAN release checks (see <a href="../hooks-and-skills/">Hooks &amp; Skills</a>)</li>
