@@ -66,8 +66,9 @@ def render_cran_comments(package: 'str', version: 'str', check_env: 'dict', revd
 Generate cran-comments.md body from check and revdep envelopes.
 
 Produces the two standard CRAN submission sections: R CMD check results
-(with NOTE classification tags) and reverse dependencies. Pass
-revdep_env=None when no revdep check was run (package has no dependents).
+(with NOTE classification tags) and reverse dependencies.
+revdep_env=None means the check was skipped. Report only observed
+results. A missing result cannot establish a pass or a notification.
 
 ### `run()`
 

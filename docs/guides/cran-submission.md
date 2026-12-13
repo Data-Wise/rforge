@@ -89,7 +89,8 @@ slow. If `revdepcheck` is not installed it reports 🟡 plus an install hint.
 
 **Output / status:** `🟢 none broken` / `🟡 new problems` / `🔴 broken downstream`, with
 `revdep.broken` and `revdep.new_problems` counts; broken packages point you at
-`revdep/problems.md`. Inside `cran-prep`, broken downstream is a **blocker**.
+`revdep/problems.md`. The `revdep.failures` list identifies packages whose checks
+could not finish. Broken packages and execution errors prevent a `ready` verdict.
 
 ## `r:goodpractice` — advisory best-practice bundle
 
@@ -280,6 +281,13 @@ LaTeX is available.
 The result table is one row per stage with its status dot; `🔴 blocked` lists the blockers,
 `--multi-platform` adds a "Dispatched (async)" section, and the footer reports
 `cran-comments.md`'s path.
+
+Read the reverse-dependency section of `cran-comments.md` before submission.
+With `--no-revdep`, it says the checks were not run. A missing engine, a failed
+check or an unavailable summary leaves results incomplete, even if an optional
+engine warning allows `ready`. Resolve the problem and rerun the check.
+If the report names broken packages, contact their maintainers separately.
+Rforge does not send notifications.
 
 ### Strict passes and Tier 4
 

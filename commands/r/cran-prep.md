@@ -73,6 +73,11 @@ By default the gate runs (in order):
 | `submission-holds` | **opt-in (`--submission-holds`), network** — reads CRAN's public pages for your package: in an incoming queue, published under 48 hours or 30 days ago, version not above CRAN's | **no — advisory** |
 | `revdep` | reverse-dependency check (skip with `--no-revdep`) | yes |
 
+When reporting `cran-comments.md`, preserve the reverse-dependency result.
+`--no-revdep` means the check was skipped. Missing or failed checks are incomplete.
+List broken packages and leave maintainer contact to the user. Never infer that
+there are no dependents or that anyone has been notified.
+
 Also runs by default: **Tier 1b** — verify the PDF reference manual builds; `warn` (never
 block) if no LaTeX is available.
 

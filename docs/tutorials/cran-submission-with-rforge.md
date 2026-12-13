@@ -102,6 +102,7 @@ A **blocked** (🔴) verdict means there are hard errors — CRAN will reject th
 | `check: ERROR` | Code errors surfaced by `--as-cran` | Read the check output, fix code |
 | `test: failures` | Tests broken | `r:test` for details, fix test/code |
 | `document: error` | Roxygen parsing error | `r:document` for details |
+| `revdep: incomplete` | A comparison could not finish | Inspect the log and rerun before claiming success |
 | `revdep: broken` | Downstream packages break | Contact maintainers; document in `cran-comments.md` |
 
 **Common warns (review but not always blockers):**

@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `/rforge:r:cran-prep` distinguishes skipped and incomplete reverse-dependency checks in `cran-comments.md`. It lists broken packages without claiming that maintainers were notified (#165).
 - `/rforge:status` reads explicit progress from `.STATUS` files. Historical percentages and coverage figures no longer inflate package progress.
 
 ## [2.30.0] - 2026-12-16

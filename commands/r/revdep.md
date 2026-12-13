@@ -26,12 +26,14 @@ python3 -m lib.rcmd --kind revdep --path "<path>"
 ## Output Format
 ```markdown
 ## Reverse Dependencies: {package} v{version}
-### Status: {🟢 none broken / 🟡 new problems / 🔴 broken downstream}
+### Status: {🟢 none broken / 🟡 new problems / 🔴 broken downstream or incomplete check}
 - Broken: {revdep.broken}
 - New problems: {revdep.new_problems}
+- Failed checks: {revdep.failures}
+{If the engine fails or results are missing, report incomplete and request a rerun.}
 {If broken/problems: list each; point at revdep/problems.md}
 ### Recommended Actions
-{Contact affected maintainers ≥2 weeks ahead; note in submission. Or "clean ✅"}
+{Contact affected maintainers ≥2 weeks ahead; note in submission. Only report clean for an ok result with no failures.}
 ```
 
 ## Related Commands

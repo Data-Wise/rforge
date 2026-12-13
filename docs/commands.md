@@ -1518,7 +1518,7 @@ Reverse-dependency check against CRAN downstream packages via `revdepcheck`.
 **Executes:**
 
 - Runs `revdepcheck::revdep_check()` — a hard CRAN obligation for API-changing updates
-- Reports broken downstream packages and new problems
+- Reports broken downstream packages, new problems and incomplete checks separately
 - `revdepcheck` is optional — if missing, reports 🟡 with install hint
 - Note: can be slow (builds downstream packages)
 
@@ -1660,7 +1660,7 @@ Per-package CRAN-readiness gate — runs the full pre-submission sequence and ge
 | `--incoming` | optional | Also run the opt-in CRAN-incoming `_R_CHECK_*` pass (default: false) |
 | `--goodpractice` | optional | Also run the advisory goodpractice bundle (default: false) |
 | `--multi-platform` | optional | Dispatch win-builder + R-hub async checks (default: false) |
-| `--no-revdep` | optional | Skip the reverse-dependency check (default: false) |
+| `--no-revdep` | optional | Record the reverse-dependency check as not run in `cran-comments.md` (default: false) |
 | `--no-cran-tests` | optional | Skip the advisory CRAN-mode test report, which runs the package tests once more (default: false) |
 | `--submission-holds` | optional | Add the opt-in network check of CRAN's submission holds: incoming queue, settle time, spacing, version increase (default: false) |
 
