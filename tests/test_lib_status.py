@@ -213,11 +213,19 @@ def test_parse_status_file_empty_returns_default_summary():
     assert summary.last_updated is None
 
 
-def test_status_file_max_progress():
-    """When multiple `\\d+%` appear, the parser keeps the largest."""
-    content = "Random progress: 10%, 75%, then 33% later"
-    summary = parse_status_file(content)
-    assert summary.progress == 75
+@pytest.mark.parametrize(
+    ("content", "expected"),
+    [
+        ("project: rforge\nstatus: Active\n\n# History\nPrevious release 100%", None),
+        ("status: active\n\n📊 100%", None),
+        ("status: active\nprogress: 0\n\nCoverage 100%", 0),
+        ("Random progress: 10%, 75%, then 33% later", None),
+        ("🎯 CURRENT STATUS\nCoverage 100%\n\n📊 PROGRESS\n30%\n📊 95%", 30),
+        ("📊 42%\n\n✅ JUST COMPLETED\nCoverage 100%", 42),
+    ],
+)
+def test_progress_uses_only_current_declaration(content, expected):
+    assert parse_status_file(content).progress == expected
 
 
 # ───────────────────────── calculate_health_score ─────────────────────────

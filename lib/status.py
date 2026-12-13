@@ -140,7 +140,10 @@ class EcosystemStatus:
 _FOCUS_RE = re.compile(
     r"🎯 CURRENT STATUS\n(.+?)(?=\n[─━═]|\n\n📊|\n\n✅|$)", re.DOTALL
 )
-_PROGRESS_RE = re.compile(r"(\d+)%")
+_EMOJI_PROGRESS_RE = re.compile(
+    r"^[ \t]*📊[ \t]*(?:PROGRESS[ \t]*:?[ \t]*)?(?:\r?\n[ \t]*)?(\d{1,3})[ \t]*%",
+    re.MULTILINE | re.IGNORECASE,
+)
 _PHASE_RE = re.compile(r"Phase\s+([^\n:]+):", re.IGNORECASE)
 _COMPLETED_RE = re.compile(
     r"✅ JUST COMPLETED[^\n]*\n([\s\S]*?)(?=\n[─━═]|\n\n📋|\n\n🎯|$)"
@@ -246,10 +249,9 @@ def parse_status_file(content: str) -> StatusFileSummary:
     read from that block; everything else is read from emoji section anchors
     (🎯, 📊, ✅, 📋, ⏰). Order is not significant, and a field the active
     dialect does not supply falls back to the other one rather than staying
-    unset -- hybrid files (frontmatter plus emoji sections) parse fully. The
-    one exception is `phase`: frontmatter files take it only from a `phase:`
-    key, never from a `Phase X:` line in the prose, which in that dialect is
-    history. Missing fields stay None.
+    unset, except for phase and progress. Frontmatter files take those only
+    from their respective keys. Emoji files use the first explicit 📊 percentage
+    (inline or on the following line). Missing fields stay None.
     """
     summary = StatusFileSummary()
     in_frontmatter = _apply_frontmatter(summary, content)
@@ -257,13 +259,8 @@ def parse_status_file(content: str) -> StatusFileSummary:
     if summary.current_focus is None and (m := _FOCUS_RE.search(content)):
         summary.current_focus = m.group(1).strip()
 
-    # Only scan the prose for `N%` when frontmatter gave no `progress:`. Status
-    # prose routinely quotes unrelated percentages (coverage, error rates), and
-    # max() over those is meaningless as a progress figure.
-    if summary.progress is None:
-        percentages = [int(m.group(1)) for m in _PROGRESS_RE.finditer(content)]
-        if percentages:
-            summary.progress = max(percentages)
+    if not in_frontmatter and (m := _EMOJI_PROGRESS_RE.search(content)):
+        summary.progress = int(m.group(1))
 
     # Frontmatter files take `phase:` only from the block. Their prose is a
     # running history, so the first `Phase X:` in it is an old note (rforge's

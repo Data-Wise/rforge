@@ -25,6 +25,10 @@ Runs the in-plugin status module to summarize:
 - Per-package state (.STATUS, recent activity, basic health signals)
 - Ecosystem-level rollup
 
+For a package with a `.STATUS` file, missing progress appears as `--` in text and
+`null` in JSON. Set `progress: 42` in the opening key-value block or use
+`📊 42%` in the emoji format. Percentages in release notes do not count.
+
 ## Usage
 
 Invoke the status script via Bash. Default path is the current directory.
@@ -43,8 +47,8 @@ python3 -m lib.status --path . --format json
 The same logic is importable as a Python API:
 
 ```python
-from lib.status import build_status
-result = build_status(".")
+from lib.status import aggregate_status
+result = aggregate_status(".")
 print(result)
 ```
 

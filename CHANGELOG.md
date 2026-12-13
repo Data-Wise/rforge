@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `/rforge:status` reads explicit progress from `.STATUS` files. Historical percentages and coverage figures no longer inflate package progress.
+
 ## [2.30.0] - 2026-12-16
 
 A minor release: a new `numerics` preset for `/rforge:r:rhub`, a precedence fix for
