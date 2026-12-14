@@ -493,20 +493,17 @@ def _dashboard_lines(lines):
     fence = ""
     for raw in lines:
         line = raw.rstrip("\r\n")
-        stripped = line.strip()
-        if stripped in ("## Quick Links", "### GitHub Actions"):
-            line = line.rstrip(" \t")
+        # Markdown permits up to three leading spaces on fences and headings.
+        content = re.sub(r"^ {1,3}", "", line).rstrip(" \t")
+        heading = content in ("## Quick Links", "### GitHub Actions")
         if fence:
-            if len(stripped) >= len(fence) and not stripped.strip(fence[0]):
+            if len(content) >= len(fence) and not content.strip(fence[0]):
                 fence = ""
-            elif stripped.startswith(("<!-- rforge:badges", "| Package | Lifecycle |")) or stripped in (
-                "## Quick Links",
-                "### GitHub Actions",
-            ):
+            elif heading or content.startswith(("<!-- rforge:badges", "| Package | Lifecycle |")):
                 raise ValueError("Review dashboard content inside a code fence")
-        elif opening := re.match(r"`{3,}|~{3,}", stripped):
+        elif opening := re.match(r"`{3,}|~{3,}", content):
             fence = opening[0]
-        yield line
+        yield content if heading else line
 
 
 def _table_rows(table):
@@ -528,7 +525,7 @@ def _table_rows(table):
             raise ValueError("Review unfamiliar dashboard rows before migration")
         if table[0] == _LEGACY:
             package, *cells = (cell.strip() for cell in row.split("|")[1:-1])
-            if not re.fullmatch(r"\[[\w.]+\]\(\S+\)", package) or any(
+            if not re.fullmatch(r"\[[\w.]+\]\([^\s()]+\)", package) or any(
                 cell not in {"-", "—"} and not _BADGE.fullmatch(cell) for cell in cells
             ):
                 raise ValueError("Review handwritten content in the legacy dashboard")

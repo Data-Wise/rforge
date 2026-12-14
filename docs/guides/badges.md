@@ -66,8 +66,9 @@ shows branch checks and coverage. Both repeat the package names.
 
 Migration stops for an unfamiliar table header, handwritten notes in a
 legacy row, or dashboard markers and tables in fenced examples. Move notes
-outside the table before retrying. Trailing spaces on Quick Links and GitHub
-Actions headings are preserved.
+outside the table before retrying, including links next to package names.
+Sync preserves up to three leading spaces and any trailing spaces on the
+Quick Links and GitHub Actions headings.
 
 Keep notes outside `<!-- rforge:badges start -->` and `<!-- rforge:badges end -->`.
 Sync also updates the package workflow bullets under **Quick Links → GitHub

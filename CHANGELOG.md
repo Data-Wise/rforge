@@ -30,8 +30,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Dashboard migration rejects unfamiliar columns, annotated legacy rows and
-  fenced dashboard examples. Trailing spaces on Quick Links and GitHub Actions
-  headings no longer cause duplicate links or block sync.
+  fenced dashboard examples. It detects adjacent links in legacy package cells,
+  respects Markdown fence indentation and preserves leading and trailing
+  spaces on Quick Links and GitHub Actions headings.
 
 ## [2.28.0] - 2026-12-11
 
