@@ -33,7 +33,8 @@ Sync collects adjacent recognized badges into the managed block, preserves
 custom badges and removes repository status and manual R-hub badges from
 the package header. Before removing a repository status you want to keep,
 verify it appears in the managed dashboard. Resolve duplicate or conflicting
-badges before applying changes.
+badges before applying changes. Put handwritten links on separate lines
+from badges. Sync skips fenced and indented README code examples.
 
 !!! warning "When edits are blocked"
     Use a feature branch with a clean, tracked README at the Git root.

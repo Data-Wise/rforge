@@ -360,3 +360,37 @@ def test_no_duplicate_generated_block(tmp_path):
     src.write_text("# missingmed\n\n## Status\n" + src.read_text())
     with pytest.raises(ValueError, match="markers"):
         badges.audit(tmp_path, sync=True)
+
+
+def test_status_badge_followed_by_link_is_ambiguous(tmp_path):
+    path = pilot(tmp_path)
+    inserted = (
+        "[![Repo Status](https://www.repostatus.org/badges/latest/wip.svg)]"
+        "(https://www.repostatus.org/#wip)[Notes](https://example.org/notes)\n"
+    )
+    end = "<!-- badges: end -->"
+    path.write_text(path.read_text().replace(end, inserted + end))
+    with pytest.raises(ValueError, match="ambiguous"):
+        badges.audit(tmp_path, sync=True)
+
+
+@pytest.mark.parametrize("indent", [False, True], ids=["long-fence", "indented"])
+def test_preserve_example_before_real_markers(tmp_path, indent):
+    path = pilot(tmp_path)
+    header, block = path.read_text().split("\n\n", 1)
+    sample = block.split("\n## About")[0]
+    if indent:
+        example = "".join("    " + line for line in sample.splitlines(True))
+    else:
+        example = "````markdown\n```\n" + sample + "````\n"
+    path.write_text(header + "\n\n" + example + "\n" + block)
+    proposed = badges.audit(tmp_path, sync=True)["proposed"]
+    assert example in proposed
+    assert proposed.count("badge.svg?branch=main") == 1
+
+
+def test_no_marker_insertion_at_example_title(tmp_path):
+    path = pilot(tmp_path)
+    path.write_text("```markdown\n# Example\n```\n")
+    with pytest.raises(ValueError, match="ambiguous"):
+        badges.audit(tmp_path, sync=True)

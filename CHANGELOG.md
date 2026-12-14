@@ -29,6 +29,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- README sync rejects badges joined to handwritten links and skips fenced
+  and indented code examples when locating badges and the package title.
+
 - Dashboard migration rejects unfamiliar columns, annotated legacy rows and
   fenced dashboard examples. It rejects partial tables and nested links,
   recognizes standalone marker lines, protects links next to badges,

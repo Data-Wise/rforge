@@ -15,7 +15,7 @@ from . import _cranio, cranstatus, discovery, harness, runiverse
 
 _START = "<!-- badges: start -->"
 _END = "<!-- badges: end -->"
-_BADGE = re.compile(r"\[!\[([^\]]*)\]\((\S+?)\)\]\((\S+?)\)")
+_BADGE = re.compile(r"\[!\[([^\]]*)\]\(([^\s\[\]]+?)\)\]\(([^\s\[\]]+?)\)")
 _GENERATED = re.compile(r"README\.md\s+(?:is )?generated from (README\.(?:qmd|Rmd))", re.IGNORECASE)
 
 
@@ -136,19 +136,29 @@ _ACTION = re.compile(
 _HUB = re.compile(r"https://(?:www\.)?repostatus\.org/|https://badges\.rhub\.io/")
 
 
+def _markdown_lines(lines):
+    """Yield original text, content with up to three spaces removed, and fence membership."""
+    fence = ""
+    for raw in lines:
+        line = raw.rstrip("\r\n")
+        content = re.sub(r"^ {1,3}", "", line).rstrip(" \t")
+        if fence:
+            if len(content) >= len(fence) and not content.strip(fence[0]):
+                fence = ""
+            yield line, content, True
+        elif opening := re.fullmatch(r"(`{3,})[^`]*|(~{3,}).*", content):
+            fence = opening[1] or opening[2]
+            yield line, content, True
+        else:
+            yield line, content, False
+
+
 def _layout(text):
     lines = text.splitlines(True)
     starts, ends, rows = [], [], {}
     header = True
-    fence = None
-    for i, line in enumerate(lines):
-        stripped = line.strip()
-        if fence:
-            if stripped == fence:
-                fence = None
-            continue
-        if stripped.startswith(("```", "~~~")):
-            fence = stripped[:3]
+    for i, (line, stripped, fenced) in enumerate(_markdown_lines(lines)):
+        if fenced or stripped.startswith((" ", "\t")):
             continue
         if re.match(r"^#{2,6}\s", stripped):
             header = False
@@ -180,7 +190,11 @@ def _render(lines, start, end, edits, new):
     nl = "\r\n" if any(line.endswith("\r\n") for line in lines) else "\n"
     output = lines.copy()
     if start is None:
-        titles = [i for i, s in enumerate(lines) if s.startswith("# ")]
+        titles = [
+            i
+            for i, (raw, _, fenced) in enumerate(_markdown_lines(lines))
+            if not fenced and raw.startswith("# ")
+        ]
         if len(titles) != 1:
             raise ValueError("ambiguous marker insertion")
         start = titles[0]
@@ -490,20 +504,10 @@ _SEPARATOR = "| --- | --- | --- | --- |"
 
 def _dashboard_lines(lines):
     """Normalize headings for lookup only. Reject editable targets in code examples."""
-    fence = ""
-    for raw in lines:
-        line = raw.rstrip("\r\n")
-        # Markdown permits up to three leading spaces on fences and headings.
-        content = re.sub(r"^ {1,3}", "", line).rstrip(" \t")
+    for line, content, fenced in _markdown_lines(lines):
         heading = content in ("## Quick Links", "### GitHub Actions")
-        if fence:
-            if len(content) >= len(fence) and not content.strip(fence[0]):
-                fence = ""
-            elif heading or content.startswith(("<!-- rforge:badges", "| Package | Lifecycle |")):
-                raise ValueError("Review dashboard content inside a code fence")
-        elif opening := re.fullmatch(r"(`{3,})[^`]*|(~{3,}).*", content):
-            # Only backtick fences forbid backticks in the info string.
-            fence = opening[1] or opening[2]
+        if fenced and (heading or content.startswith(("<!-- rforge:badges", "| Package | Lifecycle |"))):
+            raise ValueError("Review dashboard content inside a code fence")
         yield content if heading else line
 
 

@@ -1,6 +1,6 @@
 # Package badges and the mediationverse dashboard
 
-Approved design · 2026-12-13 · Both phases implemented locally. The seven-package live audit classified all observed signals. Rollout remains on hold.
+Approved design · 2026-12-13 · Both phases implemented locally. The seven-package live audit classified all observed signals. The dashboard and guidance merged into mediationverse dev in PR #56 (a4f0b58). All four post-merge checks passed. The rforge command remains unreleased.
 
 Help maintainers see which claims a README can support and preview safe
 corrections. Accuracy takes priority over badge count or uniform styling.
@@ -13,7 +13,7 @@ corrections. Accuracy takes priority over badge count or uniform styling.
 | `/rforge:badges --eco` | Audit manifest members and the dashboard. |
 | `/rforge:badges --live` | Also verify external evidence for the selected scope. |
 | `/rforge:badges --sync` | Show a proposed README diff. |
-| `/rforge:badges --eco --sync` | Preview the managed dashboard table. |
+| `/rforge:badges --eco --sync` | Preview both dashboard tables and workflow links. |
 
 Append `--write` to a reviewed sync to apply it. Reject `--write` alone.
 Ecosystem sync edits only the dashboard. Run package sync in each selected
@@ -41,10 +41,12 @@ Use existing declarations and conventions. Add no new configuration schema.
   runs with branch HEAD. Report passing, failing, pending, stale when relevant
   changes are uncovered, or unknown when evidence is insufficient. Show manual
   runs with dates. Report disagreements without updating the manifest.
-- Generate one marked table in mediationverse/STATUS.md with package,
-  lifecycle, CRAN version and checks, R-universe, main, dev and coverage.
-  Distinguish absent branches from unavailable results. Preserve all prose
-  outside the table. Keep transient observations out of generated diffs.
+- Generate two tables in one marked region of mediationverse/STATUS.md.
+  Package status covers lifecycle, CRAN version and checks, and R-universe.
+  Development covers production and dev checks and coverage. Distinguish
+  absent branches from unavailable results. Refresh recognized Site build
+  and R-hub history links under Quick Links. Preserve handwritten prose
+  and keep transient observations out of generated diffs.
 
 Report file, line where applicable, severity, evidence and suggested action.
 Incorrect identities, nonexistent targets and false claims are errors.
