@@ -1,4 +1,20 @@
-# v2.28.0 prepared — 2026-12-11 (release to main pending)
+project: rforge
+updated: 2026-12-13
+status: Active
+version: 2.29.0
+last_release: 2026-12-11 v2.28.0 (minor, 49 commands). PR #208 merged into main at 7f5ac02. CI and docs deployment passed. Homebrew tap PR #262 merged at 5774688. https://github.com/Data-Wise/rforge/releases/tag/v2.28.0
+done: PR #210 merged /rforge:badges into dev at 93f9c2f. Post-merge CI passed and the badge-spec branch and worktree were removed. The strict website build passed with 50 commands and 112 documented flags. Both badge phases are complete, including opt-in live checks and read-only harness advice. Dashboard previews use branch-specific PR targets and production push uploads for coverage. Mediationverse PR #56 merged the Package status and Development tables and guidance into dev at a4f0b58 with 36 badges across seven packages and workflow links under Quick Links. All four post-merge checks passed. Migration rejects ambiguous legacy rows, nested links, unfamiliar columns and fenced examples while preserving inline marker text. Sync respects Markdown heading and fence indentation. Verified unchanged dashboard output and an empty second diff with the local manifest. README sync protects adjacent notes and links, skips fenced and indented examples, and recognizes dash-underlined section headings. Sync skips YAML metadata and list fences and refuses ambiguous opening rules or backslashes in badge URLs. Balanced URL parentheses such as pmed() are preserved. Local gates passed 47/47 shell checks and 4,380 Python tests with 10 skips. Verified three isolated pilots including the probmed Quarto render. Released /rforge:harness:review (#202) and /rforge:harness:setup (#206) in v2.28.0. PR #209 recorded the release on dev at e85c986.
+in_progress: Preparing v2.29.0 from dev for main with 50 commands. Release and site deployment pending. Post-release verification remains open. Setup on a real package and loading the generated files in Claude Code and Codex are unverified.
+next: Verify v2.29.0 release PR checks, including A2 on Linux and macOS, before requesting merge approval. Verify harness setup and agent loading on an isolated copy of a real package. The user still needs to confirm brew upgrade rforge and brew audit for v2.28.0.
+follow_up: Track site redirects and output overrides in #123. Optional work includes root-relative link checks in scripts/a2_observations.py (inspect_pages) and a real-package Codex rforge-lint CI parity check.
+
+# v2.28.0 released — 2026-12-11
+# Prep PR #207 (983dd61), release PR #208 (dev to main) merge 7f5ac02, tag v2.28.0, GitHub release, 49 commands. Main CI (incl. a2-release
+# on ubuntu-24.04 and macos-15) and Deploy Documentation green on 7f5ac02. Tap PR Data-Wise/homebrew-tap#262 merged, squash 5774688
+# (formula url/sha256 0cb91c9f…, 49 commands; generate.py rforge --diff IDENTICAL, ruby -c OK, tap CI green). On #208 Python 3.12
+# failed once on the wall-clock test_guardian heartbeat-cadence test (slow-runner flake class) and passed on rerun.
+# Not verified: brew audit, brew upgrade rforge (user).
+# Harness detail:
 # Harness: `/rforge:harness:review` (PR #202, squash 7abd842) and `/rforge:harness:setup` (PR #206, squash 1bbeb26), 49 commands.
 # Gates before merge of #206: harness tests 544 passed, test-all 47/47, A2-first pytest 4214 passed / 10 skipped, hosted CI green incl.
 # Python 3.15. Not verified: real Claude Code or Codex loading rendered files, setup on a real package outside fixtures, a second
@@ -319,27 +335,22 @@
 # durable engine is ~/projects/dev-tools/rforge; pilot worktrees no longer prerequisites.
 # Still pending: fresh-session older/missing-engine handling, variadic-signature coverage.
 
-project: rforge
-updated: 2026-12-11
-status: Active
-in_progress: v2.28.0 release prepared 2026-12-11 (49 commands): the agent harness, `/rforge:harness:review` (PR #202) and `/rforge:harness:setup` (PR #206), with git calls hardened. Next: dev to main release PR, tag, GitHub release, tap sync. Previously: v2.27.0 released 2026-12-08 (PR #199 merge c325015, tag v2.27.0, tap PR #260 merged 0d02415).
-  (1) #84 fix MERGED to dev 2026-10-11 as PR #85 (squash 99b4171; CI 5/5 green). #84 stays
-  open until release (a feature→dev merge does not auto-close it). Follow-up PR #86 MERGED (squash f7036b4): a Codex
-  adversarial review found #85 stopped /rforge:finish adding `version:` to a .STATUS that lacks one; fixed via
-  lib.rstatus.version_overrides. Local worktrees feature-rstatus-version-drift and fix-finish-missing-version can be removed.
-  (2) docs:check content audit, release A1 (v2.21.0): merged to dev via the feature->dev PR (see git log), UNRELEASED.
-  lib.docaudit + /rforge:docs:check rewrite + dev-only replay harness (tests/harness/). SPEC and review record
-  (TRIAGE-docaudit-signature-gate-2026-10-11.md) in archive/specs/; guide docs/guides/docs-audit.md. Seven Codex rounds under
-  the stop rule; unrecognized R binding forms are documented known limitations. test-all 47/47, 44 commands.
-  A2 (--site, --run-examples): MERGED to dev 2026-10-25 as PR #99 (merge commit 08ae163, so evidenced SHA 87525d4 is in history).
-  Acceptance bound to 87525d4: RForge CI run 40151469287 (ubuntu-24.04 + macos-14, each 662/662 passed, 0 skipped, R 4.6.1),
-  observations run 40153274868 (six passed), release aggregate run 40155770154 (verified true, 2 platforms). Limits: the adversarial
-  review is attested (rounds 1-4 reviewed 661f9b5; 87525d4 differs only by the output-limit bound 15s->45s + manifest hash, delta_note
-  in the record); live smoke supported-site is r-hub/cranlogs only (no Data-Wise/tidyverse package is checkable by --site).
-  Planning files stay at repo root (tests/a2/requirements.json and scripts/verify_a2_release.py reference them).
-next: PR B of the harness (setup, count 49); brew upgrade rforge and brew audit for v2.27.0 (user); decide whether a leading `~/` counts as a home path in lib/harness.py; optional hardening, root-relative link checking in scripts/a2_observations.py inspect_pages (rejected for v2.23.0, no issue filed); redirects/overrides follow-up #123; delete stale local branches and worktrees (user); brew upgrade rforge (user); optional real-package Codex rforge-lint CI-parity check.
-version: 2.28.0 (prepared 2026-12-11, release to main pending; previous release v2.27.0 2026-12-08, c325015)
-last_release: 2026-12-08 v2.27.0 (minor, 47 commands, no surface change; PR #199 dev to main merge c325015; tag v2.27.0; release https://github.com/Data-Wise/rforge/releases/tag/v2.27.0; main CI and Deploy Documentation green; tap PR #260 merge 0d02415, generate.py --diff IDENTICAL, brew audit and brew upgrade not run from the agent). Prior: 2026-12-07 v2.26.0 (minor, 47 commands; PR #191 dev to main merge bbd7eb9; tag v2.26.0; release https://github.com/Data-Wise/rforge/releases/tag/v2.26.0; main CI and both A2 gates green; tap PR #259 merge ac04fb7, generate.py --diff IDENTICAL; brew audit and brew upgrade not run from the agent). Prior: 2026-11-30 v2.24.0 (minor, 45 commands; PR #151 dev to main merge e6cb301; tag v2.24.0; release https://github.com/Data-Wise/rforge/releases/tag/v2.24.0; tap PR #257 merge 606d4bd, generate.py --diff IDENTICAL, brew audit --strict rc 0). Prior: 2026-11-18 v2.23.1 (patch, 44 commands, no surface change; PR #140 dev to main merge b558c8f; tag v2.23.1; tap PR #255 merge 0bb1de4). Prior: 2026-11-17 v2.23.0 (minor, 44 commands, no surface change; PR #127 dev to main merge 239e2f1; tag v2.23.0; release https://github.com/Data-Wise/rforge/releases/tag/v2.23.0; tap PR #254 merge df85c64, generate.py --diff IDENTICAL, brew audit --strict rc 0). Prior: 2026-10-31 v2.22.2 (patch, 44 commands, no surface change; PR #119 dev to main merge bcbfa57; tag v2.22.2; tap PR #248 merged). Prior: 2026-10-25 v2.22.0 (minor, 44 commands, no surface change; PR #100 dev→main merge d36cee7; tag v2.22.0; release https://github.com/Data-Wise/rforge/releases/tag/v2.22.0; tap PR #245 merge 699b59a; brew audit --strict clean, 2.22.0 installed). Prior: 2026-10-11 v2.21.0 (minor, 44 commands, no surface change — PR #91 dev→main merge 7387a05; tag v2.21.0; release https://github.com/Data-Wise/rforge/releases/tag/v2.21.0. Ships /rforge:docs:check content audit (lib.docaudit, A1), tests/harness, #84 fix (#85/#86), docs gap-fill (#89/#90). Gates: test-all 47/47, pytest 899+4 skipped, CI green on main (RForge CI + Deploy Documentation). Tap Data-Wise/homebrew-tap#244 squash 09bc9c3 — formula+manifest → v2.21.0 sha256 f376d0da…, stale revision dropped, generate.py --diff IDENTICAL; brew audit by path unavailable. Aggregator claude-plugins#74 auto-merged. Pending: user runs `brew upgrade rforge`.)
+# Docs audit and finish history
+# The #84 fix shipped in v2.21.0 (#85 and #86). Issue #84 is closed.
+# An adversarial review found #85 stopped /rforge:finish adding `version:` to a .STATUS that lacks one; fixed via
+# lib.rstatus.version_overrides.
+# The A1 docs audit shipped in v2.21.0.
+# lib.docaudit + /rforge:docs:check rewrite + dev-only replay harness (tests/harness/). SPEC and review record
+# (TRIAGE-docaudit-signature-gate-2026-10-11.md) in archive/specs/; guide docs/guides/docs-audit.md. Seven Codex rounds under
+# the stop rule; unrecognized R binding forms are documented known limitations. test-all 47/47, 44 commands.
+# A2 (--site, --run-examples): MERGED to dev 2026-10-25 as PR #99 (merge commit 08ae163, so evidenced SHA 87525d4 is in history).
+# Acceptance bound to 87525d4: RForge CI run 40151469287 (ubuntu-24.04 + macos-14, each 662/662 passed, 0 skipped, R 4.6.1),
+# observations run 40153274868 (six passed), release aggregate run 40155770154 (verified true, 2 platforms). Limits: the adversarial
+# review is attested (rounds 1-4 reviewed 661f9b5; 87525d4 differs only by the output-limit bound 15s->45s + manifest hash, delta_note
+# in the record); live smoke supported-site is r-hub/cranlogs only (no Data-Wise/tidyverse package is checkable by --site).
+# Planning files stay at repo root (tests/a2/requirements.json and scripts/verify_a2_release.py reference them).
+
+last_release_prior_v2_27_0: 2026-12-08 v2.27.0 (minor, 47 commands, no surface change; PR #199 dev to main merge c325015; tag v2.27.0; release https://github.com/Data-Wise/rforge/releases/tag/v2.27.0; main CI and Deploy Documentation green; tap PR #260 merge 0d02415, generate.py --diff IDENTICAL, brew audit and brew upgrade not run from the agent). Prior: 2026-12-07 v2.26.0 (minor, 47 commands; PR #191 dev to main merge bbd7eb9; tag v2.26.0; release https://github.com/Data-Wise/rforge/releases/tag/v2.26.0; main CI and both A2 gates green; tap PR #259 merge ac04fb7, generate.py --diff IDENTICAL; brew audit and brew upgrade not run from the agent). Prior: 2026-11-30 v2.24.0 (minor, 45 commands; PR #151 dev to main merge e6cb301; tag v2.24.0; release https://github.com/Data-Wise/rforge/releases/tag/v2.24.0; tap PR #257 merge 606d4bd, generate.py --diff IDENTICAL, brew audit --strict rc 0). Prior: 2026-11-18 v2.23.1 (patch, 44 commands, no surface change; PR #140 dev to main merge b558c8f; tag v2.23.1; tap PR #255 merge 0bb1de4). Prior: 2026-11-17 v2.23.0 (minor, 44 commands, no surface change; PR #127 dev to main merge 239e2f1; tag v2.23.0; release https://github.com/Data-Wise/rforge/releases/tag/v2.23.0; tap PR #254 merge df85c64, generate.py --diff IDENTICAL, brew audit --strict rc 0). Prior: 2026-10-31 v2.22.2 (patch, 44 commands, no surface change; PR #119 dev to main merge bcbfa57; tag v2.22.2; tap PR #248 merged). Prior: 2026-10-25 v2.22.0 (minor, 44 commands, no surface change; PR #100 dev→main merge d36cee7; tag v2.22.0; release https://github.com/Data-Wise/rforge/releases/tag/v2.22.0; tap PR #245 merge 699b59a; brew audit --strict clean, 2.22.0 installed). Prior: 2026-10-11 v2.21.0 (minor, 44 commands, no surface change — PR #91 dev→main merge 7387a05; tag v2.21.0; release https://github.com/Data-Wise/rforge/releases/tag/v2.21.0. Ships /rforge:docs:check content audit (lib.docaudit, A1), tests/harness, #84 fix (#85/#86), docs gap-fill (#89/#90). Gates: test-all 47/47, pytest 899+4 skipped, CI green on main (RForge CI + Deploy Documentation). Tap Data-Wise/homebrew-tap#244 squash 09bc9c3 — formula+manifest → v2.21.0 sha256 f376d0da…, stale revision dropped, generate.py --diff IDENTICAL; brew audit by path unavailable. Aggregator claude-plugins#74 auto-merged. Pending: user runs `brew upgrade rforge`.)
 last_release_prior_v2_20_1: 2026-09-23 v2.20.1 (patch, 44 commands, no surface change — PR #83 dev→main merge
   9d0b01a; tag v2.20.1; release https://github.com/Data-Wise/rforge/releases/tag/v2.20.1. Ships
   #75 (lib.status frontmatter dialect), #82 (phase from a phase: key only), #78 (NEWS ## subsection

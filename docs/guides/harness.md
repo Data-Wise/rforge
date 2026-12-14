@@ -10,6 +10,9 @@
 ⏱️ **15 minutes** • 🔵 Intermediate • ✓ 10 sections
 { .adhd-meta }
 
+When a README is present, review also reports [offline badge advice](badges.md).
+These messages leave the harness verdict unchanged. Review never syncs badges.
+
 ## What the harness is
 
 A harness is the set of files that tell a coding agent how to work in your package: an orchestrator skill that runs a

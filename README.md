@@ -4,9 +4,11 @@
 [![License: MIT](https://img.shields.io/github/license/Data-Wise/rforge?color=green)](https://github.com/Data-Wise/rforge/blob/main/LICENSE)
 [![CI](https://github.com/Data-Wise/rforge/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Data-Wise/rforge/actions/workflows/ci.yml)
 
-**R package ecosystem orchestrator for Claude Code — 49 commands, R-aware hooks, validation skills.**
+**R package ecosystem orchestrator for Claude Code — 50 commands, R-aware hooks, validation skills.**
 
 Self-contained R package analysis for Claude Code. As of v1.3.0 the plugin is fully self-sufficient — pure-Python `lib/` modules handle discovery, dependencies, status, and init. No MCP server required.
+
+Check README badges offline with `/rforge:badges`, add `--eco` for the dashboard or `--live` for public evidence. Use `--sync` to [preview badge edits](docs/guides/badges.md).
 
 ## Codex personal plugin
 
@@ -22,6 +24,12 @@ adapter release or a port of the Claude command catalog and hooks.
 
 Start with the [Codex installation and checks guide](docs/guides/codex-checks.md). Claude
 marketplace and Homebrew installation below do not install these Codex skills.
+
+## What's new in v2.29.0
+
+Run `/rforge:badges` to find stale workflow links and duplicate badges.
+Use `/rforge:badges --eco --sync` to preview the ecosystem dashboard without
+editing package READMEs. See the [badge guide](docs/guides/badges.md).
 
 ## What's new in v2.28.0
 
@@ -459,7 +467,7 @@ Plugin settings in `plugin.json`:
 ```
 ~/.claude/plugins/rforge/
 ├── .claude-plugin/
-│   ├── plugin.json          # Plugin manifest (v2.28.0)
+│   ├── plugin.json          # Plugin manifest (v2.29.0)
 │   ├── marketplace.json     # Marketplace install metadata
 │   ├── config.json          # User-tunable options (CRAN mirror, etc.)
 │   ├── hooks/
@@ -503,6 +511,6 @@ MIT
 
 ---
 
-**Version:** 2.28.0
+**Version:** 2.29.0
 **Status:** Active development
 **Compatibility:** Claude Code 0.1.0+

@@ -1,0 +1,30 @@
+---
+format:
+  gfm:
+    default-image-extension: ""   # don't append .png to extensionless badge URLs
+    wrap: preserve                # keep the source line structure (one badge per line)
+---
+
+<!-- README.md is generated from README.qmd. Please edit that file -->
+
+```{r}
+#| include: false
+
+knitr::opts_chunk$set(
+    collapse = TRUE,
+    comment = "#>",
+    fig.path = "man/figures/README-",
+    out.width = "100%"
+)
+```
+
+# probmed <img src="man/figures/logo.png" align="right" height="139" />
+
+<!-- badges: start -->
+[![pmed() core: stable](https://img.shields.io/badge/pmed()%20core-stable-brightgreen.svg)](https://data-wise.github.io/probmed/articles/technical-note-validation.html)
+[![modern estimands: experimental](https://img.shields.io/badge/modern%20estimands-experimental-orange.svg)](https://data-wise.github.io/probmed/articles/modern-estimands.html#verification-status)
+[![Repo Status](https://www.repostatus.org/badges/latest/active.svg)](https://www.repostatus.org/#active)
+[![Website Status](https://github.com/data-wise/probmed/actions/workflows/pkgdown.yaml/badge.svg)](https://github.com/data-wise/probmed/actions/workflows/pkgdown.yaml)
+[![R-hub](https://github.com/data-wise/probmed/actions/workflows/rhub.yaml/badge.svg)](https://github.com/data-wise/probmed/actions/workflows/rhub.yaml)
+[![r-universe](https://data-wise.r-universe.dev/probmed/badges/version)](https://data-wise.r-universe.dev/probmed)
+<!-- badges: end -->

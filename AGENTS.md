@@ -21,9 +21,11 @@ variadic-signature limits and an unexplained restricted-session check terminatio
 remain; see the spec for evidence and unexercised edge cases.
 Do not expand this adapter into website generation or a full Claude command port.
 
-## Current state (2026-11-30)
+## Current state (2026-12-13)
 
-**v2.28.0 (2026-12-11, minor, 49 commands; two new commands):** `/rforge:harness:review` (PR A, merged) and `/rforge:harness:setup` (PR B, #206) over public module `lib/harness.py`: audit, then plan or write an R package's agent harness (dry run by default, never overwrites an edited file, git calls hardened). Records: `.STATUS`, CHANGELOG `[2.28.0]`.
+**v2.29.0 (local release preparation, minor, 50 commands)** adds `/rforge:badges` for offline README audits, optional live checks and reviewed dashboard sync. See `docs/guides/badges.md`.
+
+**v2.28.0 (2026-12-11, released, minor, 49 commands; two new commands):** `/rforge:harness:review` (PR A, merged) and `/rforge:harness:setup` (PR B, #206) over public module `lib/harness.py`: audit, then plan or write an R package's agent harness (dry run by default, never overwrites an edited file, git calls hardened). Records: `.STATUS`, CHANGELOG `[2.28.0]`.
 
 **v2.27.0 (2026-12-07, minor, 47 commands, no command-surface change):** `/rforge:r:cran-prep --submission-holds` (opt-in, network, advisory; PR #194) reads CRAN's public incoming-queue, package and archive pages through the internal `lib/_cransubmit.py` and warns on a queued tarball, a package published under 48 hours or 30 days ago, or a version that does not increase; the 1-2 month spacing is CRAN's guidance, so 30 to 59 days is info only; unreadable pages are `incomplete`; the kind stays out of `SAFE_AUTORUN`. `python3 -m lib._cransubmit policy [--save]` diffs CRAN's policy page against a saved snapshot and checks five pinned anchor phrases. Docs fixes: home-page What's new, migration-page ADHD pattern (#195-#197). Records: `.STATUS`, CHANGELOG `[2.27.0]`.
 
@@ -151,7 +153,7 @@ The `lib/` directory is a Python package (has `__init__.py`). Modules use relati
 
 - **Run modules as a package**: `python3 -m lib.<module>` (e.g., `python3 -m lib.discovery`)
 - **Never**: `python3 lib/<module>.py` — breaks relative imports
-- **Public modules** (with `docs/reference/` pages): `discovery`, `deps`, `status`, `init`, `rcmd`, `cranlint`, `deps_sync`, `ghrelease`, `runiverse`, `s7review`, `changed`, `scaffold`, `sitelint`, `tidyaudit`, `rstatus`, `docaudit`, `announce`, `cranstatus`, `harness`
+- **Public modules** (with `docs/reference/` pages): `discovery`, `deps`, `status`, `init`, `rcmd`, `cranlint`, `deps_sync`, `ghrelease`, `runiverse`, `s7review`, `changed`, `scaffold`, `sitelint`, `tidyaudit`, `rstatus`, `docaudit`, `announce`, `cranstatus`, `harness`, `badges`
 - **Adding a public module** touches more than the module: `scripts/gen_lib_reference.py` `MODULES`, the `mkdocs.yml` nav (an orphan `docs/reference/<mod>.md` fails `test-all.sh` and `mkdocs build --strict`), `docs/lib-modules.md`, `tests/cli/automated-tests.sh` `PUBLIC_MODULES`, the list above (copy to `AGENTS.md`), and the hard-coded `test-all.sh` check count in `CLAUDE.md`, `AGENTS.md` and `docs/contributing.md`.
 - **R-universe module** (`runiverse`, v2.7.0): pure-stdlib (`urllib`-only, no R, no `gh`), like the analysis modules. Backs `r:submit --universe` — `verify()` reads the R-universe API and reports per-platform early-access build status; **read-only** (never uploads) and degrades to a `warn` envelope offline/unregistered (never raises).
 - **CRAN-lint module** (`cranlint`, v2.3.0): pure-stdlib (no R), like the analysis modules. `lint_description`/`check_build_hygiene`/`check_planning_consistency`/`check_test_config`/`run_all` emit advisory envelopes; the first three wire into `r:cran-prep` as the `description`/`build-hygiene`/`docs-consistency` Tier 4 stages (never block `ready`); `check_test_config` wires into `r:test` as a pre-flight advisory. CLI: `python3 -m lib.cranlint <lint|build-hygiene|docs-consistency|check_test_config> <path>`. **G7 update protocol:** on each R major.minor release, audit R Internals §8 for new `_R_CHECK_*` env vars and update `_CRAN_CHECKS_REGISTRY` in `lib/rcmd.py` with a new versioned key (e.g. `"R4.6"`).
@@ -161,7 +163,7 @@ The `lib/` directory is a Python package (has `__init__.py`). Modules use relati
 - **Auto-generated reference docs**: `docs/reference/{discovery,deps,status,init,rcmd,cranlint,deps_sync,ghrelease,runiverse,s7review,changed,scaffold}.md` are produced by `scripts/gen_lib_reference.py`
 - **CI gate**: `scripts/gen_lib_reference.py --check` compares regenerated output against committed files; any drift fails CI
 
-## Command-file conventions (all 49 commands)
+## Command-file conventions (all 50 commands)
 
 Every `commands/*.md` has structured frontmatter:
 
