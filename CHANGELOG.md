@@ -27,6 +27,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dashboard sync splits Package status and Development into two tables and
   moves Site build and R-hub history to Quick Links.
 
+### Fixed
+
+- Dashboard migration rejects unfamiliar columns, annotated legacy rows and
+  fenced dashboard examples. Trailing spaces on Quick Links and GitHub Actions
+  headings no longer cause duplicate links or block sync.
+
 ## [2.28.0] - 2026-12-11
 
 Adds the R package agent harness: `/rforge:harness:review` (read-only audit) and `/rforge:harness:setup` (the only writer, dry run by default) over the new public module `lib/harness.py`, with git calls hardened against repository-configured commands. 49 commands.

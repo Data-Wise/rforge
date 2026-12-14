@@ -64,6 +64,11 @@ sync converts the legacy overview or a managed single table into two tables.
 **Package status** shows lifecycle, CRAN and R-universe. **Development**
 shows branch checks and coverage. Both repeat the package names.
 
+Migration stops for an unfamiliar table header, handwritten notes in a
+legacy row, or dashboard markers and tables in fenced examples. Move notes
+outside the table before retrying. Trailing spaces on Quick Links and GitHub
+Actions headings are preserved.
+
 Keep notes outside `<!-- rforge:badges start -->` and `<!-- rforge:badges end -->`.
 Sync also updates the package workflow bullets under **Quick Links → GitHub
 Actions** in their existing order. Keep notes separate from these bullets.

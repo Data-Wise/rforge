@@ -488,20 +488,60 @@ _DEV_HEADER = "| Package | {} | dev | Coverage |"
 _SEPARATOR = "| --- | --- | --- | --- |"
 
 
+def _dashboard_lines(lines):
+    """Normalize headings for lookup only. Reject editable targets in code examples."""
+    fence = ""
+    for raw in lines:
+        line = raw.rstrip("\r\n")
+        stripped = line.strip()
+        if stripped in ("## Quick Links", "### GitHub Actions"):
+            line = line.rstrip(" \t")
+        if fence:
+            if len(stripped) >= len(fence) and not stripped.strip(fence[0]):
+                fence = ""
+            elif stripped.startswith(("<!-- rforge:badges", "| Package | Lifecycle |")) or stripped in (
+                "## Quick Links",
+                "### GitHub Actions",
+            ):
+                raise ValueError("Review dashboard content inside a code fence")
+        elif opening := re.match(r"`{3,}|~{3,}", stripped):
+            fence = opening[0]
+        yield line
+
+
 def _table_rows(table):
-    if len(table) < 2 or not re.fullmatch(r"\|(?: *:?-{3,}:? *\|)+", table[1]):
+    if (
+        len(table) < 2
+        or table[1].count("|") != table[0].count("|")
+        or not re.fullmatch(r"\|(?: *:?-{3,}:? *\|)+", table[1])
+    ):
         raise ValueError("Unrecognized dashboard table")
     rows = {}
     for row in table[2:]:
         name = re.match(r"^\| \[([\w.]+)\]", row)
-        if not name or name[1] in rows or row.count("|") != table[0].count("|"):
+        if (
+            not name
+            or name[1] in rows
+            or not row.rstrip().endswith("|")
+            or row.count("|") != table[0].count("|")
+        ):
             raise ValueError("Review unfamiliar dashboard rows before migration")
+        if table[0] == _LEGACY:
+            package, *cells = (cell.strip() for cell in row.split("|")[1:-1])
+            if not re.fullmatch(r"\[[\w.]+\]\(\S+\)", package) or any(
+                cell not in {"-", "—"} and not _BADGE.fullmatch(cell) for cell in cells
+            ):
+                raise ValueError("Review handwritten content in the legacy dashboard")
         rows[name[1]] = row
     return rows
 
 
 def _previous_rows(block):
-    if block and block[0].startswith("| Package | Lifecycle |"):
+    if block and block[0] in (
+        "| Package | Lifecycle |",
+        "| Package | Lifecycle | CRAN | R-universe | main | dev | Coverage |",
+        "| Package | Lifecycle | CRAN | R-universe | production | dev | Coverage |",
+    ):
         return _table_rows(block)
     if block[:3] != ["## Package status", "", _STATUS_HEADER] or block.count("## Development") != 1:
         raise ValueError("Unrecognized dashboard layout")
@@ -563,7 +603,7 @@ def _quick_links(lines, clean, reports, nl):
 
 def _dashboard(text, reports):
     lines = text.splitlines(True)
-    clean = [line.rstrip("\r\n") for line in lines]
+    clean = list(_dashboard_lines(lines))
     marked = "<!-- rforge:badges" in text
     if marked:
         if clean.count(_TABLE_START) != 1 or clean.count(_TABLE_END) != 1:

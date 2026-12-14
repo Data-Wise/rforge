@@ -531,3 +531,47 @@ def test_old_managed_table_preserves_status_and_following_notes(eco):
     assert text.count(badge) == 1 and text.endswith("\n\n- Keep my note.\n")
     path.write_text(text)
     assert not badges.ecosystem(eco, sync=True)["diff"]
+
+
+@pytest.mark.parametrize("position", [1, 2, -1])
+def test_migration_rejects_legacy_notes(eco, position):
+    path = eco / "mediationverse/STATUS.md"
+    cells = ["", "[RMediation](url)"] + ["—"] * 7 + [""]
+    cells[position] += " hold"
+    row = " | ".join(cells).strip()
+    path.write_text(badges._LEGACY + "\n|" + "---|" * 8 + "\n" + row + "\n")
+    with pytest.raises(ValueError):
+        badges.ecosystem(eco, sync=True)
+
+
+def test_migration_rejects_unknown_columns(eco):
+    path = eco / "mediationverse/STATUS.md"
+    path.write_text(
+        "<!-- rforge:badges start -->\n| Package | Lifecycle | Notes |\n"
+        "| --- | --- | --- |\n| [RMediation](url) | — | Hold release |\n"
+        "<!-- rforge:badges end -->\n"
+    )
+    with pytest.raises(ValueError):
+        badges.ecosystem(eco, sync=True)
+
+
+@pytest.mark.parametrize("fence", ["~~~", "````"])
+@pytest.mark.parametrize("managed", [True, False])
+def test_migration_rejects_fenced_examples(eco, fence, managed):
+    path = eco / "mediationverse/STATUS.md"
+    legacy = badges._LEGACY + "\n|" + "---|" * 8 + "\n"
+    example = path.read_text() if managed else legacy
+    path.write_text(f"  {fence}markdown\n{example}{fence}\n" + (legacy if managed else ""))
+    with pytest.raises(ValueError):
+        badges.ecosystem(eco, sync=True)
+
+
+@pytest.mark.parametrize("heading", ["## Quick Links", "### GitHub Actions", "both"])
+def test_migration_preserves_heading_spaces(eco, heading):
+    path = eco / "mediationverse/STATUS.md"
+    text = badges.ecosystem(eco, sync=True)["proposed"]
+    for title in ("## Quick Links", "### GitHub Actions"):
+        if heading in (title, "both"):
+            text = text.replace(title, title + "  ")
+    path.write_bytes(text.encode())
+    assert not badges.ecosystem(eco, sync=True)["diff"]
