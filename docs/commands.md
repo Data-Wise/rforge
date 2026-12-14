@@ -603,7 +603,7 @@ A complete site stage proves route presence only, not content freshness or the C
 ### /rforge:badges
 
 Check one package offline or use `--eco` at the manifest root to audit the dashboard.
-Add `--live` to read public evidence. Ecosystem sync targets only mediationverse/STATUS.md.
+Add `--live` to distinguish empty histories and inactive or stale coverage from unavailable evidence. Live results leave the preview unchanged. Ecosystem sync targets only mediationverse/STATUS.md.
 
 ```bash
 /rforge:badges [path] [--eco] [--live] [--sync [--write]]

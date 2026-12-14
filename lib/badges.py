@@ -82,6 +82,25 @@ def _push(path):
     return []
 
 
+def _check_policy(path):
+    """Recognize only explicit dispatch and PR triggers in a standard on block."""
+    text = path.read_text(encoding="utf-8")
+    block = re.search(r"(?m)^on:[ \t]*\n((?:[ \t].*\n|#.*\n|\n)*)", text + "\n")
+    if not block:
+        return None
+    events = set()
+    for line in block[1].splitlines():
+        line = line.split("#", 1)[0].rstrip()
+        if not line or line.startswith("    "):
+            continue
+        if line not in ("  pull_request:", "  workflow_dispatch:"):
+            return None
+        events.add(line.strip())
+    if "workflow_dispatch:" in events:
+        return "pr-manual" if "pull_request:" in events else "manual-only"
+    return None
+
+
 def _branch(path):
     names = _push(path)
     return next((b for b in ("main", "master") if b in names), None)
@@ -205,6 +224,7 @@ def audit(path=".", *, sync=False, local=False):
         raise ValueError("Unsafe DESCRIPTION")
 
     files, workflow = _workflows(root)
+    policy = _check_policy(files[workflow]) if workflow else None
     desc = discovery.read_description(root / "DESCRIPTION")
     if not desc:
         raise ValueError("Missing package identity in DESCRIPTION")
@@ -294,7 +314,7 @@ def audit(path=".", *, sync=False, local=False):
                     flag("branch", f"Pin {name} to {branch}", i)
                     query = urlencode([(k, v) for k, v in params if k != "branch"] + [("branch", branch)])
                     line = line.replace(image, url._replace(query=query).geturl(), 1)
-            else:
+            elif name != workflow or not policy:
                 flag("unknown", f"Verify {name} branch manually", i, "info")
         elif _HUB.match(image):
             if "repostatus.org/" in image:
@@ -328,7 +348,9 @@ def audit(path=".", *, sync=False, local=False):
         flag("unknown", "No unique R-CMD-check workflow found", severity="info")
     if not repo:
         flag("unknown", "Verify repository identity manually")
-    if workflow and "workflow/" + workflow not in seen:
+    if policy:
+        flag("workflow", f"{workflow} uses {policy} triggers without push checks", severity="info")
+    elif workflow and "workflow/" + workflow not in seen:
         branch = _branch(files[workflow])
         if branch and repo and re.fullmatch(r"[\w.-]+/[\w.-]+", repo):
             flag("missing", f"Add {workflow} for {branch}")
@@ -364,6 +386,7 @@ def audit(path=".", *, sync=False, local=False):
         "repo_status": repo_status,
         "services": sorted(seen & {"coverage", "CRAN", "R-universe"}),
         "push": _push(files[workflow]) if workflow else [],
+        "check_policy": policy,
         "cran": cran,
         "website": next((n for n in ("pkgdown.yaml", "pkgdown.yml") if n in files), None),
         "rhub": next((n for n in ("rhub.yaml", "rhub.yml") if n in files), None),
@@ -428,7 +451,8 @@ def _dashboard_row(report, previous):
             image = f"https://img.shields.io/github/actions/workflow/status/{repo}/{check}?branch={branch}&event=push"
             cells.append(f"[![{branch}]({image})]({base}/actions/workflows/{check}?query=branch%3A{branch})")
         else:
-            cells.append("No push" if report["push"] else "Unknown")
+            labels = {"manual-only": "Manual only", "pr-manual": "PR/manual"}
+            cells.append("No push" if report["push"] else labels.get(report["check_policy"], "Unknown"))
     cells.append(
         f"[![Coverage](https://codecov.io/gh/{repo}/graph/badge.svg)](https://app.codecov.io/gh/{repo})"
         if "coverage" in services
@@ -560,10 +584,14 @@ def _json(url):
     return None
 
 
-def _first(url, key):
+def _first(url, key, count_key):
+    """Return the first record and whether the service confirmed an empty history."""
     data = _json(url)
     rows = data.get(key) if isinstance(data, dict) else None
-    return rows[0] if isinstance(rows, list) and rows and isinstance(rows[0], dict) else {}
+    if isinstance(rows, list) and rows and isinstance(rows[0], dict):
+        return rows[0], False
+    count = data.get(count_key) if isinstance(data, dict) else None
+    return {}, rows == [] and type(count) is int and count == 0
 
 
 def _run_state(run, head, branch):
@@ -640,36 +668,40 @@ def _observe(report):
             source = (
                 actions + quote(report["workflow"], safe="") + f"/runs?branch={branch}&event=push&per_page=1"
             )
-            run = _first(source, "workflow_runs")
+            run, empty = _first(source, "workflow_runs", "total_count")
             record.update(
                 source=source,
-                state=_run_state(run, head, branch),
+                state="no-runs" if empty else _run_state(run, head, branch),
                 sha=run.get("head_sha"),
                 date=run.get("created_at"),
             )
         elif head and report["push"]:
             record["state"] = "no-push"
+        elif head and report["check_policy"]:
+            record["state"] = report["check_policy"]
+            record["source"] = ".github/workflows/" + report["workflow"]
         live[branch] = record
     if report["rhub"]:
         source = actions + report["rhub"] + "/runs?event=workflow_dispatch&per_page=1"
-        run = _first(source, "workflow_runs")
-        state = "unknown"
+        run, empty = _first(source, "workflow_runs", "total_count")
+        state = "no-runs" if empty else "unknown"
         if run.get("event") == "workflow_dispatch" and run.get("created_at"):
             state = "cancelled" if run.get("conclusion") == "cancelled" else _outcome(run)
         live["R-hub"] = {"source": source, "state": state, "date": run.get("created_at")}
     if "coverage" in report["services"]:
         production = _production(report)
-        source = (
-            "https://api.codecov.io/api/v2/github/"
-            + repo.replace("/", "/repos/")
-            + "/commits/?branch="
-            + production
-        )
-        commit = _first(source, "results")
+        base = "https://api.codecov.io/api/v2/github/" + repo.replace("/", "/repos/") + "/"
+        source = base + "commits/?branch=" + production
+        commit, empty = _first(source, "results", "count")
         totals = commit.get("totals")
         pct = totals.get("coverage") if isinstance(totals, dict) else None
         state = "unknown"
-        if (
+        if empty:
+            metadata = _json(base)
+            if isinstance(metadata, dict) and metadata.get("active") is False:
+                state = "inactive"
+                source = base
+        elif (
             heads.get(production)
             and commit.get("branch") == production
             and commit.get("commitid")
@@ -705,7 +737,15 @@ def _verify(report):
                 continue
             if data["state"] == "unknown":
                 report["incomplete"] = True
-            elif data["state"] in ("stale", "failing", "mixed", "failed", "warnings", "cancelled"):
+            elif data["state"] in (
+                "stale",
+                "inactive",
+                "failing",
+                "mixed",
+                "failed",
+                "warnings",
+                "cancelled",
+            ):
                 warn("live", f"{key} is {data['state']}. Review {data['source']}")
             elif key == "R-universe" and data["state"] == "unregistered" and key in row["services"]:
                 warn("registration", "Verify the R-universe badge against the registry")

@@ -80,7 +80,15 @@ includes UTC observation times and source URLs.
 - R-universe platform builds can disagree. Review the JSON platform rows.
 - GitHub push runs must cover the requested branch HEAD. A stale result
   cannot establish current success. Manual R-hub runs have separate dates.
-- Codecov checks compare coverage commits with the production branch where coverage is declared.
+  A confirmed empty run history is `no-runs`.
+- The dashboard reads the local check workflow. **Manual only** means
+  `workflow_dispatch` alone. **PR/manual** means the workflow also accepts
+  pull requests. The JSON states are `manual-only` and `pr-manual`.
+  Neither shows whether a particular commit passed.
+- Codecov coverage is `stale` when the reported commit differs from the
+  production branch tip. An empty branch history and an explicit
+  `active: false` from Codecov mean `inactive`. Both states raise warnings.
+  Live results never add or remove coverage badges from the preview.
 
 Unknown evidence makes verification incomplete. Review the sources before
 changing any declarations. Harness review includes only offline badge advice

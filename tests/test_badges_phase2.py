@@ -313,3 +313,79 @@ def test_dashboard_only_coverage(eco):
     result = badges.ecosystem(eco, sync=True)
     assert "coverage" in result["packages"][1]["services"]
     assert "codecov.io/gh/Data-Wise/rmediation" in result["proposed"]
+
+
+@pytest.mark.parametrize(
+    "events,state,label",
+    [
+        ("  workflow_dispatch:", "manual-only", "Manual only"),
+        (
+            "  # PR gate\n  pull_request:\n    branches: [main]\n  workflow_dispatch:",
+            "pr-manual",
+            "PR/manual",
+        ),
+        ("  push:\n  workflow_dispatch:", "unknown", "Unknown"),
+        ("  schedule:\n    - cron: '0 0 * * *'\n  workflow_dispatch:", "unknown", "Unknown"),
+    ],
+)
+def test_workflow_policy(live, events, state, label):
+    path = live / "rmediation/.github/workflows/check.yml"
+    path.write_text(f"name: R-CMD-check\non:\n{events}\njobs:\n  test: {{}}\n")
+    report = badges.ecosystem(live, sync=True)
+    assert f"| {label} | {label} |" in report["proposed"]
+    if state != "unknown":
+        messages = [f["message"] for f in report["packages"][1]["findings"] if "check.yml" in f["message"]]
+        assert messages == [f"check.yml uses {state} triggers without push checks"]
+    data = badges._observe(report["packages"][1])
+    assert data["main"]["state"] == state
+    assert data["dev"]["state"] == "absent"
+
+
+@pytest.mark.parametrize(
+    "response,state",
+    [
+        ({"total_count": 0, "workflow_runs": []}, "no-runs"),
+        ({"total_count": 1, "workflow_runs": []}, "unknown"),
+        ({"total_count": 0}, "unknown"),
+        (None, "unknown"),
+    ],
+)
+def test_empty_run_history(live, monkeypatch, response, state):
+    original = badges._json
+    monkeypatch.setattr(badges, "_json", lambda url: response if "runs?" in url else original(url))
+    report = badges.ecosystem(live, sync=True)
+    before = report["diff"]
+    badges._verify(report)
+    data = report["packages"][1]["live"]
+    assert data["main"]["state"] == data["R-hub"]["state"] == state
+    assert report["incomplete"] == (state == "unknown")
+    assert report["diff"] == before
+
+
+@pytest.mark.parametrize(
+    "results,metadata,state",
+    [
+        ({"count": 0, "results": []}, {"active": False}, "inactive"),
+        ({"count": 0, "results": []}, {"active": True}, "unknown"),
+        ({"count": 0, "results": []}, None, "unknown"),
+        (None, {"active": False}, "unknown"),
+        ({"results": [{"commitid": "def", "branch": "main", "totals": {"coverage": 96.77}}]}, None, "stale"),
+        ({"results": [{"commitid": "abc", "branch": "main", "totals": {"coverage": 0}}]}, None, "current"),
+    ],
+)
+def test_coverage_evidence(live, monkeypatch, results, metadata, state):
+    original = badges._json
+
+    def get(url):
+        if "api.codecov.io" in url:
+            return results if "commits/" in url else metadata
+        return original(url)
+
+    monkeypatch.setattr(badges, "_json", get)
+    report = badges.audit(live / "rmediation")
+    report["services"].append("coverage")
+    badges._verify(report)
+    assert report["live"]["coverage"]["state"] == state
+    assert report["incomplete"] == (state == "unknown")
+    if state in ("inactive", "stale"):
+        assert any(f["message"].startswith(f"coverage is {state}") for f in report["findings"])

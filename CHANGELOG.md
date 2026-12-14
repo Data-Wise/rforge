@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `--eco` audits manifest members and previews the mediationverse dashboard.
   `--live` checks registry, workflow and coverage evidence. Harness review
   includes offline badge advice without changing its verdict.
+- Badge reports distinguish manual and pull request workflows, confirmed empty
+  run histories and inactive Codecov repositories from unavailable evidence.
+  Only local workflow declarations affect dashboard labels.
 
 ## [2.28.0] - 2026-12-11
 

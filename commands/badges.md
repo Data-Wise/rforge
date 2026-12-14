@@ -40,7 +40,8 @@ arguments:
 Default to one package offline. With `--eco`, use the ecosystem root
 containing .rforge.yaml and a manifest. Only mediationverse/STATUS.md
 can change in this mode. Use `--live` only on request. Report observation
-times, sources, stale runs and unknown evidence. Never infer a passing
+times and sources. Distinguish empty histories, manual or PR triggers,
+inactive coverage and stale results from unavailable evidence. Never infer a passing
 build from a branch badge or registry membership.
 
 Resolve the requested root before changing directories. From the plugin root run

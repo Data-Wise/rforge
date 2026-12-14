@@ -1,6 +1,6 @@
 # Package badges and the mediationverse dashboard
 
-Approved design · 2026-12-13 · Both phases implemented locally. Live verification remains incomplete.
+Approved design · 2026-12-13 · Both phases implemented locally. The seven-package live audit classified all observed signals. Rollout remains on hold.
 
 Help maintainers see which claims a README can support and preview safe
 corrections. Accuracy takes priority over badge count or uniform styling.
