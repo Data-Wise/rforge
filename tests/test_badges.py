@@ -17,31 +17,23 @@ def pilot(root, name="missingmed"):
     source.write_bytes(header + b"\n## About\n\nKeep this text.\n")
     if ext == "qmd":
         (root / "README.md").write_bytes(header)
-    (root / "DESCRIPTION").write_text(
-        f"Package: {name}\nURL: https://github.com/Data-Wise/{name}\n"
-    )
+    (root / "DESCRIPTION").write_text(f"Package: {name}\nURL: https://github.com/Data-Wise/{name}\n")
     workflows = root / ".github/workflows"
     workflows.mkdir(parents=True)
     check = "check.yml" if name == "missingmed" else "R-CMD-check.yaml"
-    (workflows / check).write_text(
-        "name: R-CMD-check\non:\n  push:\n    branches: [main]\n"
-    )
+    (workflows / check).write_text("name: R-CMD-check\non:\n  push:\n    branches: [main]\n")
     for other in ["pkgdown.yaml", "rhub.yaml"]:
         (workflows / other).touch()
     return source
 
 
-@pytest.mark.parametrize(
-    "name,count", [("medfit", 6), ("probmed", 6), ("missingmed", 4)]
-)
+@pytest.mark.parametrize("name,count", [("medfit", 6), ("probmed", 6), ("missingmed", 4)])
 def test_discovery(tmp_path, name, count):
     source = pilot(tmp_path, name)
     report = badges.audit(tmp_path)
     assert report["path"] == source.name
     assert report["badges"] == count
-    assert report["workflow"] == (
-        "check.yml" if name == "missingmed" else "R-CMD-check.yaml"
-    )
+    assert report["workflow"] == ("check.yml" if name == "missingmed" else "R-CMD-check.yaml")
 
 
 def test_ambiguous_source(tmp_path):
@@ -63,11 +55,7 @@ def test_audit_offline(tmp_path, monkeypatch, capsys):
     env = json.loads(capsys.readouterr().out)
     assert env["findings"][0]["line"] == 4
     assert rules(tmp_path) == {"branch"}
-    src.write_text(
-        src.read_text()
-        .replace("check.yml", "bad.yaml")
-        .replace("/Data-Wise/", "/other/")
-    )
+    src.write_text(src.read_text().replace("check.yml", "bad.yaml").replace("/Data-Wise/", "/other/"))
     assert {"workflow", "identity"} <= rules(tmp_path)
     assert badges.main(args + ["--fail-on", "error"]) == 1
 
@@ -101,9 +89,7 @@ def test_preview_preserves_custom(tmp_path):
     src.write_bytes(before)
     report = badges.audit(tmp_path, sync=True)
     assert report["diff"] and src.read_bytes() == before
-    assert report["proposed"].encode() == before.replace(
-        b"badge.svg)", b"badge.svg?branch=main)"
-    )
+    assert report["proposed"].encode() == before.replace(b"badge.svg)", b"badge.svg?branch=main)")
 
 
 def test_preview_medfit(tmp_path):
@@ -172,9 +158,7 @@ def test_apply(tmp_path, monkeypatch):
     assert (tmp_path / "other").read_text() == "private"
 
 
-@pytest.mark.parametrize(
-    "why", ["main", "dirty", "symlink", "decline", "drift", "branch"]
-)
+@pytest.mark.parametrize("why", ["main", "dirty", "symlink", "decline", "drift", "branch"])
 def test_refuse(tmp_path, monkeypatch, why):
     src = checkout(tmp_path, branch="main" if why == "main" else "feature")
     if why == "dirty":
@@ -267,11 +251,7 @@ def test_no_body_edits(tmp_path):
 def test_single_source_and_fenced_example(tmp_path):
     src = pilot(tmp_path)
     example = "\n~~~md\n" + src.read_text().splitlines()[3] + "\n~~~\n"
-    src.write_text(
-        src.read_text().replace(
-            "<!-- badges: start -->", example + "<!-- badges: start -->"
-        )
-    )
+    src.write_text(src.read_text().replace("<!-- badges: start -->", example + "<!-- badges: start -->"))
     assert example in badges.audit(tmp_path, sync=True)["proposed"]
 
 
@@ -284,9 +264,7 @@ def test_misleading_check(tmp_path):
 def test_block_ambiguous_relocation(tmp_path):
     src = pilot(tmp_path, "medfit")
     src.write_text(
-        src.read_text().replace(
-            "<!-- badges: start -->", "About this project.\n<!-- badges: start -->"
-        )
+        src.read_text().replace("<!-- badges: start -->", "About this project.\n<!-- badges: start -->")
     )
     with pytest.raises(ValueError, match="ambiguous"):
         badges.audit(tmp_path, sync=True)
@@ -297,3 +275,88 @@ def test_no_lifecycle_inference(tmp_path):
     src.write_text("# missingmed\n")
     assert "lifecycle" in rules(tmp_path)
     assert "lifecycle" not in badges.audit(tmp_path, sync=True)["proposed"]
+
+
+def test_custom_github_image(tmp_path):
+    src = pilot(tmp_path)
+    custom = "[![Logo](https://github.com/Example/custom/raw/main/logo.png)](https://example.org)"
+    src.write_text(src.read_text().replace("<!-- badges: end -->", custom + "\n<!-- badges: end -->"))
+    assert custom in badges.audit(tmp_path, sync=True)["proposed"]
+
+
+def test_check_branch_in_block_list(tmp_path):
+    pilot(tmp_path)
+    (tmp_path / ".github/workflows/check.yml").write_text(
+        "name: R-CMD-check\non:\n  push:\n    branches:\n      - main\n      - dev\n"
+    )
+    assert "branch=main" in badges.audit(tmp_path, sync=True)["proposed"]
+
+
+def test_unmanaged_block_is_reported(tmp_path):
+    pilot(tmp_path, "medfit")
+    assert "outside" in rules(tmp_path)
+
+
+def test_block_markers_in_fence(tmp_path):
+    src = pilot(tmp_path)
+    example = "\n~~~md\n<!-- badges: start -->\n<!-- badges: end -->\n~~~\n"
+    src.write_text(src.read_text() + example)
+    assert badges.audit(tmp_path, sync=True)["proposed"].endswith(example)
+
+
+def test_unrelated_body_markdown(tmp_path):
+    src = pilot(tmp_path)
+    body = "\n### Example\n\n" + src.read_text().splitlines()[3] + "\n"
+    src.write_text(src.read_text().split("## About")[0] + body)
+    assert badges.audit(tmp_path, sync=True)["proposed"].endswith(body)
+
+
+def test_rmd_notice(tmp_path):
+    src = pilot(tmp_path)
+    (tmp_path / "README.Rmd").write_bytes(src.read_bytes())
+    src.write_text(
+        "<!-- README.md is generated from README.Rmd. Please edit that file -->\n" + src.read_text()
+    )
+    assert badges.audit(tmp_path)["path"] == "README.Rmd"
+
+
+def test_legacy_rhub(tmp_path):
+    src = pilot(tmp_path)
+    old = "[![R-hub](https://badges.rhub.io/pkg/missingmed)](https://example.org)"
+    src.write_text(src.read_text().replace("<!-- badges: end -->", old + "\n<!-- badges: end -->"))
+    assert "hub" in rules(tmp_path)
+    assert old not in badges.audit(tmp_path, sync=True)["proposed"]
+
+
+def test_adjacent_inline_badges_cannot_drop_custom_link(tmp_path):
+    src = pilot(tmp_path, "probmed")
+    src.write_text(
+        src.read_text().replace(
+            "active.svg)](https://www.repostatus.org/#active)\n",
+            "active.svg)](https://www.repostatus.org/#active)",
+        )
+    )
+    with pytest.raises(ValueError, match="ambiguous"):
+        badges.audit(tmp_path, sync=True)
+
+
+def test_conflicting_generated_notices(tmp_path):
+    pilot(tmp_path, "probmed")
+    (tmp_path / "README.Rmd").touch()
+    md = tmp_path / "README.md"
+    md.write_text("<!-- README.md generated from README.Rmd -->\n" + md.read_text())
+    with pytest.raises(ValueError, match="ambiguous"):
+        badges.audit(tmp_path)
+
+
+def test_qualified_lifecycle_never_mislabeled(tmp_path):
+    src = pilot(tmp_path)
+    src.write_text(src.read_text().replace("Lifecycle: experimental", "Lifecycle: stable"))
+    assert "lifecycle" in rules(tmp_path)
+
+
+def test_no_duplicate_generated_block(tmp_path):
+    src = pilot(tmp_path)
+    src.write_text("# missingmed\n\n## Status\n" + src.read_text())
+    with pytest.raises(ValueError, match="markers"):
+        badges.audit(tmp_path, sync=True)
