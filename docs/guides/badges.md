@@ -36,7 +36,10 @@ verify it appears in the managed dashboard. Resolve duplicate or conflicting
 badges before applying changes. Put notes and links on separate lines from badges.
 Balanced parentheses in URLs such as `pmed()` are fine. Keep the badge block
 above the first section heading, including headings underlined with dashes.
-Sync skips fenced and indented README code examples.
+Sync skips YAML metadata and fenced or indented examples, including
+fences that start on a list item. If the README starts with `---`, use a
+clear YAML key and closing delimiter. Sync rejects ambiguous opening rules
+and backslash escapes in badge URLs. Use percent encoding for literal escapes.
 
 !!! warning "When edits are blocked"
     Use a feature branch with a clean, tracked README at the Git root.

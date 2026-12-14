@@ -136,6 +136,9 @@ _ACTION = re.compile(
 _HUB = re.compile(r"https://(?:www\.)?repostatus\.org/|https://badges\.rhub\.io/")
 
 
+_FENCE_OPEN = re.compile(r"(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)?(?:(`{3,})[^`]*|(~{3,}).*)")
+
+
 def _markdown_lines(lines):
     """Yield original text, content with up to three spaces removed, and fence membership."""
     fence = ""
@@ -146,15 +149,31 @@ def _markdown_lines(lines):
             if len(content) >= len(fence) and not content.strip(fence[0]):
                 fence = ""
             yield line, content, True
-        elif opening := re.fullmatch(r"(`{3,})[^`]*|(~{3,}).*", content):
+        elif opening := _FENCE_OPEN.fullmatch(content):
             fence = opening[1] or opening[2]
             yield line, content, True
         else:
             yield line, content, False
 
 
+def _readme_lines(lines):
+    """Skip recognizable YAML metadata without changing source line indices."""
+    start = 0
+    if lines and lines[0].rstrip() == "---":
+        for i, line in enumerate(lines[1:], 1):
+            if line.rstrip() in ("---", "..."):
+                start = i + 1
+                break
+        fields = (s for s in lines[1 : start - 1] if s.strip() and not s.lstrip().startswith("#"))
+        if not start or not re.match(r"[\w.-]+[ \t]*:", next(fields, "")):
+            raise ValueError("ambiguous README front matter")
+    return enumerate(_markdown_lines(lines[start:]), start)
+
+
 def _balanced_url(url):
     """A closing parenthesis before its opener can hide text after a badge."""
+    if "\\" in url:
+        return False
     depth = 0
     for char in url:
         if char == "(":
@@ -170,12 +189,8 @@ def _layout(text):
     lines = text.splitlines(True)
     starts, ends, rows = [], [], {}
     header = True
-    front_matter = bool(lines and lines[0].rstrip() == "---")
-    for i, (line, stripped, fenced) in enumerate(_markdown_lines(lines)):
+    for i, (line, stripped, fenced) in _readme_lines(lines):
         if fenced or stripped.startswith((" ", "\t")):
-            continue
-        if front_matter and i and line.rstrip() in ("---", "..."):
-            front_matter = False
             continue
         # A dash underline directly below text makes a Setext level-two heading.
         previous = lines[i - 1].strip() if i else ""
@@ -212,11 +227,7 @@ def _render(lines, start, end, edits, new):
     nl = "\r\n" if any(line.endswith("\r\n") for line in lines) else "\n"
     output = lines.copy()
     if start is None:
-        titles = [
-            i
-            for i, (raw, _, fenced) in enumerate(_markdown_lines(lines))
-            if not fenced and raw.startswith("# ")
-        ]
+        titles = [i for i, (raw, _, fenced) in _readme_lines(lines) if not fenced and raw.startswith("# ")]
         if len(titles) != 1:
             raise ValueError("ambiguous marker insertion")
         start = titles[0]

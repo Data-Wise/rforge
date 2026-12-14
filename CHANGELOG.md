@@ -33,7 +33,8 @@ Adds README badge checks and dashboard previews, bringing the total to 50 comman
 
 - README sync protects adjacent links and parenthetical notes while allowing
   balanced parentheses in URLs. It recognizes dash-underlined section headings
-  and skips fenced and indented code examples.
+  and skips YAML metadata and code examples, including fences in lists.
+  Ambiguous opening rules and backslash escapes in badge URLs block sync.
 
 - Dashboard migration rejects unfamiliar columns, annotated legacy rows and
   fenced dashboard examples. It rejects partial tables and nested links,

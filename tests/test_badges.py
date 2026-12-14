@@ -420,3 +420,40 @@ def test_thematic_break_after_title_is_not_setext(tmp_path):
     head, rest = path.read_text().split("\n\n", 1)
     path.write_text(head + "\n---\n\n" + rest)
     assert "badge.svg?branch=main" in badges.audit(tmp_path, sync=True)["proposed"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "---\ntitle: Example\n# Render options\nformat: gfm\n---\n\nIntro\n",
+        "---\n\n# pkg\n\nExamples\n---\n<!-- badges: start -->\n<!-- badges: end -->\n",
+        (
+            "# pkg\n\n<!-- badges: start -->\n"
+            r"[![Status](https://www.repostatus.org/badges/latest/wip.svg)](https://example.org/\(old)archived)"
+            "\n<!-- badges: end -->\n"
+        ),
+    ],
+    ids=["yaml-comment", "leading-rule", "escaped-paren"],
+)
+def test_refuse_ambiguous_readme(tmp_path, text):
+    pilot(tmp_path).write_text(text)
+    with pytest.raises(ValueError, match="ambiguous|outside README header"):
+        badges.audit(tmp_path, sync=True)
+
+
+@pytest.mark.parametrize("opener", ["- ```markdown", "1. ~~~md"])
+def test_list_fenced_example(tmp_path, opener):
+    path = pilot(tmp_path)
+    fence = "```" if "```" in opener else "~~~"
+    example = f"{opener}\n   <!-- badges: start -->\n   <!-- badges: end -->\n   {fence}\n"
+    path.write_text("# pkg\n\n" + example)
+    proposed = badges.audit(tmp_path, sync=True)["proposed"]
+    assert proposed.endswith(example)
+    assert "check.yml" in proposed
+
+
+def test_yaml_comment_before_real_title(tmp_path):
+    path = pilot(tmp_path)
+    metadata = "---\n# Render options\nformat: gfm\n---\n"
+    path.write_text(metadata + "# pkg\n")
+    assert badges.audit(tmp_path, sync=True)["proposed"].startswith(metadata + "# pkg\n")
