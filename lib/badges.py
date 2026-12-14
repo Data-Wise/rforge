@@ -510,9 +510,8 @@ def _dashboard_lines(lines):
 def _legacy_badge_cell(cell):
     if cell in {"-", "—"}:
         return True
-    # A fullmatch can stretch the badge URL across an adjacent handwritten link.
-    badge = _BADGE.match(cell)
-    return badge is not None and badge.end() == len(cell)
+    # Accept one simple badge only. Never absorb nested links into either URL.
+    return re.fullmatch(r"\[!\[[^\[\]]*\]\([^\s()\[\]]+\)\]\([^\s()\[\]]+\)", cell) is not None
 
 
 def _table_rows(table):
@@ -610,7 +609,7 @@ def _quick_links(lines, clean, reports, nl):
 def _dashboard(text, reports):
     lines = text.splitlines(True)
     clean = list(_dashboard_lines(lines))
-    marked = "<!-- rforge:badges" in text
+    marked = _TABLE_START in clean or _TABLE_END in clean
     if marked:
         if clean.count(_TABLE_START) != 1 or clean.count(_TABLE_END) != 1:
             raise ValueError("Malformed dashboard markers")
@@ -622,7 +621,8 @@ def _dashboard(text, reports):
         if clean.count(_LEGACY) != 1:
             raise ValueError("Expected one Package Status Overview table")
         first = last = clean.index(_LEGACY)
-        while last + 1 < len(clean) and clean[last + 1].startswith("|"):
+        # Include ambiguous continuations so row validation rejects partial migrations.
+        while last + 1 < len(clean) and "|" in clean[last + 1]:
             last += 1
         previous = _table_rows(clean[first : last + 1])
     if not previous.keys() <= {r["package"] for r in reports}:

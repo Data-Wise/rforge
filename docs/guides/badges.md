@@ -67,7 +67,9 @@ shows branch checks and coverage. Both repeat the package names.
 Migration stops for an unfamiliar table header, handwritten notes in a
 legacy row, or dashboard markers and tables in fenced examples. Move notes
 outside the table before retrying, including links next to package names or badges.
-Inline code delimited by triple backticks can stay in the surrounding text.
+Each legacy row must start with a pipe in the first column. Keep links
+separate from badge markup. Only standalone marker lines delimit the dashboard.
+Inline examples can stay in the surrounding text.
 Sync preserves up to three leading spaces and any trailing spaces on the
 Quick Links and GitHub Actions headings.
 

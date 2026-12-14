@@ -595,10 +595,17 @@ def test_indented_code_does_not_open_dashboard_fence(eco):
 
 
 @pytest.mark.parametrize("column", range(1, 8))
-def test_migration_rejects_link_after_legacy_badge(eco, column):
+@pytest.mark.parametrize(
+    "badge",
+    [
+        "[![Status](image.svg)](target)[Hold](#hold)",
+        "[![Status](image.svg)[Hold](#hold)](target)",
+    ],
+)
+def test_migration_rejects_link_in_legacy_badge_cell(eco, column, badge):
     path = eco / "mediationverse/STATUS.md"
     cells = ["[RMediation](url)"] + ["—"] * 7
-    cells[column] = "[![Status](image.svg)](target)[Hold](#hold)"
+    cells[column] = badge
     path.write_text(badges._LEGACY + "\n|" + "---|" * 8 + "\n| " + " | ".join(cells) + " |\n")
     with pytest.raises(ValueError, match="handwritten"):
         badges.ecosystem(eco, sync=True)
@@ -610,5 +617,26 @@ def test_inline_backticks_preserved_before_dashboard(eco):
     path.write_bytes(note.encode() + path.read_bytes())
     text = badges.ecosystem(eco, sync=True)["proposed"]
     assert text.startswith(note)
+    path.write_bytes(text.encode())
+    assert not badges.ecosystem(eco, sync=True)["diff"]
+
+
+@pytest.mark.parametrize("prefix", [" | ", "   | ", ""])
+def test_migration_rejects_partial_legacy_table(eco, prefix):
+    path = eco / "mediationverse/STATUS.md"
+    header = badges._LEGACY + "\n|" + "---|" * 8 + "\n"
+    row = "[RMediation](url)" + " | —" * 7 + " |\n"
+    path.write_text(header + "| [mediationverse](url)" + " | —" * 7 + " |\n" + prefix + row)
+    with pytest.raises(ValueError, match="dashboard rows"):
+        badges.ecosystem(eco, sync=True)
+
+
+def test_inline_marker_example_survives_legacy_migration(eco):
+    path = eco / "mediationverse/STATUS.md"
+    note = "Use `<!-- rforge:badges start -->` to mark tables.\r\n\r\n"
+    header = badges._LEGACY + "\r\n|" + "---|" * 8 + "\r\n"
+    path.write_bytes((note + header).encode())
+    text = badges.ecosystem(eco, sync=True)["proposed"]
+    assert text.startswith(note) and "## Development" in text
     path.write_bytes(text.encode())
     assert not badges.ecosystem(eco, sync=True)["diff"]

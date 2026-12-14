@@ -30,7 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Dashboard migration rejects unfamiliar columns, annotated legacy rows and
-  fenced dashboard examples. It protects links next to package names and badges,
+  fenced dashboard examples. It rejects partial tables and nested links,
+  recognizes standalone marker lines, protects links next to badges,
   distinguishes inline code from fences and preserves leading and trailing
   spaces on Quick Links and GitHub Actions headings.
 
