@@ -592,3 +592,23 @@ def test_indented_code_does_not_open_dashboard_fence(eco):
     path.write_text("    ~~~\n\n" + path.read_text())
     text = badges.ecosystem(eco, sync=True)["proposed"]
     assert text.startswith("    ~~~\n\n# Hub")
+
+
+@pytest.mark.parametrize("column", range(1, 8))
+def test_migration_rejects_link_after_legacy_badge(eco, column):
+    path = eco / "mediationverse/STATUS.md"
+    cells = ["[RMediation](url)"] + ["—"] * 7
+    cells[column] = "[![Status](image.svg)](target)[Hold](#hold)"
+    path.write_text(badges._LEGACY + "\n|" + "---|" * 8 + "\n| " + " | ".join(cells) + " |\n")
+    with pytest.raises(ValueError, match="handwritten"):
+        badges.ecosystem(eco, sync=True)
+
+
+def test_inline_backticks_preserved_before_dashboard(eco):
+    path = eco / "mediationverse/STATUS.md"
+    note = "```Keep `this` note```\r\n\r\n"
+    path.write_bytes(note.encode() + path.read_bytes())
+    text = badges.ecosystem(eco, sync=True)["proposed"]
+    assert text.startswith(note)
+    path.write_bytes(text.encode())
+    assert not badges.ecosystem(eco, sync=True)["diff"]

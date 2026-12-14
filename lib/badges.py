@@ -501,9 +501,18 @@ def _dashboard_lines(lines):
                 fence = ""
             elif heading or content.startswith(("<!-- rforge:badges", "| Package | Lifecycle |")):
                 raise ValueError("Review dashboard content inside a code fence")
-        elif opening := re.match(r"`{3,}|~{3,}", content):
-            fence = opening[0]
+        elif opening := re.fullmatch(r"(`{3,})[^`]*|(~{3,}).*", content):
+            # Only backtick fences forbid backticks in the info string.
+            fence = opening[1] or opening[2]
         yield content if heading else line
+
+
+def _legacy_badge_cell(cell):
+    if cell in {"-", "—"}:
+        return True
+    # A fullmatch can stretch the badge URL across an adjacent handwritten link.
+    badge = _BADGE.match(cell)
+    return badge is not None and badge.end() == len(cell)
 
 
 def _table_rows(table):
@@ -526,7 +535,7 @@ def _table_rows(table):
         if table[0] == _LEGACY:
             package, *cells = (cell.strip() for cell in row.split("|")[1:-1])
             if not re.fullmatch(r"\[[\w.]+\]\([^\s()]+\)", package) or any(
-                cell not in {"-", "—"} and not _BADGE.fullmatch(cell) for cell in cells
+                not _legacy_badge_cell(cell) for cell in cells
             ):
                 raise ValueError("Review handwritten content in the legacy dashboard")
         rows[name[1]] = row
