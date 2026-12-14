@@ -440,12 +440,12 @@ def _production(report):
     return "master" if "master" in report["push"] and "main" not in report["push"] else "main"
 
 
-def _dashboard_row(report, previous):
+def _dashboard_cells(report, previous):
     pkg, repo, check = report["package"], report["repo"], report["workflow"]
     owner = repo.split("/")[0].lower()
     services = report["services"]
     base = f"https://github.com/{repo}"
-    package = f"[{pkg}]({base})"
+    package = name = f"[{pkg}]({base})"
     status = report["repo_status"] or next(
         (
             m[0]
@@ -456,10 +456,6 @@ def _dashboard_row(report, previous):
     )
     if status:
         package += " " + status
-    if report["website"]:
-        package += f" [Site build]({base}/actions/workflows/{report['website']})"
-    if report["rhub"]:
-        package += f" [R-hub history]({base}/actions/workflows/{report['rhub']})"
     cells = [package, " ".join(report["lifecycle"]) or "Unknown"]
     cran = "—"
     if "CRAN" in services:
@@ -484,7 +480,85 @@ def _dashboard_row(report, previous):
         if "coverage" in services and report["coverage_upload"]
         else "—"
     )
-    return "| " + " | ".join(cells) + " |"
+    return cells[:4], [name, *cells[4:]]
+
+
+_STATUS_HEADER = "| Package | Lifecycle | CRAN | R-universe |"
+_DEV_HEADER = "| Package | {} | dev | Coverage |"
+_SEPARATOR = "| --- | --- | --- | --- |"
+
+
+def _table_rows(table):
+    if len(table) < 2 or not re.fullmatch(r"\|(?: *:?-{3,}:? *\|)+", table[1]):
+        raise ValueError("Unrecognized dashboard table")
+    rows = {}
+    for row in table[2:]:
+        name = re.match(r"^\| \[([\w.]+)\]", row)
+        if not name or name[1] in rows or row.count("|") != table[0].count("|"):
+            raise ValueError("Review unfamiliar dashboard rows before migration")
+        rows[name[1]] = row
+    return rows
+
+
+def _previous_rows(block):
+    if block and block[0].startswith("| Package | Lifecycle |"):
+        return _table_rows(block)
+    if block[:3] != ["## Package status", "", _STATUS_HEADER] or block.count("## Development") != 1:
+        raise ValueError("Unrecognized dashboard layout")
+    split = block.index("## Development")
+    dev_table = block[split + 2 :]
+    if block[split - 1] or block[split + 1 : split + 2] != [""] or not dev_table:
+        raise ValueError("Malformed development table")
+    if dev_table[0] not in (_DEV_HEADER.format("main"), _DEV_HEADER.format("production")):
+        raise ValueError("Unrecognized development header")
+    status = _table_rows(block[2 : split - 1])
+    dev = _table_rows(dev_table)
+    if status.keys() != dev.keys():
+        raise ValueError("Dashboard package lists disagree")
+    return {pkg: row + " " + dev[pkg] for pkg, row in status.items()}
+
+
+def _quick_links(lines, clean, reports, nl):
+    """Refresh recognized GitHub Actions bullets in their existing order."""
+    bullets = {}
+    for report in reports:
+        base = f"https://github.com/{report['repo']}/actions"
+        title = f"- [{report['package']} workflows]({base.lower()})"
+        links = [title]
+        for key, label in (("website", "Site build"), ("rhub", "R-hub history")):
+            if report[key]:
+                links.append(f"[{label}]({base}/workflows/{report[key]})")
+        bullets[title] = " · ".join(links)
+
+    if "## Quick Links" not in clean and "### GitHub Actions" not in clean:
+        return nl.join(["", "", "## Quick Links", "", "### GitHub Actions", "", *bullets.values()])
+    if clean.count("### GitHub Actions") != 1 or clean.count("## Quick Links") != 1:
+        raise ValueError("Expected one GitHub Actions section under Quick Links")
+    start = clean.index("## Quick Links") + 1
+    end = clean.index("### GitHub Actions")
+    if end < start or any(line.startswith("## ") for line in clean[start:end]):
+        raise ValueError("GitHub Actions must be under Quick Links")
+    for i in range(end + 1, len(lines)):
+        line = clean[i]
+        if not line:
+            continue
+        if not line.startswith("- [") or " workflows](" not in line:
+            break
+        title, *extras = line.split(" · ")
+        base = title.partition("](")[2].removesuffix(")")
+        if title not in bullets or any(
+            not re.fullmatch(
+                rf"\[(?:Site build|R-hub history)\]\({re.escape(base)}/workflows/(?:pkgdown|rhub)\.ya?ml\)",
+                link,
+                re.IGNORECASE,
+            )
+            for link in extras
+        ):
+            raise ValueError("Review unfamiliar workflow links under Quick Links")
+        lines[i] = bullets.pop(title) + lines[i][len(line) :]
+    if bullets:
+        raise ValueError("Missing package workflow links under Quick Links")
+    return ""
 
 
 def _dashboard(text, reports):
@@ -495,29 +569,16 @@ def _dashboard(text, reports):
         if clean.count(_TABLE_START) != 1 or clean.count(_TABLE_END) != 1:
             raise ValueError("Malformed dashboard markers")
         first, last = clean.index(_TABLE_START), clean.index(_TABLE_END)
-        if last <= first or not all(line.startswith("|") for line in clean[first + 1 : last]):
-            raise ValueError("Expected only a table inside the dashboard markers")
+        if last <= first:
+            raise ValueError("Malformed dashboard markers")
+        previous = _previous_rows(clean[first + 1 : last])
     else:
         if clean.count(_LEGACY) != 1:
             raise ValueError("Expected one Package Status Overview table")
         first = last = clean.index(_LEGACY)
         while last + 1 < len(clean) and clean[last + 1].startswith("|"):
             last += 1
-    offset = 3 if marked else 2
-    stop = last if marked else last + 1
-    header = first + offset - 2
-    if (
-        header + 1 >= stop
-        or not clean[header].startswith("| Package | Lifecycle |")
-        or not re.fullmatch(r"\|(?: *:?-{3,}:? *\|)+", clean[header + 1])
-    ):
-        raise ValueError("Unrecognized dashboard table")
-    previous = {}
-    for row in clean[first + offset : stop]:
-        name = re.match(r"^\| \[([\w.]+)\]", row)
-        if not name or name[1] in previous:
-            raise ValueError("Review unfamiliar dashboard rows before migration")
-        previous[name[1]] = row
+        previous = _table_rows(clean[first : last + 1])
     if not previous.keys() <= {r["package"] for r in reports}:
         raise ValueError("Refusing to drop packages missing from manifest")
     # The hub can declare coverage independently of the package README.
@@ -533,15 +594,31 @@ def _dashboard(text, reports):
     label = "production" if any(_production(r) == "master" for r in reports) else "main"
     # Only managed rows can supply a status missing from the README.
     status_rows = previous if marked else {}
+    cells = [_dashboard_cells(r, status_rows) for r in reports]
     table = [
         _TABLE_START,
-        f"| Package | Lifecycle | CRAN | R-universe | {label} | dev | Coverage |",
-        "| --- | --- | --- | --- | --- | --- | --- |",
-        *(_dashboard_row(r, status_rows) for r in reports),
+        "## Package status",
+        "",
+        _STATUS_HEADER,
+        _SEPARATOR,
+        *("| " + " | ".join(row) + " |" for row, _ in cells),
+        "",
+        "## Development",
+        "",
+        _DEV_HEADER.format(label),
+        _SEPARATOR,
+        *("| " + " | ".join(row) + " |" for _, row in cells),
         _TABLE_END,
     ]
+    if first >= 2 and clean[first - 2 : first] == ["## Package Status Overview", ""]:
+        first -= 2
+    extra = _quick_links(lines, clean, reports, nl)
     return (
-        "".join(lines[:first]) + nl.join(table) + lines[last][len(clean[last]) :] + "".join(lines[last + 1 :])
+        "".join(lines[:first])
+        + nl.join(table)
+        + extra
+        + lines[last][len(clean[last]) :]
+        + "".join(lines[last + 1 :])
     )
 
 

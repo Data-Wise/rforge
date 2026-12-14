@@ -460,7 +460,8 @@ def test_branch_specific_checks(live, monkeypatch, events, main, dev):
         ),
     )
     report = badges.ecosystem(live, sync=True)
-    row = next(line for line in report["proposed"].splitlines() if line.startswith("| [RMediation]"))
+    development = report["proposed"].split("## Development")[1]
+    row = next(line for line in development.splitlines() if line.startswith("| [RMediation]"))
     data = badges._observe(report["packages"][1])
     labels = {
         "pr-manual": "PR/manual",
@@ -468,6 +469,65 @@ def test_branch_specific_checks(live, monkeypatch, events, main, dev):
         "unknown": "Unknown",
         "stale": "[![main]",
     }
-    for branch, state, cell in zip(("main", "dev"), (main, dev), row.split("|")[5:7], strict=True):
+    for branch, state, cell in zip(("main", "dev"), (main, dev), row.split("|")[2:4], strict=True):
         assert data[branch]["state"] == state
         assert cell.strip().startswith(labels[state])
+
+
+def test_split_dashboard(live):
+    path = live / "mediationverse/STATUS.md"
+    path.write_text(
+        "## Package Status Overview\n\n"
+        + path.read_text().split("# Hub\n\n")[1]
+        + "\n## Quick Links\n\n### GitHub Actions\n"
+        "- [RMediation workflows](https://github.com/data-wise/rmediation/actions)\n"
+        "- [mediationverse workflows](https://github.com/data-wise/mediationverse/actions)\n\nNotes.\n"
+    )
+    text = badges.ecosystem(live, sync=True)["proposed"]
+    assert "Package Status Overview" not in text
+    status, dev = text.split("## Development\n\n")
+    assert "## Package status\n\n| Package | Lifecycle | CRAN | R-universe |" in status
+    assert "| Package | main | dev | Coverage |" in dev
+    assert "branch=dev" not in status and "badges/RMediation" not in dev
+    tables, links = text.split("## Quick Links")
+    assert tables.count("| [RMediation]") == 2
+    assert "Site build" not in tables and "R-hub history" not in tables
+    assert links.count("[Site build]") == 2 and links.count("[R-hub history]") == 1
+    assert links.count("[RMediation workflows]") == 1 and links.endswith("Notes.\n")
+    path.write_text(text)
+    assert not badges.ecosystem(live, sync=True)["diff"]
+    (live / "rmediation/.github/workflows/rhub.yaml").unlink()
+    assert "[R-hub history]" not in badges.ecosystem(live, sync=True)["proposed"]
+
+
+def test_split_dashboard_rejects_damage(eco):
+    path = eco / "mediationverse/STATUS.md"
+    text = badges.ecosystem(eco, sync=True)["proposed"]
+    for bad in ("Keep my note", "## Development\n\nExtra", "## Other"):
+        path.write_text(text.replace("## Development", bad))
+        with pytest.raises(ValueError):
+            badges.ecosystem(eco, sync=True)
+
+
+def test_unfamiliar_workflow_link_is_preserved(eco):
+    path = eco / "mediationverse/STATUS.md"
+    text = badges.ecosystem(eco, sync=True)["proposed"]
+    path.write_text(text.replace("data-wise/rmediation/actions)", "data-wise/other/actions)"))
+    with pytest.raises(ValueError, match="workflow"):
+        badges.ecosystem(eco, sync=True)
+
+
+def test_old_managed_table_preserves_status_and_following_notes(eco):
+    path = eco / "mediationverse/STATUS.md"
+    badge = "[![Status](https://www.repostatus.org/badges/latest/wip.svg)](https://www.repostatus.org/#wip)"
+    path.write_text(
+        "<!-- rforge:badges start -->\n"
+        "| Package | Lifecycle | CRAN | R-universe | main | dev | Coverage |\n"
+        "| --- | --- | --- | --- | --- | --- | --- |\n"
+        f"| [RMediation](url) {badge} | Unknown | — | — | — | — | — |\n"
+        "<!-- rforge:badges end -->\n\n- Keep my note.\n"
+    )
+    text = badges.ecosystem(eco, sync=True)["proposed"]
+    assert text.count(badge) == 1 and text.endswith("\n\n- Keep my note.\n")
+    path.write_text(text)
+    assert not badges.ecosystem(eco, sync=True)["diff"]

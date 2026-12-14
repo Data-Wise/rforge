@@ -24,6 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The first dashboard migration takes repository statuses from package READMEs.
   Later syncs retain managed statuses when absent from the README. The pkgdown
   workflow link is labeled **Site build**.
+- Dashboard sync splits Package status and Development into two tables and
+  moves Site build and R-hub history to Quick Links.
 
 ## [2.28.0] - 2026-12-11
 

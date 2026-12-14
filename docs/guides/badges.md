@@ -59,11 +59,15 @@ manifest. Member paths are relative to the manifest file.
 /rforge:badges --eco --live
 ```
 
-Review the diff before adding `--write` to the preview. Only the package
-table in mediationverse/STATUS.md can change. The first sync recognizes
-the original Package Status Overview table. Later edits stay between
-`<!-- rforge:badges start -->` and `<!-- rforge:badges end -->`.
-Keep hand-written guidance outside these markers. Sync leaves all member
+Review the diff before adding `--write` to the preview. In mediationverse/STATUS.md,
+sync converts the legacy overview or a managed single table into two tables.
+**Package status** shows lifecycle, CRAN and R-universe. **Development**
+shows branch checks and coverage. Both repeat the package names.
+
+Keep notes outside `<!-- rforge:badges start -->` and `<!-- rforge:badges end -->`.
+Sync also updates the package workflow bullets under **Quick Links → GitHub
+Actions** in their existing order. Keep notes separate from these bullets.
+If both headings are absent, sync adds the links after the tables. Sync leaves all member
 READMEs alone. Space-separated badges can be audited together. Give each
 badge its own line before requesting a package edit.
 

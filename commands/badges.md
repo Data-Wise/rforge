@@ -45,7 +45,8 @@ inactive coverage and stale results from unavailable evidence. Never infer a pas
 build from a branch badge or registry membership. Respect PR target branches.
 Show coverage only for declared badges with a local Codecov upload workflow
 on production pushes. Keep live findings separate from preview decisions.
-Point out any legacy repository statuses the migration would remove.
+Review both tables (Package status and Development) and the workflow links
+under Quick Links → GitHub Actions. Point out any legacy repository statuses the migration would remove.
 Check the managed dashboard before removing a status from a package README.
 
 Resolve the requested root before changing directories. From the plugin root run
