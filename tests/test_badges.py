@@ -457,3 +457,24 @@ def test_yaml_comment_before_real_title(tmp_path):
     metadata = "---\n# Render options\nformat: gfm\n---\n"
     path.write_text(metadata + "# pkg\n")
     assert badges.audit(tmp_path, sync=True)["proposed"].startswith(metadata + "# pkg\n")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "\ufeff---\ntitle: pkg\n# options\n---\nIntro\n",
+        "---\n# pkg\nhttps://example.org\nExamples\n---\n<!-- badges: start -->\n<!-- badges: end -->\n",
+    ],
+)
+def test_ambiguous_release_header(tmp_path, text):
+    pilot(tmp_path).write_text(text)
+    with pytest.raises(ValueError, match="ambiguous"):
+        badges.audit(tmp_path, sync=True)
+
+
+def test_numbered_fence_before_badges(tmp_path):
+    path = pilot(tmp_path)
+    head, rest = path.read_text().split("\n\n", 1)
+    path.write_text(head + "\n\n10. ~~~md\n    Example\n    ~~~\n\n" + rest)
+    proposed = badges.audit(tmp_path, sync=True)["proposed"]
+    assert proposed.count("<!-- badges: start -->") == 1

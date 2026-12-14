@@ -142,15 +142,19 @@ _FENCE_OPEN = re.compile(r"(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)?(?:(`{3,})[^`]*|(~{3,
 def _markdown_lines(lines):
     """Yield original text, content with up to three spaces removed, and fence membership."""
     fence = ""
+    list_indent = ""
     for raw in lines:
         line = raw.rstrip("\r\n")
         content = re.sub(r"^ {1,3}", "", line).rstrip(" \t")
         if fence:
-            if len(content) >= len(fence) and not content.strip(fence[0]):
+            closer = line.removeprefix(list_indent).rstrip(" \t")
+            closer = re.sub(r"^ {1,3}", "", closer)
+            if len(closer) >= len(fence) and not closer.strip(fence[0]):
                 fence = ""
             yield line, content, True
         elif opening := _FENCE_OPEN.fullmatch(content):
             fence = opening[1] or opening[2]
+            list_indent = "" if content.startswith(fence) else " " * line.index(fence)
             yield line, content, True
         else:
             yield line, content, False
@@ -159,13 +163,13 @@ def _markdown_lines(lines):
 def _readme_lines(lines):
     """Skip recognizable YAML metadata without changing source line indices."""
     start = 0
-    if lines and lines[0].rstrip() == "---":
+    if lines and lines[0].removeprefix("\ufeff").rstrip() == "---":
         for i, line in enumerate(lines[1:], 1):
             if line.rstrip() in ("---", "..."):
                 start = i + 1
                 break
         fields = (s for s in lines[1 : start - 1] if s.strip() and not s.lstrip().startswith("#"))
-        if not start or not re.match(r"[\w.-]+[ \t]*:", next(fields, "")):
+        if not start or not re.match(r"[\w.-]+[ \t]*:(?:[ \t]|$)", next(fields, "")):
             raise ValueError("ambiguous README front matter")
     return enumerate(_markdown_lines(lines[start:]), start)
 
