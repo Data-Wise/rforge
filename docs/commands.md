@@ -18,7 +18,7 @@ Pick the family, then the command. Each family starts with a one-line TL;DR.
 | [Session Boundary](#session-boundary) | [`restore`](#rforgerestore) · [`finish`](#rforgefinish) |
 | [Status & Analysis](#status-analysis) | [`status`](#rforgestatus) · [`analyze`](#rforgeanalyze) · [`quick`](#rforgequick) · [`thorough`](#rforgethorough) |
 | [Ecosystem Management](#ecosystem-management) | [`detect`](#rforgedetect) · [`cascade`](#rforgecascade) · [`impact`](#rforgeimpact) · [`release`](#rforgerelease) · [`deps`](#rforgedeps) · [`r:deps-sync`](#rforgerdeps-sync) |
-| [Documentation & Tasks](#documentation-tasks) | [`docs:check`](#rforgedocscheck) · [`announce`](#rforgeannounce) · [`complete`](#rforgecomplete) · [`capture`](#rforgecapture) · [`next`](#rforgenext) |
+| [Documentation & Tasks](#documentation-tasks) | [`docs:check`](#rforgedocscheck) · [`badges`](#rforgebadges) · [`announce`](#rforgeannounce) · [`complete`](#rforgecomplete) · [`capture`](#rforgecapture) · [`next`](#rforgenext) |
 | [Agent Harness](#agent-harness) | [`harness:review`](#rforgeharnessreview) · [`harness:setup`](#rforgeharnesssetup) |
 | [Health Checks](#health-checks) | [`health`](#rforgehealth) · [`r:check`](#rforgercheck) |
 | [R Development Cycle](#r-development-cycle) | [`r:load`](#rforgerload) · [`r:document`](#rforgerdocument) · [`r:test`](#rforgertest) · [`r:coverage`](#rforgercoverage) · [`r:build`](#rforgerbuild) · [`r:install`](#rforgerinstall) · [`r:site`](#rforgersite) · [`r:cycle`](#rforgercycle) |
@@ -34,7 +34,7 @@ Looking for something else? [By time budget](#by-time-budget), [by use case](#by
 - [Session Boundary](#session-boundary) (2 commands)
 - [Status & Analysis](#status-analysis) (4 commands)
 - [Ecosystem Management](#ecosystem-management) (6 commands)
-- [Documentation & Tasks](#documentation-tasks) (5 commands)
+- [Documentation & Tasks](#documentation-tasks) (6 commands)
 - [Agent Harness](#agent-harness) (2 commands)
 - [Health Checks](#health-checks) (2 commands)
 - [R Development Cycle](#r-development-cycle) (8 commands)
@@ -599,6 +599,17 @@ A complete site stage proves route presence only, not content freshness or the C
     workflow scan is best effort.
 
 
+
+### /rforge:badges
+
+Check one package's README badge links and workflow pins offline.
+
+```bash
+/rforge:badges [path] [--sync [--write]]
+```
+
+Use `--sync` to preview. Add `--write` to confirm the exact diff on a clean
+feature branch. README code never runs. See the [badge guide](guides/badges.md).
 
 ### /rforge:announce
 

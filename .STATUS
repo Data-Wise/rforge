@@ -3,9 +3,9 @@ updated: 2026-12-13
 status: Active
 version: 2.28.0
 last_release: 2026-12-11 v2.28.0 (minor, 49 commands). PR #208 merged into main at 7f5ac02. CI and docs deployment passed. Homebrew tap PR #262 merged at 5774688. https://github.com/Data-Wise/rforge/releases/tag/v2.28.0
-done: Released /rforge:harness:review (#202) and /rforge:harness:setup (#206) in v2.28.0. PR #209 recorded the release on dev at e85c986.
+done: Implemented Phase 1 of /rforge:badges locally (offline audit and reviewed README edits). Verified three isolated pilots including the probmed Quarto render. Released /rforge:harness:review (#202) and /rforge:harness:setup (#206) in v2.28.0. PR #209 recorded the release on dev at e85c986.
 in_progress: Post-release verification remains open. Setup on a real package and loading the generated files in Claude Code and Codex are unverified.
-next: Verify harness setup and agent loading on an isolated copy of a real package. The user still needs to confirm brew upgrade rforge and brew audit for v2.28.0.
+next: Badge Phase 2 covers live checks, the ecosystem dashboard and harness review integration. Verify harness setup and agent loading on an isolated copy of a real package. The user still needs to confirm brew upgrade rforge and brew audit for v2.28.0.
 follow_up: Track site redirects and output overrides in #123. Optional work includes root-relative link checks in scripts/a2_observations.py (inspect_pages) and a real-package Codex rforge-lint CI parity check. Local branch and worktree cleanup remains with the user.
 
 # v2.28.0 released — 2026-12-11
