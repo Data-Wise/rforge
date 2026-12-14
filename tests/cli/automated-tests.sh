@@ -122,6 +122,7 @@ PUBLIC_MODULES=(
     lib.announce
     lib.cranstatus
     lib.harness
+    lib.badges
 )
 
 for mod in "${PUBLIC_MODULES[@]}"; do

@@ -38,6 +38,8 @@ of the package.
 `/rforge:harness:setup` creates or updates a harness. When a package has no harness, `review` reports
 `status: none` and names `setup` as the next step.
 
+Include offline badge advisories from the report. They do not change the harness verdict. Never initiate a sync or network check.
+
 ## Usage
 
 ```
