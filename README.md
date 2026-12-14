@@ -8,7 +8,7 @@
 
 Self-contained R package analysis for Claude Code. As of v1.3.0 the plugin is fully self-sufficient — pure-Python `lib/` modules handle discovery, dependencies, status, and init. No MCP server required.
 
-Check README badges offline with `/rforge:badges`. Use `--sync` to [preview badge edits](docs/guides/badges.md).
+Check README badges offline with `/rforge:badges`, add `--eco` for the dashboard or `--live` for public evidence. Use `--sync` to [preview badge edits](docs/guides/badges.md).
 
 ## Codex personal plugin
 

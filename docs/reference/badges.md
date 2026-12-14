@@ -4,17 +4,25 @@
 
 ## Module overview
 
-Offline R package README badge checks and reviewed edits. Never executes README code.
+R package badges, optional live checks and reviewed README or dashboard edits. Never executes README code.
 
 ## Functions
 
 ### `audit()`
 
 ```python
-def audit(path='.', *, sync=False)
+def audit(path='.', *, sync=False, local=False)
 ```
 
 Audit one package offline. With sync, include a proposed README and unified diff.
+
+### `ecosystem()`
+
+```python
+def ecosystem(path='.', *, sync=False)
+```
+
+Audit a manifest and preview changes confined to the mediationverse dashboard.
 
 ### `main()`
 
@@ -22,4 +30,4 @@ Audit one package offline. With sync, include a proposed README and unified diff
 def main(argv=None)
 ```
 
-Run the offline audit or preview. Exit 1 at the selected threshold, 2 if blocked.
+Run a badge audit or reviewed sync. Exit 1 at the selected threshold, 2 if blocked.

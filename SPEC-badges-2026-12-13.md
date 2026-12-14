@@ -1,6 +1,6 @@
 # Package badges and the mediationverse dashboard
 
-Approved design · 2026-12-13 · Implementation pending
+Approved design · 2026-12-13 · Both phases implemented locally. Live verification remains incomplete.
 
 Help maintainers see which claims a README can support and preview safe
 corrections. Accuracy takes priority over badge count or uniform styling.

@@ -1,6 +1,6 @@
 # Check README badges
 
-3 minutes · One R package · Offline
+3 minutes · Package or ecosystem · Offline by default
 
 !!! tip "TL;DR (30 seconds)"
     Run `/rforge:badges` at the package root. Add `--sync` to inspect
@@ -31,8 +31,7 @@ and coverage remain unverified offline.
 
 Sync collects adjacent recognized badges into the managed block, preserves
 custom badges and removes repository status and manual R-hub badges from
-the package header. Review these removals. Dashboard edits are outside this
-command. Resolve duplicate or conflicting badges before applying changes.
+the package header. Review these removals. Use ecosystem mode separately for dashboard edits. Resolve duplicate or conflicting badges before applying changes.
 
 !!! warning "When edits are blocked"
     Use a feature branch with a clean, tracked README at the Git root.
@@ -46,6 +45,46 @@ probmed, preserve both the stable core and experimental estimands. If
 `render-required` appears, review the package's render instructions. Run
 the render separately and repeat the audit to compare the badge rows.
 Matching badges alone cannot verify the rest of the rendered page.
+
+## Review an ecosystem
+
+Run these from the directory whose `.rforge.yaml` points to the ecosystem
+manifest. Member paths are relative to the manifest file.
+
+```bash
+/rforge:badges --eco
+/rforge:badges --eco --sync
+/rforge:badges --eco --live
+```
+
+Review the diff before adding `--write` to the preview. Only the package
+table in mediationverse/STATUS.md can change. The first sync recognizes
+the original Package Status Overview table. Later edits stay between
+`<!-- rforge:badges start -->` and `<!-- rforge:badges end -->`.
+Keep hand-written guidance outside these markers. Sync leaves all member
+READMEs alone. Space-separated badges can be audited together. Give each
+badge its own line before requesting a package edit.
+
+The package column keeps repository status and links to available website
+and manual R-hub workflows. The table reflects local declarations. Coverage may also be declared on the dashboard. A dash means no applicable badge was found.
+Check the live report for current results. The table stays stable across
+network outages and CI runs.
+
+## Verify live evidence
+
+Use `--live` for a single package or add `--eco` for the whole registry.
+This sends package and repository names to public services. The report
+includes UTC observation times and source URLs.
+
+- CRAN check results are compared with recorded publication status.
+- R-universe platform builds can disagree. Review the JSON platform rows.
+- GitHub push runs must cover the requested branch HEAD. A stale result
+  cannot establish current success. Manual R-hub runs have separate dates.
+- Codecov checks compare coverage commits with the production branch where coverage is declared.
+
+Unknown evidence makes verification incomplete. Review the sources before
+changing any declarations. Harness review includes only offline badge advice
+and keeps its existing exit thresholds.
 
 ## Automation
 

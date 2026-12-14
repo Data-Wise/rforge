@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `/rforge:badges` audits one package offline, previews badge changes with
   `--sync` and applies a confirmed edit with `--sync --write`. It leaves
   README rendering to the maintainer.
+- `--eco` audits manifest members and previews the mediationverse dashboard.
+  `--live` checks registry, workflow and coverage evidence. Harness review
+  includes offline badge advice without changing its verdict.
 
 ## [2.28.0] - 2026-12-11
 

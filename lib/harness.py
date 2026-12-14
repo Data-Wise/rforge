@@ -1809,7 +1809,18 @@ def review(path: str | os.PathLike[str], *, expect: str | None = None, fail_on: 
         raise ValueError(f"unknown fail_on {fail_on!r}")
     level = fail_on or ("error" if expect else "none")
     try:
-        return _review(os.fspath(path), expect, level)
+        report = _review(os.fspath(path), expect, level)
+        # Advisory only. Keep badge findings out of harness severity and setup decisions.
+        if report["audited"] and any(os.path.isfile(os.path.join(path, "README." + ext)) for ext in ("md", "qmd", "Rmd")):
+            from . import badges
+            try:
+                report["badges"] = badges.audit(path, local=True)
+            except Exception as exc:  # noqa: BLE001 - badge diagnostics never gate the harness
+                report["messages"].append(f"Badge audit incomplete: {type(exc).__name__}")
+            else:
+                for item in report["badges"]["findings"]:
+                    report["messages"].append(f"Badge advisory ({item['rule']}): {item['message']}")
+        return report
     except Exception as exc:  # noqa: BLE001 - the contract is a report, never an exception
         return _report([], mode=None, status=None, incomplete=True, audited=True, expect=expect, fail_on=level,
                        messages=[f"internal error ({type(exc).__name__}); the audit did not finish"])

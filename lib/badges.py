@@ -1,4 +1,4 @@
-"""Offline R package README badge checks and reviewed edits. Never executes README code."""
+"""R package badges, optional live checks and reviewed README or dashboard edits. Never executes README code."""
 
 import argparse
 import difflib
@@ -7,10 +7,11 @@ import re
 import subprocess
 import sys
 import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import parse_qsl, urlencode, urlsplit
+from urllib.parse import parse_qsl, quote, urlencode, urlsplit
 
-from . import discovery, harness
+from . import _cranio, cranstatus, discovery, harness, runiverse
 
 _START = "<!-- badges: start -->"
 _END = "<!-- badges: end -->"
@@ -54,8 +55,8 @@ def _workflows(root):
     return files, checks[0] if len(checks) == 1 else None
 
 
-def _identity(root, desc):
-    for base in (root, root.parent, root.parent.parent):
+def _identity(root, desc, local):
+    for base in () if local else (root, root.parent, root.parent.parent):
         rel = discovery._read_config_manifest_path(base)
         if rel and (base / rel).resolve().is_relative_to(base):
             manifest = discovery.read_manifest(base / rel)
@@ -67,7 +68,7 @@ def _identity(root, desc):
     return (match[1].removesuffix(".git") if match else None), None
 
 
-def _branch(path):
+def _push(path):
     # Only infer a production branch from an explicit push filter.
     text = path.read_text(encoding="utf-8")
     match = re.search(
@@ -77,7 +78,13 @@ def _branch(path):
     if match:
         names = match[1].split(",") if match[1] else match[2].split("\n      - ")
         names = [x.strip(" '\"") for x in names]
-        return next((b for b in ("main", "master") if b in names), None)
+        return names
+    return []
+
+
+def _branch(path):
+    names = _push(path)
+    return next((b for b in ("main", "master") if b in names), None)
 
 
 _ACTION = re.compile(
@@ -175,29 +182,46 @@ def _service(image, link, package, repo):
     return None, True
 
 
-def audit(path=".", *, sync=False):
+def _read_layout(text, sync=False):
+    # Treat space-separated rows as multiple badges only during read-only audit.
+    numbers = []
+    expanded = []
+    for number, line in enumerate(text.splitlines(True), 1):
+        parts = re.split(r"(?<=\))[ \t]+(?=\[!\[)", line) if not sync else [line]
+        expanded.extend(parts)
+        numbers.extend([number] * len(parts))
+    lines, rows, start, end = _layout("\n".join(l.rstrip("\r\n") for l in expanded) if not sync else text)
+    return lines, rows, start, end, numbers
+
+
+def audit(path=".", *, sync=False, local=False):
     """Audit one package offline. With sync, include a proposed README and unified diff."""
     root = Path(path).resolve()
     source = _source(root)
     text = source.read_bytes().decode("utf-8")
-    lines, rows, start, end = _layout(text)
+    lines, rows, start, end, numbers = _read_layout(text, sync)
+    lifecycle = []
+    if (root / "DESCRIPTION").is_symlink():
+        raise ValueError("Unsafe DESCRIPTION")
+
     files, workflow = _workflows(root)
     desc = discovery.read_description(root / "DESCRIPTION")
     if not desc:
         raise ValueError("Missing package identity in DESCRIPTION")
-    repo, cran = _identity(root, desc)
+    repo, cran = _identity(root, desc, local)
     findings = []
     seen = set()
     edits = {}
     new = ""
     stages = set()
+    repo_status = ""
 
     def flag(rule, message, i=None, severity="warn"):
         findings.append(
             {
                 "rule": rule,
                 "severity": severity,
-                "line": i + 1 if i is not None else None,
+                "line": numbers[i] if i is not None else None,
                 "message": message,
             }
         )
@@ -212,6 +236,12 @@ def audit(path=".", *, sync=False):
             re.IGNORECASE,
         ):
             stages.add(alt.lower())
+            if (
+                image.startswith("https://img.shields.io/")
+                and link.startswith("https://")
+                and not re.search(r"[|<>]", line)
+            ):
+                lifecycle.append(line.strip())
             stage = re.search(r"lifecycle-([a-z]+)-", image)
             label = re.match(r"Lifecycle:\s*([a-z]+)", alt, re.IGNORECASE)
             if stage and label and stage[1] != label[1].lower():
@@ -225,7 +255,14 @@ def audit(path=".", *, sync=False):
             key = "workflow/" + name
             if repo and (
                 owner.lower() != repo.lower()
-                or link.split("?")[0].lower() != f"https://github.com/{repo}/actions/workflows/{name}".lower()
+                or (
+                    link.split("?")[0].lower()
+                    != f"https://github.com/{repo}/actions/workflows/{name}".lower()
+                    and not (
+                        name in ("pkgdown.yaml", "pkgdown.yml")
+                        and link.lower().rstrip("/") == "https://" + repo.lower().replace("/", ".github.io/")
+                    )
+                )
             ):
                 flag(
                     "identity",
@@ -260,6 +297,8 @@ def audit(path=".", *, sync=False):
             else:
                 flag("unknown", f"Verify {name} branch manually", i, "info")
         elif _HUB.match(image):
+            if "repostatus.org/" in image:
+                repo_status = line.strip()
             flag("hub", "Keep repository status and R-hub on the dashboard", i)
             line = ""
         elif "lifecycle-" not in image:
@@ -307,7 +346,7 @@ def audit(path=".", *, sync=False):
             )
     if source.suffix != ".md":
         md = root / "README.md"
-        if not md.exists() or list(_layout(md.read_text(encoding="utf-8"))[1].values()) != list(
+        if not md.exists() or list(_read_layout(md.read_text(encoding="utf-8"))[1].values()) != list(
             rows.values()
         ):
             command = (
@@ -321,6 +360,13 @@ def audit(path=".", *, sync=False):
         "repo": repo,
         "path": source.name,
         "badges": len(rows),
+        "lifecycle": lifecycle,
+        "repo_status": repo_status,
+        "services": sorted(seen & {"coverage", "CRAN", "R-universe"}),
+        "push": _push(files[workflow]) if workflow else [],
+        "cran": cran,
+        "website": next((n for n in ("pkgdown.yaml", "pkgdown.yml") if n in files), None),
+        "rhub": next((n for n in ("rhub.yaml", "rhub.yml") if n in files), None),
         "workflow": workflow,
         "findings": findings,
     }
@@ -335,17 +381,348 @@ def audit(path=".", *, sync=False):
     return result
 
 
+_TABLE_START = "<!-- rforge:badges start -->"
+_TABLE_END = "<!-- rforge:badges end -->"
+_LEGACY = "| Package | Lifecycle | Repo Status | Build | Website | R-hub | Coverage | CRAN |"
+_REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9][\w.-]*")
+
+
+def _production(report):
+    return "master" if "master" in report["push"] and "main" not in report["push"] else "main"
+
+
+def _dashboard_row(report, previous):
+    pkg, repo, check = report["package"], report["repo"], report["workflow"]
+    owner = repo.split("/")[0].lower()
+    services = report["services"]
+    base = f"https://github.com/{repo}"
+    package = f"[{pkg}]({base})"
+    status = report["repo_status"] or next(
+        (
+            m[0]
+            for m in _BADGE.finditer(previous.get(pkg, ""))
+            if m[2].startswith("https://www.repostatus.org/")
+        ),
+        "",
+    )
+    if status:
+        package += " " + status
+    if report["website"]:
+        package += f" [Website]({base}/actions/workflows/{report['website']})"
+    if report["rhub"]:
+        package += f" [R-hub history]({base}/actions/workflows/{report['rhub']})"
+    cells = [package, " ".join(report["lifecycle"]) or "Unknown"]
+    cran = "—"
+    if "CRAN" in services:
+        cran = (
+            f"[![CRAN](https://www.r-pkg.org/badges/version/{pkg})](https://CRAN.R-project.org/package={pkg}) "
+            f"[![Checks](https://badges.cranchecks.info/worst/{pkg}.svg)]({_cranio.package_url(pkg)})"
+        )
+    cells.append(cran)
+    universe = f"https://{owner}.r-universe.dev"
+    cells.append(
+        f"[![R-universe]({universe}/badges/{pkg})]({universe}/{pkg})" if "R-universe" in services else "—"
+    )
+    for branch in (_production(report), "dev"):
+        if branch in report["push"]:
+            image = f"https://img.shields.io/github/actions/workflow/status/{repo}/{check}?branch={branch}&event=push"
+            cells.append(f"[![{branch}]({image})]({base}/actions/workflows/{check}?query=branch%3A{branch})")
+        else:
+            cells.append("No push" if report["push"] else "Unknown")
+    cells.append(
+        f"[![Coverage](https://codecov.io/gh/{repo}/graph/badge.svg)](https://app.codecov.io/gh/{repo})"
+        if "coverage" in services
+        else "—"
+    )
+    return "| " + " | ".join(cells) + " |"
+
+
+def _dashboard(text, reports):
+    lines = text.splitlines(True)
+    clean = [line.rstrip("\r\n") for line in lines]
+    if "<!-- rforge:badges" in text:
+        if clean.count(_TABLE_START) != 1 or clean.count(_TABLE_END) != 1:
+            raise ValueError("Malformed dashboard markers")
+        first, last = clean.index(_TABLE_START), clean.index(_TABLE_END)
+        if last <= first or not all(line.startswith("|") for line in clean[first + 1 : last]):
+            raise ValueError("Expected only a table inside the dashboard markers")
+    else:
+        if clean.count(_LEGACY) != 1:
+            raise ValueError("Expected one Package Status Overview table")
+        first = last = clean.index(_LEGACY)
+        while last + 1 < len(clean) and clean[last + 1].startswith("|"):
+            last += 1
+    offset = 2 if clean[first] == _LEGACY else 3
+    stop = last + 1 if offset == 2 else last
+    header = first + offset - 2
+    if (
+        header + 1 >= stop
+        or not clean[header].startswith("| Package | Lifecycle |")
+        or not re.fullmatch(r"\|(?: *:?-{3,}:? *\|)+", clean[header + 1])
+    ):
+        raise ValueError("Unrecognized dashboard table")
+    previous = {}
+    for row in clean[first + offset : stop]:
+        name = re.match(r"^\| \[([\w.]+)\]", row)
+        if not name or name[1] in previous:
+            raise ValueError("Review unfamiliar dashboard rows before migration")
+        previous[name[1]] = row
+    if not previous.keys() <= {r["package"] for r in reports}:
+        raise ValueError("Refusing to drop packages missing from manifest")
+    # The hub can declare coverage independently of the package README.
+    for report in reports:
+        pkg = report["package"]
+        for _, image, link in _BADGE.findall(previous.get(pkg, "")):
+            if image.startswith("https://codecov.io/gh/"):
+                if _service(image, link, pkg, report["repo"]) != ("coverage", True):
+                    raise ValueError(f"Check dashboard coverage identity for {pkg}")
+                if "coverage" not in report["services"]:
+                    report["services"].append("coverage")
+    nl = "\r\n" if lines[first].endswith("\r\n") else "\n"
+    label = "production" if any(_production(r) == "master" for r in reports) else "main"
+    table = [
+        _TABLE_START,
+        f"| Package | Lifecycle | CRAN | R-universe | {label} | dev | Coverage |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
+        *(_dashboard_row(r, previous) for r in reports),
+        _TABLE_END,
+    ]
+    return (
+        "".join(lines[:first]) + nl.join(table) + lines[last][len(clean[last]) :] + "".join(lines[last + 1 :])
+    )
+
+
+def ecosystem(path=".", *, sync=False):
+    """Audit a manifest and preview changes confined to the mediationverse dashboard."""
+    base = Path(path).resolve()
+    rel = discovery._read_config_manifest_path(base)
+    if not rel or not (base / rel).resolve().is_relative_to(base):
+        raise ValueError("Run --eco at the ecosystem root with a local manifest")
+    manifest = (base / rel).resolve()
+    registry = discovery.read_manifest(manifest)
+    if not registry or not registry.packages:
+        raise ValueError("No manifest members")
+    reports = []
+    findings = []
+    hub = None
+    for entry in registry.packages:
+        root = (manifest.parent / (entry.path or "")).resolve()
+        if not entry.path or not root.is_relative_to(base) or not _REPO.fullmatch(entry.repo or ""):
+            raise ValueError(f"Invalid manifest entry for {entry.name}")
+        report = audit(root)
+        package = report["package"]
+        if (
+            not _cranio.valid_package_name(package)
+            or package.lower() != (entry.name or "").lower()
+            or report["repo"] != entry.repo
+            or any(r["package"].lower() == package.lower() for r in reports)
+        ):
+            raise ValueError(f"Conflicting manifest identity for {entry.name}")
+        if package == "mediationverse":
+            hub = root
+        reports.append(report)
+        findings.extend(dict(f, path=f"{package}/{report['path']}") for f in report["findings"])
+    if not hub or (hub / "STATUS.md").is_symlink() or not (hub / "STATUS.md").is_file():
+        raise ValueError("Missing or unsafe mediationverse/STATUS.md")
+    text = (hub / "STATUS.md").read_bytes().decode("utf-8")
+    proposed = _dashboard(text, reports)
+    result = {"root": str(hub), "path": "STATUS.md", "packages": reports, "findings": findings}
+    if proposed != text:
+        findings.append(
+            {
+                "severity": "warn",
+                "rule": "dashboard",
+                "line": None,
+                "message": "Preview dashboard drift with --eco --sync",
+            }
+        )
+    if sync:
+        if any(f["severity"] == "error" for f in findings):
+            raise ValueError("Resolve package errors before dashboard sync")
+        result.update(
+            proposed=proposed,
+            diff="".join(
+                difflib.unified_diff(
+                    text.splitlines(True), proposed.splitlines(True), "STATUS.md", "STATUS.md"
+                )
+            ),
+        )
+    return result
+
+
+def _json(url):
+    response = _cranio.http_get(url, timeout=8)
+    if response["status"] == 200:
+        try:
+            return json.loads(response["body"])
+        except ValueError:
+            pass
+    return None
+
+
+def _first(url, key):
+    data = _json(url)
+    rows = data.get(key) if isinstance(data, dict) else None
+    return rows[0] if isinstance(rows, list) and rows and isinstance(rows[0], dict) else {}
+
+
+def _run_state(run, head, branch):
+    if not head or not run.get("head_sha") or run.get("event") != "push" or run.get("head_branch") != branch:
+        return "unknown"
+    if run["head_sha"] != head:
+        return "stale"
+    return _outcome(run)
+
+
+def _outcome(run):
+    if run.get("status") in ("queued", "waiting", "pending", "requested", "in_progress"):
+        return "pending"
+    if run.get("status") != "completed":
+        return "unknown"
+    return {
+        "success": "passing",
+        "failure": "failing",
+        "timed_out": "failing",
+        "startup_failure": "failing",
+    }.get(run.get("conclusion"), "unknown")
+
+
+def _universe(owner, pkg):
+    result = {"source": runiverse.api_url(owner, pkg), "state": "unknown"}
+    reason, data = runiverse.fetch_status(owner, pkg)
+    if reason == "not_found":
+        result["state"] = "unregistered"
+    elif isinstance(data, dict) and data.get("Package") == pkg:
+        builds = data.get("_binaries")
+        if isinstance(builds, list) and all(isinstance(b, dict) for b in builds):
+            summary = runiverse.summarize(data)
+            rows = summary["platforms"]
+            result["platforms"] = rows
+            if rows and all(r["ok"] or r["status"] in ("failed", "failure", "error") for r in rows):
+                result["state"] = (
+                    "built" if summary["green"] else "mixed" if any(r["ok"] for r in rows) else "failed"
+                )
+    return result
+
+
+def _observe(report):
+    pkg, repo = report["package"], report["repo"]
+    if not _cranio.valid_package_name(pkg) or not _REPO.fullmatch(repo or ""):
+        raise ValueError("Live checks require a valid package and GitHub repository")
+    live = {"observed_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    cran = cranstatus.fetch_status(pkg)
+    state = cran["headline"]
+    live["CRAN"] = {
+        "source": _cranio.package_url(pkg),
+        "state": "unknown" if state == "INCOMPLETE" else state.lower(),
+        "version": cran.get("current_version"),
+    }
+    live["R-universe"] = _universe(repo.split("/")[0], pkg)
+    api = f"https://api.github.com/repos/{repo}"
+    url = api + "/branches?per_page=100"
+    branches = _json(url)
+    valid = isinstance(branches, list) and all(
+        isinstance(b, dict)
+        and isinstance(b.get("name"), str)
+        and isinstance(b.get("commit"), dict)
+        and isinstance(b["commit"].get("sha"), str)
+        and b["commit"]["sha"]
+        for b in branches
+    )
+    heads = {b["name"]: b["commit"].get("sha") for b in branches} if valid else {}
+    actions = api + "/actions/workflows/"
+    for branch in (_production(report), "dev"):
+        head = heads.get(branch)
+        record = {"source": url, "head": head, "state": "unknown"}
+        if branch not in heads and valid and 0 < len(branches) < 100:
+            record["state"] = "absent"
+        elif head and branch in report["push"]:
+            source = (
+                actions + quote(report["workflow"], safe="") + f"/runs?branch={branch}&event=push&per_page=1"
+            )
+            run = _first(source, "workflow_runs")
+            record.update(
+                source=source,
+                state=_run_state(run, head, branch),
+                sha=run.get("head_sha"),
+                date=run.get("created_at"),
+            )
+        elif head and report["push"]:
+            record["state"] = "no-push"
+        live[branch] = record
+    if report["rhub"]:
+        source = actions + report["rhub"] + "/runs?event=workflow_dispatch&per_page=1"
+        run = _first(source, "workflow_runs")
+        state = "unknown"
+        if run.get("event") == "workflow_dispatch" and run.get("created_at"):
+            state = "cancelled" if run.get("conclusion") == "cancelled" else _outcome(run)
+        live["R-hub"] = {"source": source, "state": state, "date": run.get("created_at")}
+    if "coverage" in report["services"]:
+        production = _production(report)
+        source = (
+            "https://api.codecov.io/api/v2/github/"
+            + repo.replace("/", "/repos/")
+            + "/commits/?branch="
+            + production
+        )
+        commit = _first(source, "results")
+        totals = commit.get("totals")
+        pct = totals.get("coverage") if isinstance(totals, dict) else None
+        state = "unknown"
+        if (
+            heads.get(production)
+            and commit.get("branch") == production
+            and commit.get("commitid")
+            and pct is not None
+        ):
+            state = "current" if commit["commitid"] == heads[production] else "stale"
+        live["coverage"] = {"source": source, "state": state, "percent": pct, "sha": commit.get("commitid")}
+    return live
+
+
+def _verify(report):
+    report["incomplete"] = False
+    for row in report.get("packages", [report]):
+        live = row["live"] = _observe(row)
+
+        def warn(rule, message, row=row):
+            item = {
+                "rule": rule,
+                "message": message,
+                "severity": "warn",
+                "line": None,
+                "path": row["package"] + "/" + row["path"],
+            }
+            row["findings"].append(item)
+            if row is not report:
+                report["findings"].append(item)
+
+        status = live["CRAN"]["state"]
+        if status != "unknown" and row["cran"] and (status != "not-on-cran") != (row["cran"] == "on-cran"):
+            warn("publication", "Check CRAN evidence against the manifest before changing publication status")
+        for key, data in live.items():
+            if key == "observed_at":
+                continue
+            if data["state"] == "unknown":
+                report["incomplete"] = True
+            elif data["state"] in ("stale", "failing", "mixed", "failed", "warnings", "cancelled"):
+                warn("live", f"{key} is {data['state']}. Review {data['source']}")
+            elif key == "R-universe" and data["state"] == "unregistered" and key in row["services"]:
+                warn("registration", "Verify the R-universe badge against the registry")
+
+
 def _guard(root, name):
     state, dirty = harness._git_dirty(str(root), [name], [name])
     if state != "ok" or dirty or not harness._git_is_toplevel(str(root)):
-        raise ValueError(f"Requires a clean tracked README at repository root ({state})")
+        raise ValueError(f"Requires a clean tracked file at repository root ({state})")
     branch = harness._git(str(root), "symbolic-ref", "-q", "--short", "HEAD").stdout.strip()
     if not branch or branch in {"main", "master"}:
         raise ValueError("Use a feature branch")
     return branch
 
 
-def _apply(root, report):
+def _apply(base, report, inspect):
+    root = Path(report.get("root", base))
     name = report["path"]
     branch = _guard(root, name)
     print(report["diff"], file=sys.stderr)
@@ -356,16 +733,18 @@ def _apply(root, report):
     with tempfile.TemporaryDirectory(dir=root) as folder:
         tmp = Path(folder) / name
         tmp.write_bytes(report["proposed"].encode("utf-8"))
-        if _guard(root, name) != branch or audit(root, sync=True) != report:
+        if _guard(root, name) != branch or inspect(base, sync=True) != report:
             raise ValueError("Inputs changed. Preview again.")
         tmp.chmod(target.stat().st_mode & 0o777)
         tmp.replace(target)
-    return dict(audit(root), written=True)
+    return dict(inspect(base), written=True)
 
 
 def main(argv=None):
-    """Run the offline audit or preview. Exit 1 at the selected threshold, 2 if blocked."""
+    """Run a badge audit or reviewed sync. Exit 1 at the selected threshold, 2 if blocked."""
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--live", action="store_true", help="read public registry and workflow evidence")
+    parser.add_argument("--eco", action="store_true", help="audit manifest members and sync only STATUS.md")
     parser.add_argument("--path", default=".")
     parser.add_argument("--write", action="store_true", help="confirm and apply --sync interactively")
     parser.add_argument("--sync", action="store_true", help="preview a unified diff")
@@ -376,22 +755,41 @@ def main(argv=None):
         if args.write and not args.sync:
             raise ValueError("--write requires --sync")
         root = Path(args.path).resolve()
-        report = audit(root, sync=args.sync)
+        inspect = ecosystem if args.eco else audit
+        report = inspect(root, sync=args.sync)
         if args.write and report["diff"]:
-            report = _apply(root, report)
+            report = _apply(root, report, inspect)
         report.pop("proposed", None)
+        if args.live:
+            _verify(report)
     except (OSError, ValueError, EOFError, subprocess.SubprocessError) as exc:
         print(json.dumps({"error": str(exc)}) if args.format == "json" else str(exc))
         return 2
     if args.format == "json":
         print(json.dumps(report))
     else:
-        print(f"{report['path']} — {report['badges']} badges (offline)")
+        print(
+            f"{len(report['packages'])} packages"
+            if args.eco
+            else f"{report['path']} — {report['badges']} badges"
+        )
+        if args.live:
+            for member in report.get("packages", [report]):
+                print(member["package"], member["live"]["observed_at"])
+                for name, item in member["live"].items():
+                    if name != "observed_at":
+                        print(name, item["state"], item.get("date") or "", item["source"])
+            if report["incomplete"]:
+                print("INCOMPLETE live evidence")
         for f in report["findings"]:
-            print(f"{f['line'] or '-'} {f['severity']} {f['rule']} {f['message']}")
+            print(
+                f"{f.get('path', report['path'])} {f['line'] or '-'} {f['severity']} {f['rule']} {f['message']}"
+            )
         if report.get("written"):
             print("Updated", report["path"])
         print(report.get("diff", ""), end="")
+    if report.get("incomplete"):
+        return 2
     return int(
         any(f["severity"] in (args.fail_on, "error") for f in report["findings"]) and args.fail_on != "none"
     )

@@ -602,10 +602,11 @@ A complete site stage proves route presence only, not content freshness or the C
 
 ### /rforge:badges
 
-Check one package's README badge links and workflow pins offline.
+Check one package offline or use `--eco` at the manifest root to audit the dashboard.
+Add `--live` to read public evidence. Ecosystem sync targets only mediationverse/STATUS.md.
 
 ```bash
-/rforge:badges [path] [--sync [--write]]
+/rforge:badges [path] [--eco] [--live] [--sync [--write]]
 ```
 
 Use `--sync` to preview. Add `--write` to confirm the exact diff on a clean
