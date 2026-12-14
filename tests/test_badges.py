@@ -1,0 +1,299 @@
+"""Offline badge fixtures are header excerpts, never executable inputs."""
+
+import json
+import socket
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from lib import badges
+
+
+def pilot(root, name="missingmed"):
+    ext = "qmd" if name == "probmed" else "md"
+    source = root / ("README." + ext)
+    header = (Path(__file__).parent / "fixtures/badges" / f"{name}.{ext}").read_bytes()
+    source.write_bytes(header + b"\n## About\n\nKeep this text.\n")
+    if ext == "qmd":
+        (root / "README.md").write_bytes(header)
+    (root / "DESCRIPTION").write_text(
+        f"Package: {name}\nURL: https://github.com/Data-Wise/{name}\n"
+    )
+    workflows = root / ".github/workflows"
+    workflows.mkdir(parents=True)
+    check = "check.yml" if name == "missingmed" else "R-CMD-check.yaml"
+    (workflows / check).write_text(
+        "name: R-CMD-check\non:\n  push:\n    branches: [main]\n"
+    )
+    for other in ["pkgdown.yaml", "rhub.yaml"]:
+        (workflows / other).touch()
+    return source
+
+
+@pytest.mark.parametrize(
+    "name,count", [("medfit", 6), ("probmed", 6), ("missingmed", 4)]
+)
+def test_discovery(tmp_path, name, count):
+    source = pilot(tmp_path, name)
+    report = badges.audit(tmp_path)
+    assert report["path"] == source.name
+    assert report["badges"] == count
+    assert report["workflow"] == (
+        "check.yml" if name == "missingmed" else "R-CMD-check.yaml"
+    )
+
+
+def test_ambiguous_source(tmp_path):
+    pilot(tmp_path)
+    (tmp_path / "README.Rmd").touch()
+    with pytest.raises(ValueError, match="ambiguous"):
+        badges.audit(tmp_path)
+
+
+def rules(root):
+    return {f["rule"] for f in badges.audit(root)["findings"]}
+
+
+def test_audit_offline(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(socket, "getaddrinfo", lambda *a: pytest.fail("network"))
+    src = pilot(tmp_path)
+    args = ["--path", str(tmp_path), "--format", "json"]
+    assert badges.main(args + ["--fail-on", "warn"]) == 1
+    env = json.loads(capsys.readouterr().out)
+    assert env["findings"][0]["line"] == 4
+    assert rules(tmp_path) == {"branch"}
+    src.write_text(
+        src.read_text()
+        .replace("check.yml", "bad.yaml")
+        .replace("/Data-Wise/", "/other/")
+    )
+    assert {"workflow", "identity"} <= rules(tmp_path)
+    assert badges.main(args + ["--fail-on", "error"]) == 1
+
+
+def test_qualified(tmp_path):
+    src = pilot(tmp_path, "probmed")
+    assert "lifecycle" not in rules(tmp_path)
+    src.write_text(
+        src.read_text().replace(
+            "<!-- badges: end -->",
+            "[![Lifecycle: stable](https://img.shields.io/badge/lifecycle-stable-green.svg)](https://lifecycle.r-lib.org)\n<!-- badges: end -->",
+        )
+    )
+    assert "lifecycle" in rules(tmp_path)
+
+
+def test_duplicates_and_targets(tmp_path):
+    src = pilot(tmp_path, "medfit")
+    cran = src.read_text().splitlines()[2]
+    src.write_text(
+        src.read_text()
+        .replace(cran, cran + "\n" + cran.replace("=medfit", "=foo"))
+        .replace("badges/medfit", "badges/other")
+    )
+    assert {"duplicate", "identity"} <= rules(tmp_path)
+
+
+def test_preview_preserves_custom(tmp_path):
+    src = pilot(tmp_path)
+    before = src.read_bytes().replace(b"\n", b"\r\n")
+    src.write_bytes(before)
+    report = badges.audit(tmp_path, sync=True)
+    assert report["diff"] and src.read_bytes() == before
+    assert report["proposed"].encode() == before.replace(
+        b"badge.svg)", b"badge.svg?branch=main)"
+    )
+
+
+def test_preview_medfit(tmp_path):
+    pilot(tmp_path, "medfit")
+    result = badges.audit(tmp_path, sync=True)["proposed"]
+    assert result.count("CRAN status") == 1
+    assert result.index("badges: start") < result.index("CRAN status")
+    assert "branch=main" in result
+
+
+def test_no_push(tmp_path):
+    pilot(tmp_path, "probmed")
+    (tmp_path / ".github/workflows/R-CMD-check.yaml").write_text(
+        "on:\n  pull_request:\n    branches: [main]\n"
+    )
+    result = badges.audit(tmp_path, sync=True)
+    assert "R-CMD-check.yaml" not in result["proposed"]
+    assert "modern estimands: experimental" in result["proposed"]
+    assert "pmed() core: stable" in result["proposed"]
+
+
+@pytest.mark.parametrize("replacement", ["", "<!-- badges: start -->"])
+def test_bad_markers(tmp_path, replacement):
+    src = pilot(tmp_path)
+    src.write_text(src.read_text().replace("<!-- badges: end -->", replacement))
+    with pytest.raises(ValueError, match="markers"):
+        badges.audit(tmp_path, sync=True)
+
+
+def git(root, *args):
+    subprocess.run(
+        [
+            "git",
+            "-C",
+            str(root),
+            "-c",
+            "user.email=t@example.invalid",
+            "-c",
+            "user.name=Test",
+            *args,
+        ],
+        check=True,
+        capture_output=True,
+    )
+
+
+def checkout(root, name="missingmed", branch="feature"):
+    src = pilot(root, name)
+    git(root, "init", "-q", "-b", branch)
+    git(root, "add", ".")
+    git(root, "commit", "-qm", "fixture")
+    return src
+
+
+def write(root):
+    return badges.main(["--path", str(root), "--sync", "--write"])
+
+
+def test_apply(tmp_path, monkeypatch):
+    src = checkout(tmp_path)
+    (tmp_path / "other").write_text("private")
+    monkeypatch.setattr("builtins.input", lambda prompt: "yes")
+    assert write(tmp_path) == 0
+    assert "branch=main" in src.read_text()
+    assert not badges.audit(tmp_path, sync=True)["diff"]
+    assert (tmp_path / "other").read_text() == "private"
+
+
+@pytest.mark.parametrize(
+    "why", ["main", "dirty", "symlink", "decline", "drift", "branch"]
+)
+def test_refuse(tmp_path, monkeypatch, why):
+    src = checkout(tmp_path, branch="main" if why == "main" else "feature")
+    if why == "dirty":
+        src.write_text(src.read_text() + "mine")
+    if why == "symlink":
+        src.rename(tmp_path / "other")
+        src.symlink_to(tmp_path / "other")
+    before = src.read_bytes()
+
+    def confirm(prompt):
+        if why == "drift":
+            (tmp_path / "DESCRIPTION").write_text("Package: other\n")
+        if why == "branch":
+            git(tmp_path, "switch", "-c", "another")
+        return "no" if why == "decline" else "yes"
+
+    monkeypatch.setattr("builtins.input", confirm)
+    assert write(tmp_path) == 2
+    assert src.read_bytes() == before
+
+
+def test_render_required(tmp_path, monkeypatch, capsys):
+    src = checkout(tmp_path, "probmed")
+    target = tmp_path / "README.md"
+    original = target.read_bytes()
+    monkeypatch.setattr("builtins.input", lambda prompt: "yes")
+    assert write(tmp_path) == 0
+    assert "render-required" in capsys.readouterr().out
+    assert target.read_bytes() == original
+    assert "render-required" in rules(tmp_path)
+    target.write_bytes(src.read_bytes())
+    assert "render-required" not in rules(tmp_path)
+
+
+def test_new_block(tmp_path):
+    src = pilot(tmp_path)
+    src.write_text("# missingmed\n\n## About\n")
+    src.write_text(badges.audit(tmp_path, sync=True)["proposed"])
+    assert "check.yml?branch=main" in src.read_text()
+    assert not badges.audit(tmp_path, sync=True)["diff"]
+
+
+def test_custom_bytes(tmp_path):
+    src = pilot(tmp_path)
+    src.write_text(
+        src.read_text().replace(
+            "<!-- badges: start -->",
+            "<!-- badges: start -->\n[![custom](https://example.com/b)](https://example.com)",
+        )
+    )
+    assert "[![custom]" in badges.audit(tmp_path, sync=True)["proposed"]
+
+
+def test_write_needs_sync(tmp_path):
+    assert badges.main(["--path", str(tmp_path), "--write"]) == 2
+
+
+def test_manifest_and_shields(tmp_path):
+    src = pilot(tmp_path)
+    (tmp_path / ".rforge.yaml").write_text("manifest: ecosystem.yaml\n")
+    (tmp_path / "ecosystem.yaml").write_text(
+        "packages:\n  - name: missingmed\n    repo: Example/project\n    cran: on-cran\n"
+    )
+    assert {"identity", "cran"} <= rules(tmp_path)
+    src.write_text(
+        src.read_text()
+        .replace("Data-Wise/missingmed", "Example/project")
+        .replace(
+            "https://github.com/Example/project/actions/workflows/check.yml/badge.svg",
+            "https://img.shields.io/github/actions/workflow/status/Example/project/check.yml?label=Build",
+        )
+    )
+    assert "label=Build&branch=main" in badges.audit(tmp_path, sync=True)["proposed"]
+
+
+def test_unmarked_no_heading(tmp_path):
+    src = pilot(tmp_path)
+    src.write_text("Plain prose\n")
+    with pytest.raises(ValueError, match="ambiguous"):
+        badges.audit(tmp_path, sync=True)
+
+
+def test_no_body_edits(tmp_path):
+    src = pilot(tmp_path)
+    suffix = "\n## Details\n" + src.read_text().splitlines()[3] + "\n"
+    src.write_text(src.read_text() + suffix)
+    assert badges.audit(tmp_path, sync=True)["proposed"].endswith(suffix)
+
+
+def test_single_source_and_fenced_example(tmp_path):
+    src = pilot(tmp_path)
+    example = "\n~~~md\n" + src.read_text().splitlines()[3] + "\n~~~\n"
+    src.write_text(
+        src.read_text().replace(
+            "<!-- badges: start -->", example + "<!-- badges: start -->"
+        )
+    )
+    assert example in badges.audit(tmp_path, sync=True)["proposed"]
+
+
+def test_misleading_check(tmp_path):
+    src = pilot(tmp_path)
+    src.write_text(src.read_text().replace("check.yml", "pkgdown.yaml"))
+    assert "workflow" in rules(tmp_path)
+
+
+def test_block_ambiguous_relocation(tmp_path):
+    src = pilot(tmp_path, "medfit")
+    src.write_text(
+        src.read_text().replace(
+            "<!-- badges: start -->", "About this project.\n<!-- badges: start -->"
+        )
+    )
+    with pytest.raises(ValueError, match="ambiguous"):
+        badges.audit(tmp_path, sync=True)
+
+
+def test_no_lifecycle_inference(tmp_path):
+    src = pilot(tmp_path)
+    src.write_text("# missingmed\n")
+    assert "lifecycle" in rules(tmp_path)
+    assert "lifecycle" not in badges.audit(tmp_path, sync=True)["proposed"]
