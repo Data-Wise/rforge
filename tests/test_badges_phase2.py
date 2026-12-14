@@ -640,3 +640,36 @@ def test_inline_marker_example_survives_legacy_migration(eco):
     assert text.startswith(note) and "## Development" in text
     path.write_bytes(text.encode())
     assert not badges.ecosystem(eco, sync=True)["diff"]
+
+
+def test_wrong_registry(eco):
+    readme = eco / "rmediation/README.md"
+    readme.write_text(readme.read_text().replace("data-wise.r-universe.dev", "wrong.r-universe.dev"))
+    findings = badges.audit(readme.parent)["findings"]
+    assert any(f["rule"] == "identity" and "R-universe" in f["message"] for f in findings)
+
+
+@pytest.mark.parametrize("hint", [None, "none", "on-cran"])
+def test_missing_cran_badge_target(monkeypatch, hint):
+    report = {"cran": hint, "services": ["CRAN"], "findings": [], "package": "x", "path": "README.md"}
+    monkeypatch.setattr(badges, "_observe", lambda _: {"CRAN": {"state": "not-on-cran"}})
+    badges._verify(report)
+    assert [f["rule"] for f in report["findings"]] == ["publication"]
+
+
+@pytest.mark.parametrize(
+    "job,step,expected",
+    [
+        ("    if: github.event_name == 'workflow_dispatch'\n", "", False),
+        ("", "        if: github.event_name == 'workflow_dispatch'\n", False),
+        ("", "        if: github.event_name == 'push'\n", True),
+        ("", "      - if: github.event_name == 'workflow_dispatch'\n        run: echo manual\n", True),
+    ],
+)
+def test_upload_conditions(tmp_path, job, step, expected):
+    path = tmp_path / "ci.yml"
+    path.write_text(
+        "on:\n  push:\n    branches: [main]\n  workflow_dispatch:\njobs:\n  test:\n"
+        f"{job}    steps:\n      - uses: codecov/codecov-action@v5\n{step}"
+    )
+    assert badges._coverage_upload({path.name: path}, "main") is expected

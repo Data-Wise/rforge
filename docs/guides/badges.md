@@ -97,7 +97,9 @@ workflow. A dash means no eligible badge was found.
 Coverage needs a Codecov badge in the README or existing dashboard and a
 local workflow that lists the production branch under `push.branches` and
 uses `codecov/codecov-action`. The image is pinned to that branch. A manual
-upload alone does not qualify. This static check cannot confirm that an
+upload alone does not qualify. The check reads standard two-space workflow
+indentation and excludes manual-only jobs and steps. Complex conditions
+can cause a qualifying upload to be omitted. This static check cannot confirm that an
 upload ran or succeeded. Use `--live` to check the declared coverage sources,
 including those omitted from the preview.
 Check the live report for current results. The table stays stable across

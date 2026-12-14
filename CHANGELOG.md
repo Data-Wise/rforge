@@ -31,6 +31,11 @@ Adds README badge checks and dashboard previews, bringing the total to 50 comman
 
 ### Fixed
 
+- Badge writes reject main and master even when a tag shares the branch name.
+  Audits skip unsafe DESCRIPTION inputs, flag R-universe owner mismatches and
+  warn about unpublished CRAN badge targets even without a manifest hint.
+  Manual-only upload jobs and steps no longer qualify for coverage.
+
 - README sync protects adjacent links and parenthetical notes while allowing
   balanced parentheses in URLs. It recognizes dash-underlined section headings
   and skips YAML metadata and code examples, including fences in lists.

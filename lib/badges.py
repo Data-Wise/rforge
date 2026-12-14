@@ -117,10 +117,29 @@ def _branch_policy(report, branch):
 
 def _coverage_upload(files, production):
     action = r"""(?m)^ +(?:- +)?uses: +['"]?codecov/codecov-action@[\w.-]+['"]? *(?:#.*)?$"""
-    return any(
-        re.search(action, path.read_text(encoding="utf-8")) and production in _push(path)
-        for path in files.values()
-    )
+
+    def allows_push(block, indent):
+        condition = re.search(rf"(?m)^{indent}if: *(.*)$", block)
+        if not condition:
+            return True
+        expr = condition[1].split("#")[0].strip().strip("$ {}")
+        if "needs." in expr:
+            return "github." not in expr and "inputs." not in expr
+        return expr in ("always()", "success()", "!cancelled()", "true") or bool(
+            re.fullmatch(r"""github\.event_name *== *['"]push['"]""", expr)
+        )
+
+    for path in files.values():
+        if production not in _push(path):
+            continue
+        text = path.read_text(encoding="utf-8")
+        for job in re.split(r"(?m)^  [\w-]+:", text)[1:]:
+            if not allows_push(job, "    "):
+                continue
+            for step in re.split(r"(?m)(?=^      - )", job)[1:]:
+                if re.search(action, step) and allows_push(step, r"      (?:- |  )"):
+                    return True
+    return False
 
 
 def _branch(path):
@@ -261,7 +280,9 @@ def _service(image, link, package, repo):
         )
     if (url.hostname or "").endswith(".r-universe.dev"):
         return "R-universe", (
-            url.path in (f"/badges/{package}", f"/{package}/badges/version")
+            bool(repo)
+            and url.hostname == repo.split("/")[0].lower() + ".r-universe.dev"
+            and url.path in (f"/badges/{package}", f"/{package}/badges/version")
             and link.rstrip("/") == f"https://{url.netloc}/{package}"
         )
     if url.hostname == "codecov.io" and url.path.startswith("/gh/"):
@@ -293,14 +314,15 @@ def audit(path=".", *, sync=False, local=False):
     text = source.read_bytes().decode("utf-8")
     lines, rows, start, end, numbers = _read_layout(text, sync)
     lifecycle = []
-    if (root / "DESCRIPTION").is_symlink():
+    description = root / "DESCRIPTION"
+    if description.is_symlink() or not description.is_file():
         raise ValueError("Unsafe DESCRIPTION")
 
     files, workflow = _workflows(root)
     events = _triggers(files[workflow]) if workflow else ""
     push = _branches(events, "push")
     policy, pr_targets = _check_policy(events, push)
-    desc = discovery.read_description(root / "DESCRIPTION")
+    desc = discovery.read_description(description)
     if not desc:
         raise ValueError("Missing package identity in DESCRIPTION")
     repo, cran = _identity(root, desc, local)
@@ -921,7 +943,9 @@ def _verify(report):
                 report["findings"].append(item)
 
         status = live["CRAN"]["state"]
-        if status != "unknown" and row["cran"] and (status != "not-on-cran") != (row["cran"] == "on-cran"):
+        if status == "not-on-cran" and "CRAN" in row["services"]:
+            warn("publication", "Check the CRAN badge. The package was not found on CRAN.")
+        elif status != "unknown" and row["cran"] and (status != "not-on-cran") != (row["cran"] == "on-cran"):
             warn("publication", "Check CRAN evidence against the manifest before changing publication status")
         for key, data in live.items():
             if key == "observed_at":
@@ -946,10 +970,10 @@ def _guard(root, name):
     state, dirty = harness._git_dirty(str(root), [name], [name])
     if state != "ok" or dirty or not harness._git_is_toplevel(str(root)):
         raise ValueError(f"Requires a clean tracked file at repository root ({state})")
-    branch = harness._git(str(root), "symbolic-ref", "-q", "--short", "HEAD").stdout.strip()
-    if not branch or branch in {"main", "master"}:
+    branch = harness._git(str(root), "symbolic-ref", "-q", "HEAD").stdout.strip()
+    if not branch.startswith("refs/heads/") or branch in {"refs/heads/main", "refs/heads/master"}:
         raise ValueError("Use a feature branch")
-    return branch
+    return branch.removeprefix("refs/heads/")
 
 
 def _apply(base, report, inspect):

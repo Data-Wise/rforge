@@ -226,6 +226,7 @@ def test_manifest_and_shields(tmp_path):
     src.write_text(
         src.read_text()
         .replace("Data-Wise/missingmed", "Example/project")
+        .replace("data-wise.r-universe.dev", "example.r-universe.dev")
         .replace(
             "https://github.com/Example/project/actions/workflows/check.yml/badge.svg",
             "https://img.shields.io/github/actions/workflow/status/Example/project/check.yml?label=Build",
@@ -478,3 +479,23 @@ def test_numbered_fence_before_badges(tmp_path):
     path.write_text(head + "\n\n10. ~~~md\n    Example\n    ~~~\n\n" + rest)
     proposed = badges.audit(tmp_path, sync=True)["proposed"]
     assert proposed.count("<!-- badges: start -->") == 1
+
+
+@pytest.mark.parametrize("branch", ["main", "master"])
+def test_guard_rejects_branch_shadowed_by_tag(tmp_path, branch):
+    src = checkout(tmp_path, branch=branch)
+    git(tmp_path, "tag", branch)
+    with pytest.raises(ValueError, match="feature branch"):
+        badges._guard(tmp_path, src.name)
+
+
+def test_local_audit_rejects_fifo_description(tmp_path, monkeypatch):
+    import os
+
+    pilot(tmp_path)
+    desc = tmp_path / "DESCRIPTION"
+    desc.unlink()
+    os.mkfifo(desc)
+    monkeypatch.setattr(badges.discovery, "read_description", lambda *_: pytest.fail("FIFO read"))
+    with pytest.raises(ValueError, match="Unsafe DESCRIPTION"):
+        badges.audit(tmp_path, local=True)
