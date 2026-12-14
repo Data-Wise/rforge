@@ -7,7 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [Unreleased]
+## [2.29.0] - 2026-12-13
+
+Adds README badge checks and dashboard previews, bringing the total to 50 commands.
 
 ### Added
 
