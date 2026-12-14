@@ -68,37 +68,59 @@ def _identity(root, desc, local):
     return (match[1].removesuffix(".git") if match else None), None
 
 
-def _push(path):
-    # Only infer a production branch from an explicit push filter.
-    text = path.read_text(encoding="utf-8")
+def _branches(text, event):
+    """Read literal branch lists in the standard GitHub Actions block layout."""
     match = re.search(
-        r"(?m)^  push:[ \t]*\n    branches:[ \t]*(?:\[([^\]\n]+)\]|((?:\n      - [^\n]+)+))",
+        rf"(?m)^  {event}:\n    branches: *(?:\[([^\]\n]+)\]|((?:\n      - [^\n]+)+))",
         text,
     )
-    if match:
-        names = match[1].split(",") if match[1] else match[2].split("\n      - ")
-        names = [x.strip(" '\"") for x in names]
-        return names
-    return []
+    if not match:
+        return []
+    names = match[1].split(",") if match[1] else match[2].split("\n      - ")[1:]
+    names = [x.strip(" '\"") for x in names]
+    return names if all(re.fullmatch(r"[\w./-]+", n) for n in names) else []
 
 
-def _check_policy(path):
-    """Recognize only explicit dispatch and PR triggers in a standard on block."""
+def _triggers(path):
     text = path.read_text(encoding="utf-8")
-    block = re.search(r"(?m)^on:[ \t]*\n((?:[ \t].*\n|#.*\n|\n)*)", text + "\n")
+    block = re.search(r"(?m)^on: *\n((?:[ \t].*\n|#.*\n|\n)*)", text + "\n")
     if not block:
-        return None
-    events = set()
-    for line in block[1].splitlines():
-        line = line.split("#", 1)[0].rstrip()
-        if not line or line.startswith("    "):
-            continue
-        if line not in ("  pull_request:", "  workflow_dispatch:"):
-            return None
-        events.add(line.strip())
-    if "workflow_dispatch:" in events:
-        return "pr-manual" if "pull_request:" in events else "manual-only"
-    return None
+        return ""
+    lines = (line.split("#", 1)[0].rstrip() for line in block[1].splitlines())
+    return "\n".join(line for line in lines if line)
+
+
+def _push(path):
+    return _branches(_triggers(path), "push")
+
+
+def _check_policy(events, push):
+    """Return dispatch policy and optional PR target list. Unknown filters stay unknown."""
+    keys = {line.strip() for line in events.splitlines() if not line.startswith("    ")}
+    if push:
+        keys.discard("push:")
+    if keys == {"workflow_dispatch:"}:
+        return "manual-only", None
+    if keys == {"workflow_dispatch:", "pull_request:"}:
+        if re.search(r"(?m)^  pull_request:\n    ", events):
+            targets = _branches(events, "pull_request")
+            return ("pr-manual", targets) if targets else (None, None)
+        return "pr-manual", None
+    return None, None
+
+
+def _branch_policy(report, branch):
+    if report["pr_targets"] and branch not in report["pr_targets"]:
+        return "manual-only"
+    return report["check_policy"] or ("no-push" if report["push"] else "unknown")
+
+
+def _coverage_upload(files, production):
+    action = r"""(?m)^ +(?:- +)?uses: +['"]?codecov/codecov-action@[\w.-]+['"]? *(?:#.*)?$"""
+    return any(
+        re.search(action, path.read_text(encoding="utf-8")) and production in _push(path)
+        for path in files.values()
+    )
 
 
 def _branch(path):
@@ -224,7 +246,9 @@ def audit(path=".", *, sync=False, local=False):
         raise ValueError("Unsafe DESCRIPTION")
 
     files, workflow = _workflows(root)
-    policy = _check_policy(files[workflow]) if workflow else None
+    events = _triggers(files[workflow]) if workflow else ""
+    push = _branches(events, "push")
+    policy, pr_targets = _check_policy(events, push)
     desc = discovery.read_description(root / "DESCRIPTION")
     if not desc:
         raise ValueError("Missing package identity in DESCRIPTION")
@@ -348,7 +372,7 @@ def audit(path=".", *, sync=False, local=False):
         flag("unknown", "No unique R-CMD-check workflow found", severity="info")
     if not repo:
         flag("unknown", "Verify repository identity manually")
-    if policy:
+    if policy and not push:
         flag("workflow", f"{workflow} uses {policy} triggers without push checks", severity="info")
     elif workflow and "workflow/" + workflow not in seen:
         branch = _branch(files[workflow])
@@ -385,7 +409,8 @@ def audit(path=".", *, sync=False, local=False):
         "lifecycle": lifecycle,
         "repo_status": repo_status,
         "services": sorted(seen & {"coverage", "CRAN", "R-universe"}),
-        "push": _push(files[workflow]) if workflow else [],
+        "push": push,
+        "pr_targets": pr_targets,
         "check_policy": policy,
         "cran": cran,
         "website": next((n for n in ("pkgdown.yaml", "pkgdown.yml") if n in files), None),
@@ -393,6 +418,7 @@ def audit(path=".", *, sync=False, local=False):
         "workflow": workflow,
         "findings": findings,
     }
+    result["coverage_upload"] = _coverage_upload(files, _production(result))
     if sync:
         if any(f["severity"] == "error" or f["rule"] == "duplicate" for f in findings):
             raise ValueError("Resolve errors and duplicates before sync")
@@ -451,11 +477,11 @@ def _dashboard_row(report, previous):
             image = f"https://img.shields.io/github/actions/workflow/status/{repo}/{check}?branch={branch}&event=push"
             cells.append(f"[![{branch}]({image})]({base}/actions/workflows/{check}?query=branch%3A{branch})")
         else:
-            labels = {"manual-only": "Manual only", "pr-manual": "PR/manual"}
-            cells.append("No push" if report["push"] else labels.get(report["check_policy"], "Unknown"))
+            labels = {"manual-only": "Manual only", "pr-manual": "PR/manual", "no-push": "No push"}
+            cells.append(labels.get(_branch_policy(report, branch), "Unknown"))
     cells.append(
-        f"[![Coverage](https://codecov.io/gh/{repo}/graph/badge.svg)](https://app.codecov.io/gh/{repo})"
-        if "coverage" in services
+        f"[![Coverage](https://codecov.io/gh/{repo}/branch/{_production(report)}/graph/badge.svg)](https://app.codecov.io/gh/{repo})"
+        if "coverage" in services and report["coverage_upload"]
         else "—"
     )
     return "| " + " | ".join(cells) + " |"
@@ -675,10 +701,8 @@ def _observe(report):
                 sha=run.get("head_sha"),
                 date=run.get("created_at"),
             )
-        elif head and report["push"]:
-            record["state"] = "no-push"
-        elif head and report["check_policy"]:
-            record["state"] = report["check_policy"]
+        elif head and report["workflow"]:
+            record["state"] = _branch_policy(report, branch)
             record["source"] = ".github/workflows/" + report["workflow"]
         live[branch] = record
     if report["rhub"]:

@@ -42,7 +42,9 @@ containing .rforge.yaml and a manifest. Only mediationverse/STATUS.md
 can change in this mode. Use `--live` only on request. Report observation
 times and sources. Distinguish empty histories, manual or PR triggers,
 inactive coverage and stale results from unavailable evidence. Never infer a passing
-build from a branch badge or registry membership.
+build from a branch badge or registry membership. Respect PR target branches.
+Show coverage only for declared badges with a local Codecov upload workflow
+on production pushes. Keep live findings separate from preview decisions.
 
 Resolve the requested root before changing directories. From the plugin root run
 `python3 -m lib.badges --path "<absolute root>"` with the requested

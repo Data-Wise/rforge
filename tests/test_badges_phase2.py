@@ -312,7 +312,7 @@ def test_dashboard_only_coverage(eco):
     )
     result = badges.ecosystem(eco, sync=True)
     assert "coverage" in result["packages"][1]["services"]
-    assert "codecov.io/gh/Data-Wise/rmediation" in result["proposed"]
+    assert "codecov.io/gh/Data-Wise/rmediation" not in result["proposed"]
 
 
 @pytest.mark.parametrize(
@@ -332,7 +332,8 @@ def test_workflow_policy(live, events, state, label):
     path = live / "rmediation/.github/workflows/check.yml"
     path.write_text(f"name: R-CMD-check\non:\n{events}\njobs:\n  test: {{}}\n")
     report = badges.ecosystem(live, sync=True)
-    assert f"| {label} | {label} |" in report["proposed"]
+    dev = "Manual only" if state == "pr-manual" else label
+    assert f"| {label} | {dev} |" in report["proposed"]
     if state != "unknown":
         messages = [f["message"] for f in report["packages"][1]["findings"] if "check.yml" in f["message"]]
         assert messages == [f"check.yml uses {state} triggers without push checks"]
@@ -389,3 +390,68 @@ def test_coverage_evidence(live, monkeypatch, results, metadata, state):
     assert report["incomplete"] == (state == "unknown")
     if state in ("inactive", "stale"):
         assert any(f["message"].startswith(f"coverage is {state}") for f in report["findings"])
+
+
+@pytest.mark.parametrize(
+    "trigger,action,eligible",
+    [
+        ("  push:\n    branches: [main]", "codecov/codecov-action@v5", True),
+        ("  push:\n    branches: [dev]", "codecov/codecov-action@v5", False),
+        ("  workflow_dispatch:", "codecov/codecov-action@v5", False),
+        ("  push:\n    branches: [main]", "actions/checkout@v4 # codecov/codecov-action@v5", False),
+    ],
+)
+def test_coverage_requires_production_upload(eco, trigger, action, eligible):
+    root = eco / "rmediation"
+    readme = root / "README.md"
+    badge = "[![Codecov](https://codecov.io/gh/Data-Wise/rmediation/graph/badge.svg)](https://app.codecov.io/gh/Data-Wise/rmediation)"
+    readme.write_text(readme.read_text().replace("<!-- badges: end -->", badge + "\n<!-- badges: end -->"))
+    # Reuse the existing fixture workflow. The check workflow pushes to both branches.
+    (root / ".github/workflows/pkgdown.yaml").write_text(
+        f"on:\n{trigger}\njobs:\n  test:\n    steps:\n      - uses: {action}\n"
+    )
+    result = badges.ecosystem(eco, sync=True)
+    assert "coverage" in result["packages"][1]["services"]
+    assert ("codecov.io/gh/Data-Wise/rmediation" in result["proposed"]) == eligible
+    if eligible:
+        assert "/branch/main/graph/badge.svg" in result["proposed"]
+    (eco / "mediationverse/STATUS.md").write_bytes(result["proposed"].encode())
+    assert not badges.ecosystem(eco, sync=True)["diff"]
+    assert badge in readme.read_text()
+
+
+@pytest.mark.parametrize(
+    "events,main,dev",
+    [
+        ("  pull_request:\n    branches: [main]", "pr-manual", "manual-only"),
+        ("  pull_request:\n    branches:\n      - dev", "manual-only", "pr-manual"),
+        ("  pull_request:", "pr-manual", "pr-manual"),
+        ("  pull_request:\n    branches-ignore: [main]", "unknown", "unknown"),
+        ("  push:\n    branches: [main]\n  pull_request:\n    branches: [main]", "stale", "manual-only"),
+    ],
+)
+def test_branch_specific_checks(live, monkeypatch, events, main, dev):
+    path = live / "rmediation/.github/workflows/check.yml"
+    path.write_text(f"name: R-CMD-check\non:\n{events}\n  workflow_dispatch:\n")
+    original = badges._json
+    monkeypatch.setattr(
+        badges,
+        "_json",
+        lambda url: (
+            [{"name": b, "commit": {"sha": "abc"}} for b in ("main", "dev")]
+            if "/branches?" in url
+            else original(url)
+        ),
+    )
+    report = badges.ecosystem(live, sync=True)
+    row = next(line for line in report["proposed"].splitlines() if line.startswith("| [RMediation]"))
+    data = badges._observe(report["packages"][1])
+    labels = {
+        "pr-manual": "PR/manual",
+        "manual-only": "Manual only",
+        "unknown": "Unknown",
+        "stale": "[![main]",
+    }
+    for branch, state, cell in zip(("main", "dev"), (main, dev), row.split("|")[5:7], strict=True):
+        assert data[branch]["state"] == state
+        assert cell.strip().startswith(labels[state])

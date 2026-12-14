@@ -66,7 +66,14 @@ READMEs alone. Space-separated badges can be audited together. Give each
 badge its own line before requesting a package edit.
 
 The package column keeps repository status and links to available website
-and manual R-hub workflows. The table reflects local declarations. Coverage may also be declared on the dashboard. A dash means no applicable badge was found.
+and manual R-hub workflows. A dash means no eligible badge was found.
+
+Coverage needs a Codecov badge in the README or existing dashboard and a
+local workflow that lists the production branch under `push.branches` and
+uses `codecov/codecov-action`. The image is pinned to that branch. A manual
+upload alone does not qualify. This static check cannot confirm that an
+upload ran or succeeded. Use `--live` to check the declared coverage sources,
+including those omitted from the preview.
 Check the live report for current results. The table stays stable across
 network outages and CI runs.
 
@@ -81,10 +88,12 @@ includes UTC observation times and source URLs.
 - GitHub push runs must cover the requested branch HEAD. A stale result
   cannot establish current success. Manual R-hub runs have separate dates.
   A confirmed empty run history is `no-runs`.
-- The dashboard reads the local check workflow. **Manual only** means
-  `workflow_dispatch` alone. **PR/manual** means the workflow also accepts
-  pull requests. The JSON states are `manual-only` and `pr-manual`.
-  Neither shows whether a particular commit passed.
+- The dashboard reads the local check workflow for each branch. For example,
+  probmed allows manual runs and pull requests targeting main. Its main cell
+  shows **PR/manual** (`pr-manual`) and dev shows **Manual only** (`manual-only`).
+  Neither label claims that a commit passed. The parser recognizes literal
+  branch lists in standard block-style triggers. Unsupported PR filters such
+  as `branches-ignore` cannot establish PR eligibility.
 - Codecov coverage is `stale` when the reported commit differs from the
   production branch tip. An empty branch history and an explicit
   `active: false` from Codecov mean `inactive`. Both states raise warnings.
