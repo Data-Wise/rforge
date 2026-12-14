@@ -21,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   run histories and inactive Codecov repositories from unavailable evidence.
   Dashboard CI labels follow PR target branches. Coverage badges require
   an explicit production push upload and link the image to that branch.
+- The first dashboard migration takes repository statuses from package READMEs.
+  Later syncs retain managed statuses when absent from the README. The pkgdown
+  workflow link is labeled **Site build**.
 
 ## [2.28.0] - 2026-12-11
 

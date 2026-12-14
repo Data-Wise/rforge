@@ -31,7 +31,9 @@ and coverage remain unverified offline.
 
 Sync collects adjacent recognized badges into the managed block, preserves
 custom badges and removes repository status and manual R-hub badges from
-the package header. Review these removals. Use ecosystem mode separately for dashboard edits. Resolve duplicate or conflicting badges before applying changes.
+the package header. Before removing a repository status you want to keep,
+verify it appears in the managed dashboard. Resolve duplicate or conflicting
+badges before applying changes.
 
 !!! warning "When edits are blocked"
     Use a feature branch with a clean, tracked README at the Git root.
@@ -65,8 +67,13 @@ Keep hand-written guidance outside these markers. Sync leaves all member
 READMEs alone. Space-separated badges can be audited together. Give each
 badge its own line before requesting a package edit.
 
-The package column keeps repository status and links to available website
-and manual R-hub workflows. A dash means no eligible badge was found.
+On the first migration, only repository statuses declared in package READMEs
+carry over. Review any status that appears only in the old table before
+accepting its removal. On later syncs, the README takes precedence and the
+marked table supplies the status if the README has none.
+
+**Site build** opens the pkgdown workflow. **R-hub history** opens the manual
+workflow. A dash means no eligible badge was found.
 
 Coverage needs a Codecov badge in the README or existing dashboard and a
 local workflow that lists the production branch under `push.branches` and

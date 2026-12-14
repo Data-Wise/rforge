@@ -457,7 +457,7 @@ def _dashboard_row(report, previous):
     if status:
         package += " " + status
     if report["website"]:
-        package += f" [Website]({base}/actions/workflows/{report['website']})"
+        package += f" [Site build]({base}/actions/workflows/{report['website']})"
     if report["rhub"]:
         package += f" [R-hub history]({base}/actions/workflows/{report['rhub']})"
     cells = [package, " ".join(report["lifecycle"]) or "Unknown"]
@@ -490,7 +490,8 @@ def _dashboard_row(report, previous):
 def _dashboard(text, reports):
     lines = text.splitlines(True)
     clean = [line.rstrip("\r\n") for line in lines]
-    if "<!-- rforge:badges" in text:
+    marked = "<!-- rforge:badges" in text
+    if marked:
         if clean.count(_TABLE_START) != 1 or clean.count(_TABLE_END) != 1:
             raise ValueError("Malformed dashboard markers")
         first, last = clean.index(_TABLE_START), clean.index(_TABLE_END)
@@ -502,8 +503,8 @@ def _dashboard(text, reports):
         first = last = clean.index(_LEGACY)
         while last + 1 < len(clean) and clean[last + 1].startswith("|"):
             last += 1
-    offset = 2 if clean[first] == _LEGACY else 3
-    stop = last + 1 if offset == 2 else last
+    offset = 3 if marked else 2
+    stop = last if marked else last + 1
     header = first + offset - 2
     if (
         header + 1 >= stop
@@ -530,11 +531,13 @@ def _dashboard(text, reports):
                     report["services"].append("coverage")
     nl = "\r\n" if lines[first].endswith("\r\n") else "\n"
     label = "production" if any(_production(r) == "master" for r in reports) else "main"
+    # Only managed rows can supply a status missing from the README.
+    status_rows = previous if marked else {}
     table = [
         _TABLE_START,
         f"| Package | Lifecycle | CRAN | R-universe | {label} | dev | Coverage |",
         "| --- | --- | --- | --- | --- | --- | --- |",
-        *(_dashboard_row(r, previous) for r in reports),
+        *(_dashboard_row(r, status_rows) for r in reports),
         _TABLE_END,
     ]
     return (

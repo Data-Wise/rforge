@@ -237,11 +237,20 @@ def test_malformed_service_is_not_absent(live, monkeypatch, capsys):
     assert report["live"]["dev"]["state"] == "unknown"
 
 
+def test_site_build_link(eco):
+    text = badges.ecosystem(eco, sync=True)["proposed"]
+    assert "[Site build](https://github.com/Data-Wise/rmediation/actions/workflows/pkgdown.yaml)" in text
+    assert "[Website](" not in text
+
+
 def test_legacy_migration(eco):
     path = eco / "mediationverse/STATUS.md"
     status = (
         "[![Repo Status](https://www.repostatus.org/badges/latest/wip.svg)](https://www.repostatus.org/#wip)"
     )
+    readme = eco / "mediationverse/README.md"
+    declared = status.replace("wip", "active")
+    readme.write_text(readme.read_text().replace("<!-- badges: end -->", declared + "\n<!-- badges: end -->"))
     path.write_text(
         "Intro\n"
         + badges._LEGACY
@@ -249,8 +258,15 @@ def test_legacy_migration(eco):
         + "---|" * 8
         + f"\n| [RMediation](url) | — | {status} | — | — | — | — | — |\nAfter\n"
     )
+    legacy = path.read_text()
+    wrong = "[![Coverage](https://codecov.io/gh/Data-Wise/other/graph/badge.svg)](https://codecov.io/gh/Data-Wise/other)"
+    path.write_text(legacy.replace(status, wrong))
+    with pytest.raises(ValueError, match="coverage identity"):
+        badges.ecosystem(eco, sync=True)
+    path.write_text(legacy)
     text = badges.ecosystem(eco, sync=True)["proposed"]
-    assert status in text and "Website" in text and "pkgdown.yaml" in text
+    assert status not in text
+    assert text.count(declared) == 1
     assert text.startswith("Intro\n") and text.endswith("\nAfter\n")
     path.write_text(text)
     assert not badges.ecosystem(eco, sync=True)["diff"]
