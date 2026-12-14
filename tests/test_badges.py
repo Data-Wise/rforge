@@ -362,11 +362,14 @@ def test_no_duplicate_generated_block(tmp_path):
         badges.audit(tmp_path, sync=True)
 
 
-def test_status_badge_followed_by_link_is_ambiguous(tmp_path):
+@pytest.mark.parametrize(
+    "suffix", ["[Notes](https://example.org/notes)", "(archived)", "<https://example.org/notes>(docs)"]
+)
+def test_status_badge_with_adjacent_text_is_ambiguous(tmp_path, suffix):
     path = pilot(tmp_path)
     inserted = (
         "[![Repo Status](https://www.repostatus.org/badges/latest/wip.svg)]"
-        "(https://www.repostatus.org/#wip)[Notes](https://example.org/notes)\n"
+        f"(https://www.repostatus.org/#wip){suffix}\n"
     )
     end = "<!-- badges: end -->"
     path.write_text(path.read_text().replace(end, inserted + end))
@@ -394,3 +397,26 @@ def test_no_marker_insertion_at_example_title(tmp_path):
     path.write_text("```markdown\n# Example\n```\n")
     with pytest.raises(ValueError, match="ambiguous"):
         badges.audit(tmp_path, sync=True)
+
+
+def test_setext_h2_before_markers_is_outside_header(tmp_path):
+    path = pilot(tmp_path)
+    head, rest = path.read_text().split("\n\n", 1)
+    path.write_text(head + "\n\nExamples\n---\n\n" + rest)
+    with pytest.raises(ValueError, match="outside README header"):
+        badges.audit(tmp_path, sync=True)
+
+
+def test_parentheses_in_badge_urls_survive(tmp_path):
+    path = pilot(tmp_path)
+    custom = "[![pmed()](https://img.shields.io/badge/pmed()-blue)](https://example.org/pmed())"
+    end = "<!-- badges: end -->"
+    path.write_text(path.read_text().replace(end, custom + "\n" + end))
+    assert badges.audit(tmp_path, sync=True)["proposed"].count(custom) == 1
+
+
+def test_thematic_break_after_title_is_not_setext(tmp_path):
+    path = pilot(tmp_path)
+    head, rest = path.read_text().split("\n\n", 1)
+    path.write_text(head + "\n---\n\n" + rest)
+    assert "badge.svg?branch=main" in badges.audit(tmp_path, sync=True)["proposed"]

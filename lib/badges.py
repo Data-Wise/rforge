@@ -153,14 +153,34 @@ def _markdown_lines(lines):
             yield line, content, False
 
 
+def _balanced_url(url):
+    """A closing parenthesis before its opener can hide text after a badge."""
+    depth = 0
+    for char in url:
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            if depth < 0:
+                return False
+    return depth == 0
+
+
 def _layout(text):
     lines = text.splitlines(True)
     starts, ends, rows = [], [], {}
     header = True
+    front_matter = bool(lines and lines[0].rstrip() == "---")
     for i, (line, stripped, fenced) in enumerate(_markdown_lines(lines)):
         if fenced or stripped.startswith((" ", "\t")):
             continue
-        if re.match(r"^#{2,6}\s", stripped):
+        if front_matter and i and line.rstrip() in ("---", "..."):
+            front_matter = False
+            continue
+        # A dash underline directly below text makes a Setext level-two heading.
+        previous = lines[i - 1].strip() if i else ""
+        setext = previous and not previous.startswith("# ") and re.fullmatch(r"-+", stripped)
+        if setext or re.match(r"^#{2,6}\s", stripped):
             header = False
         if not header:
             if "<!-- badges:" in stripped:
@@ -175,6 +195,8 @@ def _layout(text):
         elif "<!-- badges:" in stripped:
             raise ValueError("Malformed badge markers")
         elif match := _BADGE.fullmatch(stripped):
+            if not (_balanced_url(match[2]) and _balanced_url(match[3])):
+                raise ValueError("ambiguous inline badges")
             rows[i] = match.groups()
         elif _BADGE.search(line):
             raise ValueError("ambiguous inline badges")
