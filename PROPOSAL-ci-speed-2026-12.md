@@ -1,6 +1,6 @@
 # PROPOSAL: CI and test speed, de-duplication (2026-12-15)
 
-Status: proposal only, revised after a Codex adversarial review (section 6). No
+Status: proposal only, revised after two Codex adversarial reviews (section 6). No
 workflow, script or test was changed. Baselines are GitHub run data for `main` run
 49227504843 (c51b102, v2.29.0) plus the last 100 runs, and one local pytest run.
 Savings are estimates from step timings, not measurements of a change.
@@ -19,7 +19,24 @@ Savings are estimates from step timings, not measurements of a change.
 | `test-all.sh` / dogfood | 4 s / 2 s | negligible |
 
 Provisioning the locked R packages is 70% of the ubuntu A2 job and 61% of the macOS
-one. It is the only large lever on the release path.
+one. It is the only large lever on the release path. Within it the cost is
+concentrated in a few transitive dependencies. From the run 49227504843 logs
+(source installs, checked against the log timestamps): `stringi` took 316 s on
+macOS (06:34:01 to 06:39:17 UTC) and `ragg` took 144 s on ubuntu (06:36:23 to
+06:38:46 UTC). Target those first when measuring any provisioning change.
+
+Baseline corrections (second review, section 6):
+- Run 49227504843 was attempt 2. Attempt 1 failed Python 3.15 after 206 s and was
+  rerun after macOS finished, so the 1450 s upper figure includes the retry. The
+  macOS `a2-release` job at 1215 s is the longest single piece either way.
+- Reported by Codex, not re-run by me: `test_guardian.py` failed first in all four
+  retried runs of its 100-run sample (49227504843, 48913313645, 48589767674,
+  47727177449), which fits the known slow-runner flake class. Investigate that
+  before spending effort on provisioning.
+- Reported by Codex, not re-run by me: on development PRs the `Real-R` job can be
+  the longest (run 49225011915: 167 s against 119 s and 104 s for the two shards;
+  run 49222651977: 208 s against 191 s and 196 s). Successful `dev` pushes had a
+  median of 196 s over 28 runs. P5 durations should cover that job first.
 
 ## 2. Ranked proposals
 
@@ -35,16 +52,24 @@ install mode (source or binary).
 Plan:
 - Release runs (release PR into `main`, push to `main`, `a2-release.yml` dispatch)
   stay cold: no restored cache, so evidence stays as strong as today.
-- Non-release runs (manual dispatch on a feature branch, probes) may restore a cache
-  keyed on `runner.os`, `runner.arch`, the runner image version, the R version, the
-  install mode and `hashFiles('tests/a2/fixture-lock.json','scripts/provision_a2.R')`.
+- Both evidence producers stay cold, not only release runs. A plain feature-branch
+  dispatch skips A2, but explicit `a2-release.yml` and `a2-observations.yml`
+  dispatches can produce candidate-bound evidence from a feature branch, so a
+  branch-based cache policy could contaminate acceptance evidence. Any cached
+  experiment must be isolated from acceptance, in a separate workflow or a clearly
+  non-evidence run. This replaces the earlier plan to allow a cache on non-release
+  runs.
 - Cold-run speedup instead: `scripts/provision_a2.R` sets the CRAN repository
   explicitly and `install_version` installs from source, so `use-public-rspm` alone
-  changes nothing. Measure a binary install from a pinned Posit Package Manager
-  snapshot, and adopt it only if the runtime probe and per-package checksums
-  (`packageDescription` `Packaged` and `Built` fields) match across two cold runs.
-- If neither is acceptable, the release path stays at about 1400 s and this item is
-  rejected; record that in the ledger.
+  changes nothing. A binary install from a pinned Posit Package Manager snapshot is a
+  measurement candidate only. The `Packaged` and `Built` fields of
+  `packageDescription` are metadata, not integrity checks, and matching them across
+  two cold runs does not establish that a binary is the intended artifact (the
+  verifier checks the R version and six package versions only). Before adoption
+  require trusted artifact SHA-256 digests, dependency provenance, and a
+  source-versus-binary behavioral comparison on both platforms.
+- If none of this is acceptable, the release path stays at about 1400 s (about 1200 s
+  without a retry) and this item is rejected; record that in the ledger.
 
 ### P2. One composite action for the A2 environment (deferred)
 
@@ -56,7 +81,9 @@ composite-nesting or secrets obstacle, but the change is not free:
   step and its order before provisioning). Those assertions would need rewriting.
 - `tests/a2/required.json` pins four sha256 values (lines 1610, 1631, 1646, 2030) tied
   to the edited test files. Re-pin with `python3 scripts/refresh_a2_manifest.py
-  --rehash-only`; never hand-edit.
+  --rehash-only`; never hand-edit. That script rehashes the test sources each group
+  already lists, so a workflow-only edit needs no re-pin by it; any edit to a pinned
+  test file does.
 - The workflow and the composite action are part of the evidence contract, so the
   earlier claim that the acceptance manifest stays unchanged is withdrawn.
 
@@ -65,10 +92,11 @@ third workflow needs the same environment.
 
 ### P3. Stop running A2 three times per release (needs a decision)
 
-A2 runs on the release PR, again on the push to `main`, and a third time if
-`a2-release.yml` is dispatched. The release gate is candidate-SHA bound, so the PR run
-(merge ref) and the push run (merge commit) are different SHAs and not
-interchangeable. Options: (a) leave as is; (b) skip the push-to-`main` A2 when the tag
+A2 runs on the release PR and again on the push to `main`; a third run happens only if
+`a2-release.yml` is dispatched, so "three times per release" is conditional (the
+100-run sample held no dispatches). The release gate is candidate-SHA bound, so the PR
+run (merge ref, for example 49225041492 on 0e32260) and the push run (merge commit,
+49227504843 on c51b102) are different SHAs and not interchangeable. Preserve both. Options: (a) leave as is; (b) skip the push-to-`main` A2 when the tag
 comes from a dispatched `a2-release.yml`. Do not do (b) without a maintainer decision,
 because branch protection and the release flow may depend on the push check.
 Recommendation: (a).
@@ -98,11 +126,16 @@ pytest run, so treat it as indicative only.
 
 - On `main` the site builds three times: the `docs` job, `mkdocs build --strict` in
   Deploy Documentation, and again inside `mkdocs gh-deploy` (`docs.yml:30-34`).
-  Removing one saves about 30 s off the critical path. Low value.
+  The saving is small: in run 49227504760 the strict build step took 11 s and the
+  whole deploy step 6 s, and Codex measured the two builds at 10.72 s and 2.61 s.
+  Removing one cannot save 30 s and is off the release critical path. Not worth it.
 - `validate` gates three jobs and costs 6 s serially. Dropping the dependency saves
   about 6 s and removes fail-fast on structure errors. Not worth it.
-- `local-ci.sh` omits the hardcoded-path grep that CI's `validate` runs. Add it so
-  local and CI agree (a parity fix, not a speedup).
+- The hardcoded-path grep that CI's `validate` runs is already mirrored:
+  `tests/test_harness_hardening.py` (`test_ci_hardcoded_path_grep_is_clean`) checks
+  `commands`, `agents` and `lib`, and `local-ci.sh` runs `tests/test_*.py`. The
+  earlier claim that `local-ci.sh` omits it is withdrawn. The shell step itself is
+  still not run locally; the test covers the same needles.
 - `lib_pytest` in `test-all.sh` reruns 7 test files that the main pytest step also
   runs, and `automated-tests.sh` reruns `test_version_sync.py`. Measured cost is under
   10 s combined. Keep them: they make `test-all.sh` usable standalone.
@@ -121,17 +154,20 @@ pytest run, so treat it as indicative only.
 | Idea | Baseline | Result | Verdict |
 |---|---|---|---|
 | P1 cached A2 R library on release runs | ubuntu 720 s, macOS 1215 s | not safe | rejected by review |
-| P1 binary provisioning from a pinned snapshot | provision 503 s ubuntu, 740 s macOS | pending | measure cold twice, compare checksums |
+| P1 binary provisioning from a pinned snapshot | provision 503 s ubuntu, 740 s macOS (stringi 316 s macOS, ragg 144 s ubuntu) | blocked | needs trusted SHA-256 digests, provenance and a source-versus-binary comparison; `Packaged` and `Built` are metadata |
 | P2 composite action | n/a | needs test rewrite and 4 re-pins | deferred |
 | P4 shared R setup | 22 s engine install | no time saving | deferred |
 | P5 durations | none | pending | prerequisite |
 | gate de-dup in test-all.sh | 6 s | not worth it | rejected |
+| third docs build on main | 11 s + 6 s steps | cannot save 30 s | rejected |
+| investigate `test_guardian.py` first-failure retries | 4 of 4 retried runs (Codex sample) | not yet reproduced | open |
 
 ## 5. Verification plan
 
-Order: P5 first (zero risk), then the P1 binary-provisioning measurement on a
-`feature/*` branch. For P1, dispatch the A2 workflow cold twice and quote both wall
-times, the `runtime_probe` versions from the evidence JSON, and per-package checksums.
+Order: P5 first (zero risk, include the Real-R job), then the `test_guardian.py`
+retry investigation, then any P1 binary-provisioning measurement, isolated from
+acceptance evidence. For P1, dispatch cold twice and quote both wall times, the
+`runtime_probe` versions from the evidence JSON, and trusted per-package digests.
 Run `scripts/local-ci.sh`, `bash tests/test-all.sh` and the A2-first pytest command.
 Any change to `a2-platform.yml`, `run_a2_release.py` or the A2 tests changes the
 acceptance contract: re-pin with `scripts/refresh_a2_manifest.py --rehash-only` and
@@ -148,3 +184,20 @@ three important (RSPM does not give binaries here; P4 saving unsupported;
 applied above. I re-checked the P2 test assertion and one manifest pin myself. The
 review did not cover "already done" or "missed opportunities", and did not re-measure
 timings; those remain unreviewed.
+
+### Second review (2026-12-16)
+
+A second Codex adversarial review of the merged proposal (PR #212, read-only,
+delegated through the `codex:codex-rescue` agent) returned: block P1 adoption, approve
+P5. Two blockers (P1 treats `Packaged` and `Built` metadata as checksums; the cache
+boundary is ambiguous because explicit dispatches can produce candidate-bound evidence
+on feature branches), three important (the baseline hides recurring failures; the
+development bottleneck is misidentified; "three times per release" is conditional),
+one nit group (path grep already mirrored, `refresh_a2_manifest.py` rehash scope,
+docs build cost). All are applied above. I confirmed against the repository and logs:
+the `stringi` and `ragg` timings (run 49227504843 logs), the attempt-2 status of that
+run, the mirrored path grep, the `refresh_a2_manifest.py` rehash scope, and the deploy
+step timings (run 49227504760). Not re-run by me: the `test_guardian.py` retry
+pattern, the development-PR Real-R timings, the 28-run median, and the main-push
+range of 982 to 1450 s. Not covered by the review: CPU counts, branch protection,
+snapshot availability and binary equivalence.
