@@ -550,3 +550,40 @@ def test_python_dash_m_entry_point_runs(tmp_path):
         [sys.executable, "-m", "lib.cranstatus", "--help"], cwd=root, capture_output=True, text=True, timeout=60
     )
     assert proc.returncode == 0 and "--save-baseline" in proc.stdout
+
+
+# --- a pending run must not erase the ranks a later diff needs -------------------
+
+
+def test_pending_run_does_not_overwrite_an_ok_baseline(tmp_path):
+    """A PENDING snapshot holds rank-less ``not-rechecked`` rows; saving it would turn
+    a later OK -> WARN into ``version-changed`` instead of ``worsened``."""
+    path = tmp_path / "ok.json"
+    clean = run("mixed_version.html", package="x")
+    stale = {r["flavor"] for r in clean["rows"] if r["state"] == "not-rechecked"}
+    assert stale
+    snap = _snapshot_for_pending(path)          # baseline where the stale flavors were OK
+    before = path.read_bytes()
+    r = run("mixed_version.html", package="x", use_baseline=True, save=True, baseline_path=path)
+    assert r["headline"] == "PENDING" and r["baseline"]["saved"] is False
+    assert "PENDING" in r["baseline"]["note"]
+    assert path.read_bytes() == before
+    assert {row["flavor"]: row["state"] for row in snap["rows"] if row["flavor"] in stale} == {f: "ok" for f in stale}
+
+
+def test_pending_first_run_saves_no_baseline(tmp_path):
+    path = tmp_path / "none.json"
+    r = run("mixed_version.html", package="x", save=True, baseline_path=path)
+    assert r["baseline"]["saved"] is False and not path.exists()
+    assert "PENDING" in r["baseline"]["note"]
+
+
+def _snapshot_for_pending(path: Path) -> dict:
+    """Write a baseline for package ``x`` where every flavor is OK, at the older version."""
+    first = run("warning_only.html", package="x", save=True, baseline_path=path)
+    snap = json.loads(path.read_text())
+    for row in snap["rows"]:
+        row["status"], row["state"] = "OK", "ok"
+    path.write_text(json.dumps(snap))
+    assert first["baseline"]["saved"] is True
+    return snap

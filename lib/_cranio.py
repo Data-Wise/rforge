@@ -59,7 +59,9 @@ CRAN_CHECKS_BASE = "https://cran.r-project.org/web/checks"
 HEADLINES = frozenset(
     {"FAILING", "PENDING", "WARNINGS", "CLEAN", "INCOMPLETE", "NOT-ON-CRAN"}
 )
-_NEVER_SAVE = frozenset({"INCOMPLETE", "NOT-ON-CRAN"})
+# PENDING is never saved: its not-rechecked rows carry no rank, so saving it would erase
+# the ok/warning ranks a later diff needs to call a new WARN "worsened".
+_NEVER_SAVE = frozenset({"INCOMPLETE", "NOT-ON-CRAN", "PENDING"})
 
 _DEFAULT_TIMEOUT = 20
 _MAX_BODY_BYTES = 16 * 1024 * 1024
@@ -296,8 +298,8 @@ def should_save(headline: str, regression: bool, accept: bool) -> bool:
     """Baseline save policy.
 
     ``headline`` is one of the bare tokens in ``HEADLINES`` (an unknown value
-    raises ValueError). Never save after ``INCOMPLETE`` or ``NOT-ON-CRAN``,
-    even with ``accept``; never save past a regression unless ``accept``;
+    raises ValueError). Never save after ``INCOMPLETE``, ``NOT-ON-CRAN`` or
+    ``PENDING`` (rank-less ``not-rechecked`` rows), even with ``accept``; never save past a regression unless ``accept``;
     otherwise save.
     """
     if not isinstance(headline, str) or headline not in HEADLINES:

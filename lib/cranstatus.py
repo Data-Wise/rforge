@@ -34,8 +34,8 @@ understand.
 
 Baseline: ``--baseline [FILE]`` diffs against a saved snapshot (bare
 ``--baseline`` uses ``~/.rforge/cran-status/<package>.json``). ``--save-baseline``
-writes the current snapshot, but never after ``INCOMPLETE`` or ``NOT-ON-CRAN``,
-and never past a regression unless ``--accept`` is also given.
+writes the current snapshot, but never after ``INCOMPLETE``, ``NOT-ON-CRAN`` or
+``PENDING`` (rank-less rows would erase the ranks a later diff needs), and never past a regression unless ``--accept`` is also given.
 
 Usage (CLI, from an R package root or with ``--package``):
     python3 -m lib.cranstatus                          # package from ./DESCRIPTION
