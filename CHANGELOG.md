@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Fixed
+
+- `/rforge:r:macbuilder`: the approval digest now covers the builder flavor.
+  A digest previewed for `release` can no longer upload to `devel`, or the
+  reverse; the submit refuses and names the flavor. The preview takes
+  `--mac-flavor` and reports `flavor` in its envelope.
+- `--kind macbuilder --preview` no longer proceeds to an upload. The submit
+  kind refuses `--preview` (API, `rcmd.run` and CLI) before R starts; the
+  preview is the separate `macbuilder-preview` kind. Found by a Codex
+  adversarial review of the v2.29.0 branch.
+
 ## [2.29.0] - 2026-12-13
 
 Adds README badge checks and dashboard previews, bringing the total to 50 commands.

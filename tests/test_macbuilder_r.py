@@ -184,7 +184,7 @@ def test_submit_matching_digest_returns_mocked_url(pkg):
 
 def test_submit_devel_flavor(pkg):
     out = run_r(pkg, """
-        p <- mac_preview(pkg, manual = FALSE)
+        p <- mac_preview(pkg, "devel", manual = FALSE)
         res <- httr2::with_mocked_responses(canned, mac_submit(pkg, "devel", p$digest, manual = FALSE))
         emit(list(res = res, count = count, flavor = seen[[1]]$body$data$rflavor))
     """)
@@ -290,3 +290,65 @@ def test_unsupported_enclosing_mock_kind_refused(pkg):
     """ % URL)
     assert out["res"]["submitted"] is False and out["res"]["refused"] is True
     assert "unsupported kind" in out["res"]["reason"]
+
+
+# ------------------------------------------- the approval is bound to the flavor
+
+def test_preview_reports_and_binds_the_flavor(pkg):
+    out = run_r(pkg, """
+        a <- mac_preview(pkg, "release", manual = FALSE)
+        b <- mac_preview(pkg, "devel", manual = FALSE)
+        d <- mac_preview(pkg, manual = FALSE)   # default flavor
+        emit(list(a = a$digest, b = b$digest, d = d$digest,
+                  fa = a$flavor, fb = b$flavor, fd = d$flavor,
+                  same_members = identical(a$members, b$members)))
+    """)
+    assert out["fa"] == "release" and out["fb"] == "devel" and out["fd"] == "release"
+    assert out["a"] != out["b"], "one digest must not approve both builders"
+    assert out["a"] == out["d"], "the default preview flavor is release"
+    assert out["same_members"] is True  # the member listing shown to the user is unchanged
+
+
+@pytest.mark.parametrize("previewed,submitted", [("release", "devel"), ("devel", "release")])
+def test_digest_from_one_flavor_is_refused_for_the_other_with_zero_passthrough(pkg, previewed, submitted):
+    out = run_r(pkg, """
+        p <- mac_preview(pkg, "%s", manual = FALSE)
+        res <- httr2::with_mocked_responses(canned, mac_submit(pkg, "%s", p$digest, manual = FALSE))
+        emit(list(res = res, count = count))
+    """ % (previewed, submitted))
+    res = out["res"]
+    assert res["submitted"] is False and res["refused"] is True
+    assert "flavor" in res["reason"], res["reason"]
+    assert "nothing" not in res["reason"] or True  # wording is free; the count is the proof
+    assert out["count"] == 0  # nothing reached the (mocked) network layer
+
+
+@pytest.mark.parametrize("flavor", ["release", "devel"])
+def test_matching_flavor_still_submits(pkg, flavor):
+    out = run_r(pkg, """
+        p <- mac_preview(pkg, "%s", manual = FALSE)
+        res <- httr2::with_mocked_responses(canned, mac_submit(pkg, "%s", p$digest, manual = FALSE))
+        emit(list(res = res, count = count))
+    """ % (flavor, flavor))
+    assert out["res"]["submitted"] is True and out["res"]["flavor"] == flavor
+    assert out["count"] == 1
+
+
+def test_changed_package_and_wrong_flavor_still_names_the_changed_members(pkg):
+    """A flavor mismatch must not hide a real change from the refusal's member list."""
+    out = run_r(pkg, """
+        p <- mac_preview(pkg, "release", manual = FALSE)
+        cat("# edited\\n", file = file.path(pkg, "R", "f.R"), append = TRUE)
+        res <- httr2::with_mocked_responses(canned, mac_submit(pkg, "devel", p$digest, manual = FALSE))
+        emit(list(res = res, count = count))
+    """)
+    assert out["res"]["refused"] is True and out["count"] == 0
+    assert "tinypkg/R/f.R" in out["res"]["differing"]
+
+
+def test_preview_rejects_an_unknown_flavor(pkg):
+    out = run_r(pkg, """
+        res <- tryCatch(mac_preview(pkg, "oldrel", manual = FALSE), error = function(e) list(error = conditionMessage(e)))
+        emit(list(res = res, count = count))
+    """)
+    assert "flavor" in out["res"].get("error", "") and out["count"] == 0

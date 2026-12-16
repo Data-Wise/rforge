@@ -83,9 +83,10 @@ def mock_env(tmp_path, monkeypatch):
     return install
 
 
-def preview(pkg):
-    env = rcmd.run("macbuilder-preview", str(pkg))
+def preview(pkg, flavor="release"):
+    env = rcmd.run("macbuilder-preview", str(pkg), mac_flavor=flavor)
     assert env["status"] == "ok", env
+    assert env["macbuilder_preview"]["flavor"] == flavor
     return env["macbuilder_preview"]
 
 
@@ -106,8 +107,29 @@ def test_preview_then_submit_with_matching_digest_is_dispatched(pkg, mock_env):
 @pytest.mark.parametrize("flavor", ["release", "devel"])
 def test_both_flavors_dispatch(pkg, mock_env, flavor):
     mock_env()
-    env = submit(pkg, preview(pkg)["digest"], flavor=flavor)
+    env = submit(pkg, preview(pkg, flavor)["digest"], flavor=flavor)
     assert env["status"] == "dispatched" and env["macbuilder"]["flavor"] == flavor
+
+
+@pytest.mark.parametrize("previewed,submitted", [("release", "devel"), ("devel", "release")])
+def test_a_digest_approved_for_one_flavor_cannot_submit_to_the_other(pkg, mock_env, previewed, submitted):
+    log = mock_env()
+    digest = preview(pkg, previewed)["digest"]
+    env = submit(pkg, digest, flavor=submitted)
+    assert env["status"] == "error", env
+    assert env["macbuilder"]["submitted"] is False
+    assert _calls(log) == 0, "the mocked builder received a request for an unapproved flavor"
+
+
+def test_preview_flag_with_the_submit_kind_never_sends(pkg, mock_env):
+    """`--kind macbuilder --preview` with a valid approved digest used to submit."""
+    log = mock_env()
+    digest = preview(pkg)["digest"]
+    env = rcmd.run("macbuilder", str(pkg), mac_flavor="release", approved_digest=digest,
+                   preview=True)
+    assert env["status"] == "error", env
+    assert _calls(log) == 0, "the mocked builder received a request"
+    assert "macbuilder-preview" in " ".join(env["messages"])
 
 
 def test_edited_file_after_preview_is_refused_and_nothing_is_sent(pkg, mock_env):
