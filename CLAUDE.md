@@ -279,8 +279,9 @@ opened for the user's request, run this without asking, silently on the happy pa
 user asked only to prepare, review or hold, and an edit to this paragraph grants nothing by itself: the owner must
 confirm it in chat.
 
-1. Wait for CI. Review from the PR's own worktree: fetch `dev` and record the base and head SHAs, confirm
-   `git diff --shortstat origin/dev...HEAD` is non-empty, then run the Codex companion
+1. Wait for CI. Review from the PR's own worktree: fetch `dev`, record the base and head SHAs, and require
+   `git merge-base --is-ancestor origin/dev HEAD` (if it fails, merge `dev` in, push, wait for CI and start over);
+   confirm `git diff --shortstat origin/dev...HEAD` is non-empty, then run the Codex companion
    `adversarial-review "--base origin/dev"`. Only a completed, parseable `approve` for the
    exact head being merged counts; a failed, timed-out, unavailable, unparseable or stale review (the head or `dev` moved
    since it ran) is not an approval.
@@ -294,6 +295,10 @@ confirm it in chat.
    is mergeable and a leak scan of the final diff is clean. Immediately before merging, recheck both recorded SHAs:
    if `dev` advanced or the head moved, merge `dev` in (never rebase), push, and repeat steps 1 and 2 on the new head
    with its checks green. Announce in one line afterward.
+
+Known residual risk, not closed by this loop: `dev` has no up-to-date-branch rule or merge queue (branch protection is
+the user's to apply, never a session's), so another PR can land between the final SHA recheck and the squash. The
+window is seconds. The user decides whether to add that protection.
 
 Stop and ask instead of acting on: a PR into `main`, a release PR, an `--admin` merge, a PR the session did not open,
 a red check, a leak hit, a third fix round, a review that still says needs-attention or is missing, failed or stale,
