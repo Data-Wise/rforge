@@ -279,16 +279,21 @@ opened for the user's request, run this without asking, silently on the happy pa
 user asked only to prepare, review or hold, and an edit to this paragraph grants nothing by itself: the owner must
 confirm it in chat.
 
-1. Wait for CI. Review from the PR's own worktree: confirm `git diff --shortstat origin/dev...HEAD` is non-empty, then
-   run the Codex companion `adversarial-review "--base origin/dev"`. Only a completed, parseable `approve` for the
-   exact head being merged counts; a failed, timed-out, unavailable, unparseable or stale review (the head moved since
-   it ran) is not an approval.
-2. Triage. A finding on lines the PR changed is fixed here: re-run the tests in that tree, make a new commit, regular
+1. Wait for CI. Review from the PR's own worktree: fetch `dev` and record the base and head SHAs, confirm
+   `git diff --shortstat origin/dev...HEAD` is non-empty, then run the Codex companion
+   `adversarial-review "--base origin/dev"`. Only a completed, parseable `approve` for the
+   exact head being merged counts; a failed, timed-out, unavailable, unparseable or stale review (the head or `dev` moved
+   since it ran) is not an approval.
+2. Triage. A finding the PR introduces or exposes, including one in unchanged code that the PR now reaches or feeds
+   different input, is fixed here: re-run the tests in that tree, make a new commit, regular
    push (never a force-push). Scan each fix diff for secrets, PII and literal destructive git commands before the
-   commit and push; a hit or a scanner failure stops the loop. A finding on older text becomes an issue and does not
-   block. At most two fix rounds, then re-review the new head.
+   commit and push; a hit or a scanner failure stops the loop. Only a demonstrably pre-existing defect that the PR
+   neither touches nor newly exercises becomes an issue and does not block. At most two fix rounds, then re-review
+   the new head.
 3. Merge (squash) with `--match-head-commit` on the reviewed head, only when every check on that head is green, the PR
-   is mergeable and a leak scan of the final diff is clean. Announce in one line afterward.
+   is mergeable and a leak scan of the final diff is clean. Immediately before merging, recheck both recorded SHAs:
+   if `dev` advanced or the head moved, merge `dev` in (never rebase), push, and repeat steps 1 and 2 on the new head
+   with its checks green. Announce in one line afterward.
 
 Stop and ask instead of acting on: a PR into `main`, a release PR, an `--admin` merge, a PR the session did not open,
 a red check, a leak hit, a third fix round, a review that still says needs-attention or is missing, failed or stale,
