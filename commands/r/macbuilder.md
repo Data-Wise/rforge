@@ -48,10 +48,13 @@ LaTeX installation is required.
 
 1. **Preview** (read-only except one temporary tarball):
    ```bash
-   python3 -m lib.rcmd --kind macbuilder-preview --path "<path>" [--mac-flavor release|devel]
+   python3 -m lib.rcmd --kind macbuilder-preview --path "<path>" --mac-flavor <release|devel>
    ```
+   Run the preview with the same `--mac-flavor` the submit will use (the default is `release`). The
+   digest is bound to the flavor: a digest from one flavor cannot upload to the other, and the other
+   flavor needs a fresh preview.
    Parse the JSON envelope; `macbuilder_preview` holds `package`, `version`, `maintainer`, `members`,
-   `digest` and `algo`. If the command exits non-zero, prints anything that is not that envelope (a
+   `digest`, `algo` and `flavor`. If the command exits non-zero, prints anything that is not that envelope (a
    usage error, an R crash, a missing `Rscript`), or the status is not `ok`, quote the error and stop:
    never invent a digest and never go on to the submit. A missing engine is a `warn`
    with `engine_missing` naming `devtools`, `httr2` or `jsonlite`; show the install hint:
@@ -81,8 +84,10 @@ LaTeX installation is required.
    ```bash
    python3 -m lib.rcmd --kind macbuilder --path "<path>" --mac-flavor <release|devel> --approved-digest "<digest>"
    ```
-   The digest is re-checked against the tarball at the moment of upload, so any change to the package
-   since the preview makes the submit refuse.
+   The digest is re-checked against the tarball and the flavor at the moment of upload, so any change to
+   the package since the preview, or a flavor other than the one previewed, makes the submit refuse.
+   Never pass `--preview` to the submit kind: it uploads, has no preview mode, and refuses the flag with
+   nothing sent. The preview is the separate `macbuilder-preview` kind.
 
 6. **Report.** Print the result URL first, then the fixed reminder (see Output Format).
 
@@ -94,6 +99,8 @@ The submit envelope has `macbuilder = {submitted, url, flavor, reason, differing
 - **Digest mismatch** (`submitted: false`, `differing` lists members): say "The package changed since
   the preview; nothing was uploaded; re-run the preview." Name the differing members, then start over
   at step 1. Never retry the submit on your own and never reuse the old digest.
+- **Wrong flavor** (`submitted: false`, `reason` names the flavor): the digest was approved for the
+  other builder. Say so, run a fresh preview for the flavor you will submit to, and ask again.
 - **Any other `submitted: false`**: nothing was uploaded; quote `reason`.
 - **Timeout, non-JSON output or a URL on another host**: status is `error`. Quote `reason`, do not call
   it dispatched, and do not retry without a fresh preview and a fresh yes.
