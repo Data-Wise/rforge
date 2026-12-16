@@ -1,9 +1,11 @@
 # PROPOSAL: CI and test speed, de-duplication (2026-12-15)
 
-Status: proposal only, revised after two Codex adversarial reviews (section 6). No
-workflow, script or test was changed. Baselines are GitHub run data for `main` run
+Status: proposal, revised after two Codex adversarial reviews (section 6). P1 to P4
+remain proposals. Three small changes have shipped since: #213 (durations report),
+#218 (Real-R tests in parallel) and #219 (a test taken off the network); their
+measured results are in section 7. Baselines are GitHub run data for `main` run
 49227504843 (c51b102, v2.29.0) plus the last 100 runs, and one local pytest run.
-Savings are estimates from step timings, not measurements of a change.
+Savings for P1 to P4 are estimates from step timings, not measurements of a change.
 
 ## 1. Where the time goes (measured)
 
@@ -110,7 +112,7 @@ measured 22 s, so no time saving is claimed. A composite `setup-r-engines` actio
 would only shorten the YAML; if added, include it in the `locale-regression.yml` path
 filters.
 
-### P5. Collect CI-side test durations before touching any test (instrumentation done, #213)
+### P5. Collect CI-side test durations before touching any test (done: #213, analysis in section 7)
 
 Locally the slowest tests are the R-gated ones (`test_crantests_r`,
 `test_macbuilder_*`, `test_lint_environment`), which skip in the main matrix. The
@@ -118,8 +120,9 @@ real-R job runs five files (`ci.yml:210-212`) and `test_lint_environment.py` is 
 among them, so some R-gated tests run nowhere in CI; decide whether that is intended.
 CI has 4 vCPUs against 18 locally, so the local ranking does not transfer. #213
 (d03b526) added `--durations=25` to the main pytest step and the real-R step (no
-behavior change); the next step is to read those durations from recent CI runs and
-then decide. Do not shard or reorder tests until that analysis exists. The one local
+behavior change). The durations from 11 later CI runs are analyzed in section 7: no
+single test dominates, and the Real-R job was the lever (done in #218). Sharding the
+PR jobs is the open follow-up; do not trim individual tests. The one local
 timing (96 s, 4380 passed, 10 skipped) may be contaminated by an overlapping second
 pytest run, so treat it as indicative only.
 
@@ -158,15 +161,19 @@ pytest run, so treat it as indicative only.
 | P1 binary provisioning from a pinned snapshot | provision 503 s ubuntu, 740 s macOS (stringi 316 s macOS, ragg 144 s ubuntu) | blocked | needs trusted SHA-256 digests, provenance and a source-versus-binary comparison; `Packaged` and `Built` are metadata |
 | P2 composite action | n/a | needs test rewrite and 4 re-pins | deferred |
 | P4 shared R setup | 22 s engine install | no time saving | deferred |
-| P5 durations | none | instrumentation merged (#213, d03b526: `--durations=25` on the main pytest step and the real-R step); analysis of the first CI runs pending | analyze before touching any test |
+| P5 durations | none | merged (#213, d03b526: `--durations=25` on the main pytest step and the real-R step); 11 runs analyzed in section 7 | done; no single test dominates |
+| Real-R tests in parallel (#218, 77f10f7) | pytest step 114 s median, job 204 s median (11 runs) | pytest step 42.6 s and 49 s, job 136 s and 120 s (two runs); 65 passed both | kept; one more run needed per extra confidence |
+| `test_urlcheck_403_non_doi_not_classified` live probe (#219, 5632aec) | failed on the `dev` push for bd97aa7 (`assert 0 == 1`) | probe stubbed, guard fixture added; full suite 4401 passed, 10 skipped | fixed |
+| shard the PR 3.11 and 3.15 jobs | 199 s and 204 s job medians | not measured; dev-push shards ran 84 to 91 s of pytest | open follow-up |
 | gate de-dup in test-all.sh | 6 s | not worth it | rejected |
 | third docs build on main | 11 s + 6 s steps | cannot save 30 s | rejected |
-| investigate `test_guardian.py` first-failure retries | 4 of 4 retried runs (Codex sample) | not yet reproduced | open |
+| investigate `test_guardian.py` first-failure retries | 4 of 4 retried runs (Codex sample) | no `test_guardian.py` failure in the 11 runs since #213 (the one failure was the urlcheck test above) | open, lower priority; still unreproduced |
 
 ## 5. Verification plan
 
-Order: P5 instrumentation is done (#213); read its durations from recent CI runs first, then the `test_guardian.py`
-retry investigation, then any P1 binary-provisioning measurement, isolated from
+Order: P5 is done (#213 instrumentation, section 7 analysis) and so is the Real-R
+parallelization (#218). Next: measure sharding the PR jobs, then the `test_guardian.py`
+retry investigation (not seen in 11 runs), then any P1 binary-provisioning measurement, isolated from
 acceptance evidence. For P1, dispatch cold twice and quote both wall times, the
 `runtime_probe` versions from the evidence JSON, and trusted per-package digests.
 Run `scripts/local-ci.sh`, `bash tests/test-all.sh` and the A2-first pytest command.
@@ -202,3 +209,45 @@ step timings (run 49227504760). Not re-run by me: the `test_guardian.py` retry
 pattern, the development-PR Real-R timings, the 28-run median, and the main-push
 range of 982 to 1450 s. Not covered by the review: CPU counts, branch protection,
 snapshot availability and binary equivalence.
+
+## 7. Measured results (2026-12-16)
+
+Source: the `--durations=25` reports and job timings of 11 `ci.yml` runs since #213
+(runs 49716471537 to 49852015926, 33 jobs with durations), read from the run logs and
+the Actions jobs API. Test rankings come from each run's top 25 only, so a test that
+never reached a top 25 is absent, and summed medians are not wall time.
+
+| Job | Median job time | pytest step | Slowest entry |
+|---|---|---|---|
+| Real-R (n=11) | 204 s (164 to 227) | 114 s, serial | `test_timeout_is_incomplete` 20.5 s |
+| Python 3.15, PR (n=6) | 204 s (193 to 213) | 178 s | `test_slow_sitemap_total_deadline` 10.0 s |
+| Python 3.11, PR (n=6) | 199 s (192 to 204) | 176 s | same |
+| Python 3.11 shards, `dev` push (n=5, n=4) | 110 s and 104 s | 91 s and 84 s | same |
+
+Findings:
+- No single test dominates. The longest main-suite test is 10 s of about 177 s; the
+  `test_guardian.py` and `test_docsite.py` entries are 2 to 5 s each. Do not trim
+  individual tests.
+- On `dev` pushes the serial Real-R job was the longest job, ahead of both shards.
+  That confirms the second review's point about the development bottleneck.
+- Real-R cases copy their fixture into `tmp_path` and install into their own temporary
+  library, so they can run in parallel (read from the tests, then confirmed by two
+  runs). #218 added `-n auto --dist loadgroup` and `pytest-xdist==3.8.0` to that step:
+  the pytest step went from 113.5 s (run 49852015926) to 42.6 s (run 49853537398,
+  `workflow_dispatch` on the branch) and 49 s (PR run 49855221185); the job went from
+  a 204 s median to 136 s and 120 s; 65 tests passed in each. Two runs, no timing
+  flake seen. What remains is setup (70 to 90 s of non-test time: apt, R, the R engines) plus the
+  21 s timeout test, so Real-R is still slightly longer than the `dev` shards.
+- PR wall time is now set by the Python 3.11 and 3.15 jobs (about 200 s each). Sharding
+  them as `dev` pushes already do is the next lever; the saving is an estimate until
+  measured.
+- The only failure in the 11 runs was `test_urlcheck_403_non_doi_not_classified` on the
+  `dev` push for bd97aa7, a `.STATUS`-only commit. It sent live HEAD requests to
+  `example.com` through `rcmd._probe_status`. #219 stubs the probe and adds an autouse
+  guard so a probe in that file fails loudly. No `test_guardian.py` failure occurred
+  in these runs, so the recurring-failure claim in section 1 is neither confirmed nor
+  refuted here.
+
+Review status: #219 was approved by a Codex adversarial review at its final head
+(508a7b0). #218 was not Codex-reviewed; its evidence is CI only (the two runs above).
+This section has not been reviewed by Codex.
