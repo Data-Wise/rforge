@@ -36,7 +36,7 @@ Baseline corrections (second review, section 6):
 - Reported by Codex, not re-run by me: on development PRs the `Real-R` job can be
   the longest (run 49225011915: 167 s against 119 s and 104 s for the two shards;
   run 49222651977: 208 s against 191 s and 196 s). Successful `dev` pushes had a
-  median of 196 s over 28 runs. P5 durations should cover that job first.
+  median of 196 s over 28 runs. The P5 durations report already covers that job (#213).
 
 ## 2. Ranked proposals
 
@@ -110,15 +110,16 @@ measured 22 s, so no time saving is claimed. A composite `setup-r-engines` actio
 would only shorten the YAML; if added, include it in the `locale-regression.yml` path
 filters.
 
-### P5. Collect CI-side test durations before touching any test (do first)
+### P5. Collect CI-side test durations before touching any test (instrumentation done, #213)
 
 Locally the slowest tests are the R-gated ones (`test_crantests_r`,
 `test_macbuilder_*`, `test_lint_environment`), which skip in the main matrix. The
 real-R job runs five files (`ci.yml:210-212`) and `test_lint_environment.py` is not
 among them, so some R-gated tests run nowhere in CI; decide whether that is intended.
-CI has 4 vCPUs against 18 locally, so the local ranking does not transfer. Add
-`--durations=25` to the main pytest step and the real-R step (no behavior change),
-then decide. Do not shard or reorder tests until that data exists. The one local
+CI has 4 vCPUs against 18 locally, so the local ranking does not transfer. #213
+(d03b526) added `--durations=25` to the main pytest step and the real-R step (no
+behavior change); the next step is to read those durations from recent CI runs and
+then decide. Do not shard or reorder tests until that analysis exists. The one local
 timing (96 s, 4380 passed, 10 skipped) may be contaminated by an overlapping second
 pytest run, so treat it as indicative only.
 
@@ -157,14 +158,14 @@ pytest run, so treat it as indicative only.
 | P1 binary provisioning from a pinned snapshot | provision 503 s ubuntu, 740 s macOS (stringi 316 s macOS, ragg 144 s ubuntu) | blocked | needs trusted SHA-256 digests, provenance and a source-versus-binary comparison; `Packaged` and `Built` are metadata |
 | P2 composite action | n/a | needs test rewrite and 4 re-pins | deferred |
 | P4 shared R setup | 22 s engine install | no time saving | deferred |
-| P5 durations | none | pending | prerequisite |
+| P5 durations | none | instrumentation merged (#213, d03b526: `--durations=25` on the main pytest step and the real-R step); analysis of the first CI runs pending | analyze before touching any test |
 | gate de-dup in test-all.sh | 6 s | not worth it | rejected |
 | third docs build on main | 11 s + 6 s steps | cannot save 30 s | rejected |
 | investigate `test_guardian.py` first-failure retries | 4 of 4 retried runs (Codex sample) | not yet reproduced | open |
 
 ## 5. Verification plan
 
-Order: P5 first (zero risk, include the Real-R job), then the `test_guardian.py`
+Order: P5 instrumentation is done (#213); read its durations from recent CI runs first, then the `test_guardian.py`
 retry investigation, then any P1 binary-provisioning measurement, isolated from
 acceptance evidence. For P1, dispatch cold twice and quote both wall times, the
 `runtime_probe` versions from the evidence JSON, and trusted per-package digests.
