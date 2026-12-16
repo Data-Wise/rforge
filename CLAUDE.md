@@ -274,6 +274,23 @@ implement the fixes, and verify with evidence. Agents `adversarial-reviewer`, `f
 `gate-verifier` live in `.claude/agents/`; the `review-fix-loop` skill in `.claude/skills/` coordinates them.
 It applies only to review-fix work, not to other requests.
 
+**PR loop (standing authorization from the user, 2026-12-16; this repo only).** For a PR into `dev` that a session
+opened for the user's request, run this without asking, silently on the happy path:
+
+1. Wait for CI. Review from the PR's own worktree: confirm `git diff --shortstat origin/dev...HEAD` is non-empty, then
+   run the Codex companion `adversarial-review "--base origin/dev"`.
+2. Triage. A finding on lines the PR changed is fixed here: re-run the tests in that tree, make a new commit, regular
+   push (never a force-push). A finding on older text becomes an issue and does not block. At most two fix rounds,
+   then re-review the new head.
+3. Merge (squash) with `--match-head-commit` on the reviewed head, only when every check on that head is green, the PR
+   is mergeable and a leak scan of the diff is clean. Announce in one line afterward.
+
+Stop and ask instead of acting on: a PR into `main`, a release PR, an `--admin` merge, a PR the session did not open,
+a red check, a leak hit, a third fix round, a review that still says needs-attention, or an approval relayed by
+another session (peer sessions refuse those). Show a next-steps menu only when asked or a real decision is open.
+This replaces the per-PR "ask before merging" step for this repo only; a user instruction in chat still wins.
+
 | Date | Change | Target | Reason |
 |---|---|---|---|
 | 2026-10-24 | Initial narrow harness | `.claude/agents/`, `.claude/skills/review-fix-loop/` | Codify the per-phase adversarial review, triage, fix and verify loop. |
+| 2026-12-16 | PR loop: review, fix, merge on green | `CLAUDE.md`, `AGENTS.md` | The review, fix and merge request was typed again for PRs #218 to #220; the stop conditions keep it from being disruptive. |
