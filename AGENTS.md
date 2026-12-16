@@ -288,8 +288,8 @@ confirm it in chat.
    since it ran) is not an approval.
 2. Triage. A finding the PR introduces or exposes, including one in unchanged code that the PR now reaches or feeds
    different input, is fixed here: re-run the tests in that tree, make a new commit, regular
-   push (never a force-push). Scan each fix diff for secrets, PII and literal destructive git commands before the
-   commit and push; a hit or a scanner failure stops the loop. Only a demonstrably pre-existing defect that the PR
+   push (never a force-push). Scan every outgoing change before every push, including fix diffs, `dev` merges and conflict resolutions, for
+   secrets, PII and literal destructive git commands; a hit or a scanner failure stops the loop. Only a demonstrably pre-existing defect that the PR
    neither touches nor newly exercises becomes an issue and does not block. At most two fix rounds, then re-review
    the new head.
 3. Merge (squash) with `--match-head-commit` on the reviewed head, only when every check on that head is green, the PR
