@@ -106,7 +106,8 @@ Warnings and pending rows never change the exit status.
 - `--save-baseline` reads the existing snapshot even without `--baseline`, so a save alone cannot
   overwrite a clean baseline with a regression. An unreadable snapshot is replaced.
 - `--save-baseline` writes after a complete, validated run only. It never writes after
-  `INCOMPLETE` or `NOT-ON-CRAN`, and it does not advance past a regression: the regression keeps
+  `INCOMPLETE`, `NOT-ON-CRAN` or `PENDING` (rows CRAN has not rechecked have no OK/WARN/ERROR rank,
+  so saving them would erase what a later diff compares against; rerun once CRAN finishes), and it does not advance past a regression: the regression keeps
   exiting 1 until you look at it and run `--save-baseline --accept`.
 - A baseline flavor that disappears from CRAN's table is `missing` (INCOMPLETE, exit 2, named in
   the report), never `recovered`. It is `retired` only when CRAN's flavors page also dropped it.

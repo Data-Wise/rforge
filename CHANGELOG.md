@@ -19,6 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   kind refuses `--preview` (API, `rcmd.run` and CLI) before R starts; the
   preview is the separate `macbuilder-preview` kind. Found by a Codex
   adversarial review of the v2.29.0 branch.
+- `/rforge:r:cran-status --save-baseline` no longer saves a `PENDING` run.
+  Rows CRAN had not rechecked replaced the saved OK or WARN ranks, so a later
+  WARN or NOTE was reported as `version-changed` instead of `worsened`. The
+  save is skipped with a note; rerun once CRAN finishes. Found by a Codex
+  adversarial review and reproduced before the fix.
 
 ## [2.29.0] - 2026-12-13
 
