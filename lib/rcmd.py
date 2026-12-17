@@ -1118,14 +1118,15 @@ def _run_cran_prep(path: str = ".", *, no_revdep: bool = False,
             raise ValueError("Tagged DESCRIPTION missing or package name differs.")
         if check:
             report = _crancomments.audit(root, pkg["package"], live=True,
-                                         logs=[check_log] if check_log else [], source=source)
+                                         logs=[check_log] if check_log is not None else [], source=source)
             return {**report, **selected, "kind": "cran-prep", "mode": "check",
                     "source": source, "cran_comments_path": str(root / "cran-comments.md")}
         return _prepare_source(str(tree), selected, root, source, no_revdep, goodpractice,
                                multi_platform, strict, incoming, no_cran_tests, submission_holds)
 
     try:
-        if check_log and (not check or not Path(check_log).is_file()):
+        if check_log is not None and (not check or not check_log
+                                      or not Path(check_log).is_file()):
             raise ValueError("--check-log requires --check and an existing file.")
         if check and (goodpractice or multi_platform or incoming or no_revdep
                       or no_cran_tests or submission_holds):
@@ -1488,7 +1489,8 @@ def main(argv: list[str] | None = None) -> int:
     if ns.kind == "macbuilder" and ns.preview:
         ap.error("--preview does not apply to --kind macbuilder, which uploads; "
                  "use --kind macbuilder-preview to preview")
-    if ns.kind != "cran-prep" and (ns.tag is not None or ns.check or ns.check_log):
+    if ns.kind != "cran-prep" and (ns.tag is not None or ns.check
+                                or ns.check_log is not None):
         ap.error("--tag, --check and --check-log apply only to cran-prep")
     if ns.kind == "macbuilder" and not ns.approved_digest:
         ap.error("--kind macbuilder requires --approved-digest "

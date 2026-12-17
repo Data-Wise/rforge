@@ -113,3 +113,27 @@ def test_tag_guard_and_no_overwrite(pkg, monkeypatch):
     assert "day-count" in str(env["messages"])
     draft = Path(env["cran_comments_path"]).read_text()
     assert sha in draft and "not measured" in draft and "0 tests" not in draft
+
+
+def test_negated_claim_is_not_verified(pkg, capsys):
+    code, env = audit(pkg, capsys, "CRAN checks read 2026-12-03: "
+                      "r-release-windows-x86_64 0.1.1 is no longer ERROR.\n")
+    assert code == 1
+    assert "unverified-claim" in {f["rule"] for f in env["findings"]}
+
+
+def test_dated_section_row_count_is_compared(pkg, capsys):
+    code, env = audit(pkg, capsys, "## CRAN checks read 2026-12-03\n"
+                      "Five Windows and Linux rows at 0.1.1.\n")
+    assert code == 1
+    assert env["claims_reviewed"] == 1
+    assert "count-mismatch" in {f["rule"] for f in env["findings"]}
+
+
+def test_empty_check_log_never_prepares(pkg, capsys, monkeypatch):
+    called = []
+    monkeypatch.setattr(rcmd, "_prepare_source", lambda *a, **k: called.append(1))
+    (pkg / "cran-comments.md").write_text("keep\n")
+    code = rcmd.main(["--kind", "cran-prep", "--path", str(pkg), "--check-log", ""])
+    assert code != 0 and not called
+    assert (pkg / "cran-comments.md").read_text() == "keep\n"

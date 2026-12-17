@@ -96,6 +96,8 @@ _VERSION = re.compile(r"(?<![\w.-])v?(\d+(?:[.-]\d+)+)(?![\w-])", re.I)
 _STATUS = re.compile(r"\b(OK|ERROR|WARN(?:ING)?|NOTE|FAIL)\b", re.I)
 _PAGE = re.compile(r"\bCRAN(?:'s|’s)? (?:check(?:s| results)?|page|status|results|flavors?|rows?)\b|\b(?:rows?|flavors?) (?:still )?(?:show|report|have)", re.I)
 _OS = re.compile(r"\b(?:windows|linux|macos)\b", re.I)
+_NEGATED = re.compile(r"\b(?:no longer|not|never|formerly|previously|used to|was|were|"
+                      r"resolved|fixed|cleared)\b|n't", re.I)
 _NUMBERS = "zero one two three four five six seven eight nine ten eleven twelve".split()
 _MAC = {"monterey": "12", "ventura": "13", "sonoma": "14", "sequoia": "15", "tahoe": "26"}
 
@@ -112,6 +114,9 @@ def _dated(text):
 
 def _compare(sentence, rows, warn):
     """Compare unambiguous literal claims. Keep unknown prose visible for manual review."""
+    if _NEGATED.search(sentence):
+        warn("unverified-claim", "Negated or historical claim; compare it manually with CRAN.")
+        return
     text = _DATE.sub("", sentence)
     names = list(_FLAVOR.finditer(text))
     if names:
@@ -202,14 +207,15 @@ def audit(root, package, *, live=False, logs=(), source=None):
             warn("cran-unavailable", str(exc))
             result["status"] = "incomplete"
     listing = False
-    section_dated = False
+    section_dated = in_section = False
     uncovered = set()
     for line, raw in enumerate(text.splitlines(), 1):
         raw = raw.strip().replace("`", "")
         if not raw:
             continue
         if raw.startswith("#"):
-            section_dated = bool(_PAGE.search(raw)) and _dated(raw)
+            in_section = bool(_PAGE.search(raw))
+            section_dated = in_section and _dated(raw)
             if _PAGE.search(raw) and not _FLAVOR.search(raw) and not _VERSION.search(_DATE.sub("", raw)) and not _STATUS.search(raw):
                 listing = False
                 continue
@@ -230,7 +236,8 @@ def audit(root, package, *, live=False, logs=(), source=None):
             continue
         listing = False
         for claim in re.split(r"(?<=[.!?])\s+", raw):
-            if not (_FLAVOR.search(claim) or _PAGE.search(claim)):
+            counted = in_section and _OS.search(claim) and "row" in claim.lower()
+            if not (_FLAVOR.search(claim) or _PAGE.search(claim) or counted):
                 continue
             if not _dated(claim) and not (section_dated and not _DATE.search(claim)):
                 warn("undated", "Add a YYYY-MM-DD read date to the CRAN claim.")
