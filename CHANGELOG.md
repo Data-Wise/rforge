@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Test only: `test_heartbeat_cadence_and_sequence` allows a gap of up to 3 s between guardian heartbeats instead of 1 s. The product cadence is 0.5 s and the stale threshold is 5 s, so the 1 s bound failed on a loaded runner that delayed one beat by half a second. A heartbeat that stops or slows past 3 s still fails the test (checked by slowing the product cadence to 4 s). No product change; the SIGINT-after-spawn reaping suspicion was not reproduced (84 stress runs on Python 3.15) and is left open.
 - `/rforge:r:rhub --preset NAME --platforms LIST` now runs `LIST`, as the docs already said (#232). The preset used to win and `--platforms` was dropped without a message, so `--preset numerics --platforms linux` ran `nold` and `mkl` anyway. A misspelled preset name is still an error. If you pass both flags, the run now uses your `--platforms` list; drop `--platforms` to get the preset.
 - `/rforge:r:rhub --platforms clang23` is no longer rejected as an unknown platform. R-hub lists `clang23` (rhub 2.0.1) but the allow-list stopped at `clang22`; the list was re-checked against the live platform set on 2026-12-16 and `clang23` was the only missing token.
 - `/rforge:r:rhub --rc-mode` no longer drops `--preset` or `--platforms` silently: `rc_submit()` takes no platform list, so the run now adds the advisory `rhub_rc_mode_ignores_platforms` naming the platforms that did not run. This also covers the existing presets.
