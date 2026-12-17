@@ -1832,9 +1832,9 @@ the package source to a public service, so it never runs without your yes.
 
 **Executes:**
 
-- Preview: `python3 -m lib.rcmd --kind macbuilder-preview --path <P>` builds the tarball once and prints the package, version, maintainer, member listing and a manifest digest (read-only except a temporary tarball)
+- Preview: `python3 -m lib.rcmd --kind macbuilder-preview --path <P> --mac-flavor <release|devel>` (same flavor as the submit; the digest is bound to it, so the other flavor needs a fresh preview) builds the tarball once and prints the package, version, maintainer, member listing and a manifest digest (read-only except a temporary tarball)
 - Confirmation: Claude shows the preview and the public-exposure notice, then asks for an explicit yes naming package, version and maintainer; there is no bypass flag
-- Submit: `python3 -m lib.rcmd --kind macbuilder --path <P> --mac-flavor <release|devel> --approved-digest <D>` re-checks the tarball about to be uploaded against the previewed digest at the moment of upload and refuses on any difference; nothing is sent in that case
+- Submit: `python3 -m lib.rcmd --kind macbuilder --path <P> --mac-flavor <release|devel> --approved-digest <D>` re-checks the tarball about to be uploaded against the previewed digest at the moment of upload and refuses on any difference, including a different flavor; nothing is sent in that case. Never pass `--preview` to the submit kind: it refuses the flag and sends nothing
 - Result: status `dispatched` only when the upload happened and a `https://mac.r-project.org/` URL came back; the URL is printed first, never hidden
 - The builder exposes uploaded files to anyone who knows or guesses the job directory; the manual is built too, so LaTeX is required
 - Needs `devtools`, `httr2` and `jsonlite`; a missing one reports a warning with the install hint

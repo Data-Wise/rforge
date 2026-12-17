@@ -159,18 +159,25 @@ Restart Claude Code so the commands register, then verify with `/help` (look for
 
 ## 🆕 What's new in {{ rforge.version }}
 
-**Check README badges before publishing.** Run `/rforge:badges` in a package
-to find duplicates, missing workflows and build badges that follow the wrong
-branch. The default audit runs offline.
+**Two safety fixes, no new commands.** `/rforge:r:macbuilder` now binds your
+approval to the builder flavor, so a preview for `release` cannot upload to
+`devel`, and `--preview` no longer reaches an upload. `/rforge:r:cran-status
+--save-baseline` skips a `PENDING` run instead of overwriting the saved
+baseline. See the [changelog](changelog.md).
 
-| Goal | Command |
-| --- | --- |
-| Preview README changes | `/rforge:badges --sync` |
-| Check public services | `/rforge:badges --live` |
-| Preview the dashboard from the ecosystem root | `/rforge:badges --eco --sync` |
+??? note "From 2.29.0"
+    **Check README badges before publishing.** Run `/rforge:badges` in a package
+    to find duplicates, missing workflows and build badges that follow the wrong
+    branch. The default audit runs offline.
 
-All three commands leave files unchanged. The [badge guide](guides/badges.md)
-explains how to review and apply a preview.
+    | Goal | Command |
+    | --- | --- |
+    | Preview README changes | `/rforge:badges --sync` |
+    | Check public services | `/rforge:badges --live` |
+    | Preview the dashboard from the ecosystem root | `/rforge:badges --eco --sync` |
+
+    All three commands leave files unchanged. The [badge guide](guides/badges.md)
+    explains how to review and apply a preview.
 
 ??? note "From 2.28.0"
     - **`/rforge:harness:review`.** A read-only audit of an R package's agent harness: hand edits, missing files, drifted Claude and Codex copies, changed contract sentences, with `--expect` and `--eco`. It exits 2 on an incomplete audit. See [commands](commands.md) and the [harness guide](guides/harness.md).

@@ -159,7 +159,7 @@ jobs:
         env:
           PYTHONPATH: ${{ github.workspace }}
         # Load A2 options before parsing; include every current test directory/file.
-        run: python3 -m pytest tests/a2 tests/harness tests/test_*.py -q -n auto --dist loadgroup ${{ matrix.shard && format('--shard {0}/2', matrix.shard) || '' }}
+        run: python3 -m pytest tests/a2 tests/harness tests/test_*.py -q -n auto --dist loadgroup --durations=25 ${{ matrix.shard && format('--shard {0}/2', matrix.shard) || '' }}
 
       - name: Run full validation suite (test-all.sh)
         if: matrix.shard != 2
@@ -200,16 +200,18 @@ jobs:
         run: Rscript --vanilla -e 'p <- c("testthat", "pkgbuild", "jsonlite", "xml2", "httr2", "devtools"); install.packages(p, repos=Sys.getenv("RSPM", unset="https://cloud.r-project.org")); stopifnot(all(vapply(p, requireNamespace, logical(1), quietly=TRUE)))'
 
       - name: Install test dependencies
-        run: python3 -m pip install 'pytest==8.4.2'
+        run: python3 -m pip install 'pytest==8.4.2' 'pytest-xdist==3.8.0'
 
       - name: Run the real-R tests, none may skip
         env:
           PYTHONPATH: ${{ github.workspace }}
+        # Each case works on a copy of its fixture in tmp_path and installs into
+        # its own temporary library, so the cases run in parallel workers.
         run: |
           set -o pipefail
           python3 -m pytest tests/test_crantests_r.py tests/test_crantests_integration.py \
             tests/test_macbuilder_r.py tests/test_macbuilder_integration.py \
-            tests/test_locale_emulation_r.py -q -rs | tee real-r.log
+            tests/test_locale_emulation_r.py -q -rs --durations=25 -n auto --dist loadgroup | tee real-r.log
           if grep -E '[0-9]+ skipped' real-r.log; then
             echo "A real-R test skipped; an R engine is missing on this runner."
             exit 1

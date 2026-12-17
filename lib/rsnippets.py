@@ -408,11 +408,19 @@ def r_snippet(kind: str, path: str, *, as_cran: bool = False, preview: bool = Fa
         # parseable line). It never passes quiet = TRUE and never calls
         # devtools::check_mac_* itself.
         script = json.dumps(str(Path(__file__).parent / "r" / "macbuilder.R"))
+        if mac_flavor not in MAC_FLAVORS:
+            raise ValueError(f"unknown mac_flavor: {mac_flavor!r}")
         if kind == "macbuilder-preview":
-            call = f"mac_preview({p})"
+            # The digest binds the flavor, so the preview must name the builder
+            # the upload will go to.
+            call = f"mac_preview({p}, {json.dumps(mac_flavor)})"
         else:
-            if mac_flavor not in MAC_FLAVORS:
-                raise ValueError(f"unknown mac_flavor: {mac_flavor!r}")
+            if preview:
+                # `preview` is a pkgdown/--preview flag; it must never be read as
+                # "do not upload" and then silently ignored by the submit kind.
+                raise ValueError(
+                    "kind macbuilder uploads and has no preview mode; use kind "
+                    "macbuilder-preview to preview (nothing was uploaded)")
             if not isinstance(approved_digest, str) or not re.fullmatch(
                     r"[0-9A-Fa-f]+", approved_digest):
                 raise ValueError("approved_digest must be a hex string")

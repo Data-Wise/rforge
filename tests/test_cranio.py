@@ -282,7 +282,7 @@ def test_unserializable_snapshot_touches_nothing(tmp_path):
 @pytest.mark.parametrize(
     "headline,regression,accept,expected",
     [
-        (h, reg, acc, h not in {"INCOMPLETE", "NOT-ON-CRAN"} and (not reg or acc))
+        (h, reg, acc, h not in {"INCOMPLETE", "NOT-ON-CRAN", "PENDING"} and (not reg or acc))
         for h in ["FAILING", "PENDING", "WARNINGS", "CLEAN", "INCOMPLETE", "NOT-ON-CRAN"]
         for reg in (False, True)
         for acc in (False, True)
@@ -292,7 +292,7 @@ def test_should_save_truth_table(headline, regression, accept, expected):
     assert cio.should_save(headline, regression, accept) is expected
 
 
-@pytest.mark.parametrize("headline", ["INCOMPLETE", "NOT-ON-CRAN"])
+@pytest.mark.parametrize("headline", ["INCOMPLETE", "NOT-ON-CRAN", "PENDING"])
 def test_accept_cannot_override_incomplete_or_not_on_cran(headline):
     assert cio.should_save(headline, False, True) is False
     assert cio.should_save(headline, True, True) is False

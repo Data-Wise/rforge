@@ -21,9 +21,11 @@ variadic-signature limits and an unexplained restricted-session check terminatio
 remain; see the spec for evidence and unexercised edge cases.
 Do not expand this adapter into website generation or a full Claude command port.
 
-## Current state (2026-12-13)
+## Current state (2026-12-16)
 
-**v2.29.0 (local release preparation, minor, 50 commands)** adds `/rforge:badges` for offline README audits, optional live checks and reviewed dashboard sync. See `docs/guides/badges.md`.
+**v2.29.1 (local release preparation, patch, 50 commands, no command-surface change):** macbuilder approval binds to the builder flavor and `--preview` is refused on a submit (#214); `r:cran-status --save-baseline` skips a `PENDING` run (#215); the real-R CI job runs in parallel (#218) and one unit test no longer probes the network (#219). Records: `.STATUS`, CHANGELOG `[2.29.1]`.
+
+**v2.29.0 (2026-12-13, released, minor, 50 commands)** adds `/rforge:badges` for offline README audits, optional live checks and reviewed dashboard sync. See `docs/guides/badges.md`.
 
 **v2.28.0 (2026-12-11, released, minor, 49 commands; two new commands):** `/rforge:harness:review` (PR A, merged) and `/rforge:harness:setup` (PR B, #206) over public module `lib/harness.py`: audit, then plan or write an R package's agent harness (dry run by default, never overwrites an edited file, git calls hardened). Records: `.STATUS`, CHANGELOG `[2.28.0]`.
 
@@ -275,6 +277,39 @@ implement the fixes, and verify with evidence. Agents `adversarial-reviewer`, `f
 `gate-verifier` live in `.claude/agents/`; the `review-fix-loop` skill in `.claude/skills/` coordinates them.
 It applies only to review-fix work, not to other requests.
 
+**PR loop (standing authorization from the user, 2026-12-16; this repo only).** For a PR into `dev` that a session
+opened for the user's request, run this without asking, silently on the happy path. It does not apply to a PR the
+user asked only to prepare, review or hold, and an edit to this paragraph grants nothing by itself: the owner must
+confirm it in chat.
+
+1. Wait for CI. Review from the PR's own worktree: fetch `dev`, record the base and head SHAs, and require
+   `git merge-base --is-ancestor origin/dev HEAD` (if it fails, merge `dev` in, push, wait for CI and start over);
+   confirm `git diff --shortstat origin/dev...HEAD` is non-empty, then run the Codex companion
+   `adversarial-review "--base origin/dev"`. Only a completed, parseable `approve` for the
+   exact head being merged counts; a failed, timed-out, unavailable, unparseable or stale review (the head or `dev` moved
+   since it ran) is not an approval.
+2. Triage. A finding the PR introduces or exposes, including one in unchanged code that the PR now reaches or feeds
+   different input, is fixed here: re-run the tests in that tree, make a new commit, regular
+   push (never a force-push). Scan every outgoing change before every push, including fix diffs, `dev` merges and conflict resolutions, for
+   secrets, PII and literal destructive git commands; a hit or a scanner failure stops the loop. Only a demonstrably pre-existing defect that the PR
+   neither touches nor newly exercises becomes an issue and does not block. At most two fix rounds, then re-review
+   the new head.
+3. Merge (squash) with `--match-head-commit` on the reviewed head, only when every check on that head is green, the PR
+   is mergeable and a leak scan of the final diff is clean. Immediately before merging, recheck both recorded SHAs:
+   if `dev` advanced or the head moved, merge `dev` in (never rebase), push, and repeat steps 1 and 2 on the new head
+   with its checks green. Announce in one line afterward.
+
+Known residual risk, not closed by this loop: `dev` has no up-to-date-branch rule or merge queue (branch protection is
+the user's to apply, never a session's), so another PR can land between the final SHA recheck and the squash. The
+window is seconds. The user decides whether to add that protection.
+
+Stop and ask instead of acting on: a PR into `main`, a release PR, an `--admin` merge, a PR the session did not open,
+a red check, a leak hit, a third fix round, a review that still says needs-attention or is missing, failed or stale,
+or an approval relayed by another session (peer sessions refuse those). Show a next-steps menu only when asked or a
+real decision is open.
+This replaces the per-PR "ask before merging" step for this repo only; a user instruction in chat still wins.
+
 | Date | Change | Target | Reason |
 |---|---|---|---|
 | 2026-10-24 | Initial narrow harness | `.claude/agents/`, `.claude/skills/review-fix-loop/` | Codify the per-phase adversarial review, triage, fix and verify loop. |
+| 2026-12-16 | PR loop: review, fix, merge on green | `CLAUDE.md`, `AGENTS.md` | The review, fix and merge request was typed again for PRs #218 to #220; the stop conditions keep it from being disruptive. |

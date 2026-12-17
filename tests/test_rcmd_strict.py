@@ -231,6 +231,14 @@ def test_main_check_incoming_flag_threads_into_run(tmp_path, monkeypatch):
 
 # --- G4: doi.org 403 classification in urlcheck normalize --------------------
 
+@pytest.fixture(autouse=True)
+def _urlcheck_never_probes_the_network(monkeypatch):
+    """A test that reaches the live probe fails; a test that needs it stubs it."""
+    monkeypatch.setattr(
+        rcmd, "_probe_status",
+        lambda url, timeout=None: pytest.fail(f"unexpected network probe: {url}"))
+
+
 def test_urlcheck_doi_403_classified():
     raw = {"broken": [{"url": "https://doi.org/10.1000/xyz", "status": "403 Forbidden",
                         "message": "Forbidden", "new_url": None}]}
@@ -249,7 +257,12 @@ def test_urlcheck_real_404_not_classified():
     assert env["status"] == "error"
 
 
-def test_urlcheck_403_non_doi_not_classified():
+def test_urlcheck_403_non_doi_not_classified(monkeypatch):
+    # Site root answers, the page itself stays refused: a genuine 403 (gate).
+    # The probe is stubbed so the result never depends on example.com.
+    monkeypatch.setattr(
+        rcmd, "_probe_status",
+        lambda url, timeout=None: 200 if url.rstrip("/").count("/") == 2 else 403)
     raw = {"broken": [{"url": "https://example.com/page", "status": "403 Forbidden",
                         "message": "Forbidden", "new_url": None}]}
     env = rcmd.normalize("urlcheck", raw, 0, None)

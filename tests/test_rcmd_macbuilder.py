@@ -34,7 +34,7 @@ URL = "https://mac.r-project.org/macbuilder/results/1234-abc/"
 PREVIEW_RAW = {
     "package": "foo", "version": "0.2.0", "maintainer": "A B <a@b.org>",
     "tarball_name": "foo_0.2.0.tar.gz", "members": ["foo/DESCRIPTION", "foo/R/a.R"],
-    "digest": DIGEST, "algo": "sha256",
+    "digest": DIGEST, "algo": "sha256", "flavor": "release",
 }
 SUBMIT_OK = {"submitted": True, "url": URL, "flavor": "release", "digest": DIGEST}
 
@@ -80,13 +80,27 @@ def test_submit_snippet_text(flavor):
     assert "check_mac_" not in src  # the R side owns the devtools call
 
 
+@pytest.mark.parametrize("flavor", ["release", "devel"])
+def test_preview_snippet_binds_the_flavor(flavor):
+    """The approval digest is bound to the builder the user is shown (release or devel)."""
+    src = rcmd.r_snippet("macbuilder-preview", "/tmp/pkg", mac_flavor=flavor)
+    assert src.rstrip().endswith(
+        f'cat(jsonlite::toJSON(mac_preview("/tmp/pkg", "{flavor}"), '
+        'auto_unbox = TRUE, null = "list"))')
+
+
+def test_preview_snippet_rejects_unknown_flavor():
+    with pytest.raises(ValueError, match="mac_flavor"):
+        rcmd.r_snippet("macbuilder-preview", "/tmp/pkg", mac_flavor="oldrel")
+
+
 def test_preview_snippet_text():
     src = rcmd.r_snippet("macbuilder-preview", "/tmp/pkg")
     assert f"source({json.dumps(str(ROOT / 'lib' / 'r' / 'macbuilder.R'))})" in src
     for pkg in ("devtools", "httr2", "jsonlite"):
         assert f'"{pkg}"' in src
     assert src.rstrip().endswith(
-        'cat(jsonlite::toJSON(mac_preview("/tmp/pkg"), auto_unbox = TRUE, null = "list"))')
+        'cat(jsonlite::toJSON(mac_preview("/tmp/pkg", "release"), auto_unbox = TRUE, null = "list"))')
     assert "mac_submit" not in src and "approved" not in src
 
 
@@ -153,7 +167,8 @@ def test_preview_envelope_ok(tmp_path, monkeypatch):
     assert env["status"] == "ok" and env["kind"] == "macbuilder-preview"
     assert env["macbuilder_preview"] == {
         "package": "foo", "version": "0.2.0", "maintainer": "A B <a@b.org>",
-        "members": ["foo/DESCRIPTION", "foo/R/a.R"], "digest": DIGEST, "algo": "sha256"}
+        "members": ["foo/DESCRIPTION", "foo/R/a.R"], "digest": DIGEST, "algo": "sha256",
+        "flavor": "release"}
     assert calls[0][1] == 900
 
 
@@ -495,3 +510,32 @@ def test_agent_guard_rejects_real_orchestrator_with_mac_auto_run(tmp_path, monke
                        encoding="utf-8")
     monkeypatch.setattr(cae, "AGENT", planted)
     assert cae.main() == 1
+
+
+# ------------------------------------------------- --preview is not a submit flag
+
+def test_submit_snippet_rejects_the_preview_flag():
+    """r_snippet(kind="macbuilder", preview=True) used to build mac_submit(...) and upload."""
+    with pytest.raises(ValueError, match="macbuilder-preview"):
+        rcmd.r_snippet("macbuilder", "/tmp/pkg", mac_flavor="release",
+                       approved_digest=DIGEST, preview=True)
+
+
+def test_run_refuses_preview_for_the_submit_kind_before_invoking_r(tmp_path, monkeypatch):
+    """A valid approved digest plus --preview must not submit; R is never started."""
+    calls = _mock_r(monkeypatch, SUBMIT_OK)
+    env = _submit(tmp_path, preview=True)
+    assert env["status"] == "error", env
+    assert calls == [], "R was invoked: a submit could have been sent"
+    assert "macbuilder-preview" in " ".join(env["messages"])
+    assert "nothing was uploaded" in " ".join(env["messages"])
+
+
+def test_cli_refuses_preview_for_the_submit_kind(tmp_path, monkeypatch, capsys):
+    calls = _mock_r(monkeypatch, SUBMIT_OK)
+    with pytest.raises(SystemExit) as exc:
+        rcmd.main(["--kind", "macbuilder", "--path", str(_write_desc(tmp_path)),
+                   "--approved-digest", DIGEST, "--preview"])
+    assert exc.value.code != 0
+    assert calls == []
+    assert "macbuilder-preview" in capsys.readouterr().err
