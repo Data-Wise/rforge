@@ -180,3 +180,23 @@ def test_emphasis_is_stripped_before_comparison(pkg, capsys):
                       "r-release-windows-x86_64 0.1.1 _OK_.\n")
     assert code == 1
     assert "status-mismatch" in {f["rule"] for f in env["findings"]}
+
+
+@pytest.mark.parametrize("claim,rule", [
+    ("As of 2026-12-03, five Windows and Linux rows at 0.1.1.", "count-mismatch"),
+    ("As of 2026-12-03, five Windows and Linux rows have 0.1.1.", "count-mismatch"),
+    ("## CRAN checks read 2026-12-03\n_r-release-windows-x86_64_ 0.1.2 OK.", "version-mismatch"),
+    ("## CRAN checks read 2026-12-03\n__r-release-windows-x86_64__ 0.1.2 OK.", "version-mismatch"),
+    ("## CRAN checks read 2026-12-03\n* r-release-windows-x86_64 0.1.2 OK.", "version-mismatch"),
+    ("## CRAN checks read 2026-12-03\n+ r-release-windows-x86_64 0.1.2 OK.", "version-mismatch"),
+])
+def test_candidates_follow_the_normalized_whitelist(pkg, capsys, claim, rule):
+    code, env = audit(pkg, capsys, claim + "\n")
+    assert code == 1 and env["claims_reviewed"] == 1
+    assert rule in {f["rule"] for f in env["findings"]}
+
+
+def test_matching_list_item_is_clean(pkg, capsys):
+    code, env = audit(pkg, capsys, "## CRAN checks read 2026-12-03\n"
+                      "- r-release-windows-x86_64 0.1.1 ERROR.\n")
+    assert code == 0 and not env["findings"] and env["claims_reviewed"] == 1

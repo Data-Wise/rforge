@@ -125,8 +125,9 @@ _COUNT_CLAIM = re.compile(
 
 def _normalize(sentence):
     """Drop Markdown emphasis, heading marks and read dates; keep underscores inside words."""
-    text = re.sub(r"(?<!\w)_+|_+(?!\w)|\*+", "", sentence)
-    text = _DATE.sub("", text.lstrip("# ").strip())
+    text = re.sub(r"^[-+*]\s+", "", sentence.lstrip("# ").strip())
+    text = re.sub(r"(?<!\w)_+|_+(?!\w)|\*+", "", text)
+    text = _DATE.sub("", text.strip())
     return re.sub(r"\s+", " ", text).strip()
 
 
@@ -244,8 +245,10 @@ def audit(root, package, *, live=False, logs=(), source=None):
             continue
         listing = False
         for claim in re.split(r"(?<=[.!?])\s+", raw):
-            counted = in_section and _OS.search(claim) and "row" in claim.lower()
-            if not (_FLAVOR.search(claim) or _PAGE.search(claim) or counted):
+            norm = _normalize(claim)
+            counted = in_section and _OS.search(norm) and "row" in norm.lower()
+            if not (_FLAVOR.search(norm) or _PAGE.search(norm) or counted
+                    or _COUNT_CLAIM.match(norm)):
                 continue
             if not _dated(claim) and not (section_dated and not _DATE.search(claim)):
                 warn("undated", "Add a YYYY-MM-DD read date to the CRAN claim.")
