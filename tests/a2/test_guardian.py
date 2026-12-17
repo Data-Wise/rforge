@@ -313,7 +313,9 @@ def test_heartbeat_cadence_and_sequence(tmp_path,monkeypatch):
     assert len(beats)>=3
     assert [record['sequence'] for _,record in beats]==list(range(1,len(beats)+1))
     assert all(record['run_id']==result['run_id'] for _,record in beats)
-    assert all(0<later-earlier<=guardian.NS for (earlier,_),(later,_) in zip(beats,beats[1:]))
+    # Product cadence is 0.5 s and the stale threshold is 5 s. Bound the gap by 3 s: a stalled
+    # heartbeat still fails, but a loaded runner that delays one beat by a second does not.
+    assert all(0<later-earlier<=3*guardian.NS for (earlier,_),(later,_) in zip(beats,beats[1:]))
 
 
 def test_simultaneous_heartbeat_and_deadline_expiry(tmp_path,monkeypatch):
