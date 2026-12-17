@@ -25,6 +25,14 @@ adapter release or a port of the Claude command catalog and hooks.
 Start with the [Codex installation and checks guide](docs/guides/codex-checks.md). Claude
 marketplace and Homebrew installation below do not install these Codex skills.
 
+## What's new in v2.31.0
+
+A minor release with no new commands. `/rforge:r:cran-prep --tag TAG` prepares from an exact
+local release tag, and `--check` audits an existing `cran-comments.md` (log freshness, source
+commit, day counts, read dates, declared platform gaps). CRAN statements are listed for you to
+compare; the audit does not judge them. A failed audit or a remote build that did not dispatch
+now stops the verdict at `warn`.
+
 ## What's new in v2.30.0
 
 A minor release with no new commands. `/rforge:r:rhub --preset numerics` runs the
@@ -130,6 +138,10 @@ Full release history: [`CHANGELOG.md`](CHANGELOG.md).
 
 # CRAN submission gate (per-package)
 /rforge:r:cran-prep
+
+# Prepare from a trusted local release tag, then audit the comments
+/rforge:r:cran-prep --tag v1.2.3
+/rforge:r:cran-prep --check --tag v1.2.3
 
 # Ecosystem rollup (2-5 minutes)
 /rforge:thorough "Prepare for CRAN release"
@@ -482,7 +494,7 @@ Plugin settings in `plugin.json`:
 ```
 ~/.claude/plugins/rforge/
 ├── .claude-plugin/
-│   ├── plugin.json          # Plugin manifest (v2.30.0)
+│   ├── plugin.json          # Plugin manifest (v2.31.0)
 │   ├── marketplace.json     # Marketplace install metadata
 │   ├── config.json          # User-tunable options (CRAN mirror, etc.)
 │   ├── hooks/
@@ -526,6 +538,6 @@ MIT
 
 ---
 
-**Version:** 2.30.0
+**Version:** 2.31.0
 **Status:** Active development
 **Compatibility:** Claude Code 0.1.0+

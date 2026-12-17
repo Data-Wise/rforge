@@ -392,16 +392,58 @@ def test_r_snippet_revdep_uses_revdepcheck():
     assert "revdepcheck" in src and "jsonlite::toJSON" in src
     assert "devtools::" not in src
 
+
+def test_revdep_summary_in_r_preserves_failures():
+    """Run the emitted R against local summary records, without building packages."""
+    if not rcmd.shutil.which("Rscript"):
+        pytest.skip("Rscript unavailable")
+    src = rcmd.r_snippet("revdep", "/tmp/foo")
+    # Execute only the summary reader, never the preceding revdep_check call.
+    reader = src[src.index("br <- revdepcheck::revdep_summary") :]
+    reader = reader.replace("revdepcheck::revdep_summary", "summary_stub")
+    assert "revdepcheck::" not in reader
+    prelude = (
+        'if (!requireNamespace("jsonlite", quietly=TRUE)) quit(status=77); '
+        "summary_stub <- function(...) "
+    )
+
+    def run_summary(body):
+        return subprocess.run(
+            ["Rscript", "--vanilla", "-e", prelude + body + "; " + reader],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+
+    result = run_summary(
+        'list(list(package="good", status="+"), list(package="bad", status="-"), '
+        'list(package="missing", status="i-"))'
+    )
+    if result.returncode == 77:
+        pytest.skip("jsonlite unavailable")
+    assert result.returncode == 0, result.stderr
+    env = rcmd.normalize("revdep", json.loads(result.stdout), 0, None)
+    assert env["revdep"]["broken"] == ["bad"]
+    assert env["revdep"]["failures"] == ["missing"]
+    report = rcmd.render_cran_comments("foo", "1", {}, env)
+    assert "bad" in report and "incomplete" in report
+    failure = run_summary('stop("summary unavailable")')
+    assert failure.returncode != 0 and "summary unavailable" in failure.stderr
+
+
 def test_normalize_revdep_broken_is_error():
     env = rcmd.normalize("revdep", {"broken": ["pkgA"], "new_problems": []}, 0, None)
     assert env["status"] == "error" and env["revdep"]["broken"] == ["pkgA"]
 
 def test_normalize_revdep_clean_is_ok():
-    env = rcmd.normalize("revdep", {"broken": [], "new_problems": []}, 0, None)
+    env = rcmd.normalize("revdep", {"broken": [], "failures": [], "new_problems": []}, 0, None)
     assert env["status"] == "ok"
 
 def test_normalize_revdep_new_problems_is_warn():
-    env = rcmd.normalize("revdep", {"broken": [], "new_problems": ["pkgB"]}, 0, None)
+    # Fixture uses the full shape the R snippet emits (all three keys), see
+    # test_partial_revdep_result_is_never_a_pass for why a partial result is not enough.
+    env = rcmd.normalize("revdep", {"broken": [], "failures": [], "new_problems": ["pkgB"]}, 0, None)
     assert env["status"] == "warn"
 
 
@@ -487,7 +529,7 @@ def test_run_tarball_check_missing_devtools_warns(tmp_path, monkeypatch):
 # --- Task 6: render_cran_comments — pure markdown generator ---
 
 def test_cran_comments_spurious_note_no_revdep():
-    """revdep_env=None → 'no downstream dependencies'; spurious note is tagged 'expected'."""
+    """Skipping the check says nothing about the existence of dependents."""
     check_env = {"check": {"errors": [], "warnings": [], "notes": ["New submission"],
                  "notes_classified": [{"text": "New submission", "kind": "spurious",
                                        "reason": "expected on first submission"}]}}
@@ -497,21 +539,24 @@ def test_cran_comments_spurious_note_no_revdep():
     assert "New submission" in text and "expected on first submission" in text
     assert "[expected]" in text
     assert "## Reverse dependencies" in text
-    assert "no downstream dependencies" in text.lower()
+    assert "not run" in text.lower()
+    assert "no downstream dependencies" not in text.lower()
 
 
 def test_cran_comments_spurious_note_clean_revdep():
-    """revdep_env provided with no broken packages → 'All reverse dependencies passed'."""
+    """A successful check can report its findings."""
     check_env = {"check": {"errors": [], "warnings": [], "notes": ["New submission"],
                  "notes_classified": [{"text": "New submission", "kind": "spurious",
                                        "reason": "expected on first submission"}]}}
-    revdep_env = {"revdep": {"broken": [], "new_problems": []}}
+    revdep_env = rcmd.normalize(
+        "revdep", {"broken": [], "new_problems": [], "failures": []}, 0, None
+    )
     text = rcmd.render_cran_comments("foo", "0.2.0", check_env, revdep_env)
     assert "## R CMD check results" in text
     assert "0 errors | 0 warnings | 1 note" in text
     assert "New submission" in text and "expected on first submission" in text
     assert "## Reverse dependencies" in text
-    assert "all reverse dependencies passed" in text.lower()
+    assert "No broken reverse dependencies were reported." in text
 
 
 def test_cran_comments_flags_real_note_needs_review():
@@ -526,8 +571,60 @@ def test_cran_comments_broken_revdep():
     """Broken packages are listed; empty check_env is handled without crash."""
     revdep_env = {"revdep": {"broken": ["pkgA", "pkgB"], "new_problems": []}}
     text = rcmd.render_cran_comments("foo", "0.2.0", {}, revdep_env)
-    assert "Broke 2 package(s): pkgA, pkgB" in text
-    assert "maintainers notified" in text
+    assert "pkgA, pkgB" in text
+    assert "notified" not in text
+
+
+@pytest.mark.parametrize(
+    "env",
+    [
+        {},
+        {"status": "error"},
+        {"status": "ok", "revdep": {}},
+        {"status": "warn", "engine_missing": ["revdepcheck"]},
+        rcmd.normalize(
+            "revdep", {"broken": [], "new_problems": [], "failures": []}, 1, None
+        ),
+        rcmd.normalize(
+            "revdep", rcmd.console_fallback("revdep", "bad output"), 0, None
+        ),
+        rcmd.normalize("revdep", {"broken": [], "new_problems": ["pkgB"]}, 0, None),
+        rcmd.normalize("revdep", {"broken": [], "failures": ["pkgC"]}, 0, None),
+    ],
+)
+def test_unverified_revdep_never_passes(env):
+    text = rcmd.render_cran_comments("foo", "1.0", {}, env)
+    assert "incomplete" in text.lower()
+    assert "passed" not in text.lower()
+
+
+@pytest.mark.parametrize(
+    ("raw", "code", "expected"),
+    [
+        (None, 0, "not run"),
+        ({}, 1, "incomplete"),
+        ({"broken": "pkgA"}, 0, "pkgA"),
+        ({"broken": [], "new_problems": [], "failures": []}, 0, "No broken"),
+    ],
+)
+def test_cran_prep_writes_revdep_evidence(tmp_path, monkeypatch, raw, code, expected):
+    _write_desc(tmp_path)
+
+    def fake_run(kind, path, **kw):
+        if kind == "revdep":
+            assert raw is not None
+            return rcmd.normalize(kind, raw, code, None)
+        return {"kind": kind, "status": "ok", "check": {}}
+
+    monkeypatch.setattr(rcmd, "run", fake_run)
+    env = rcmd._run_cran_prep(str(tmp_path), no_revdep=raw is None, no_cran_tests=True)
+    text = (
+        Path(env["cran_comments_path"]).read_text().split("## Reverse dependencies")[1]
+    )
+    assert expected in text
+    assert "notified" not in text and "no downstream dependencies" not in text
+    if code:
+        assert "reverse-dependency check incomplete" in env["blockers"]
 
 
 # --- Task 7: _run_cran_prep orchestrator ---
@@ -1489,3 +1586,67 @@ def test_check_requires_status_for_each_expected_pass(tmp_path, monkeypatch, sta
     monkeypatch.setattr(rcmd, "_invoke_r", lambda s: (json.dumps(raw), 0))
     env = rcmd.run("check", str(tmp_path), incoming=incoming)
     assert env["status"] == "error" and env["incomplete"]
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        {"broken": []},
+        {"broken": [], "failures": None, "new_problems": []},
+        {"broken": [], "failures": [], "new_problems": None},
+        {"broken": [], "failures": "pkgB", "new_problems": []},
+        {"broken": [], "failures": [], "new_problems": "pkgC"},
+    ],
+)
+def test_partial_revdep_result_is_never_a_pass(raw):
+    """A missing, null or malformed failures/new_problems is incomplete evidence, not an empty result."""
+    assert rcmd.normalize("revdep", raw, 0, None)["status"] == "error"
+
+
+def test_complete_revdep_result_still_passes_and_warns():
+    ok = {"broken": [], "failures": [], "new_problems": []}
+    assert rcmd.normalize("revdep", ok, 0, None)["status"] == "ok"
+    warn = {"broken": [], "failures": [], "new_problems": ["pkgN"]}
+    assert rcmd.normalize("revdep", warn, 0, None)["status"] == "warn"
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [None, {}, False, "", " ", "   ", "\t", " \n", 7, ["x"],
+     "\u200b", "\ufeff", "pkg A", "pkg\nB", "9pkg", "pkg.", ".pkg", "p", "pkg-name"],
+)
+def test_malformed_new_problems_entry_is_never_ok_or_warn(bad):
+    """Every new_problems entry must be a non-empty package-name string."""
+    raw = {"broken": [], "failures": [], "new_problems": [bad]}
+    assert rcmd.normalize("revdep", raw, 0, None)["status"] == "error"
+
+
+@pytest.mark.parametrize(
+    "revdep",
+    [
+        {"broken": []},
+        {"broken": [], "failures": None, "new_problems": []},
+        {"broken": [], "failures": [], "new_problems": None},
+        {"broken": [], "failures": [], "new_problems": ["pkgN"]},
+    ],
+)
+def test_cran_comments_never_says_clean_for_an_incomplete_envelope(revdep):
+    """The public renderer must not trust a hand-built envelope the normalizer would reject."""
+    env = {"kind": "revdep", "status": "ok", "revdep": revdep}
+    text = rcmd.render_cran_comments("foo", "1.0", {}, env)
+    assert "No broken reverse dependencies" not in text
+    assert "incomplete" in text.lower()
+
+
+def test_cran_comments_clean_statement_needs_all_three_empty_lists():
+    env = {"kind": "revdep", "status": "ok",
+           "revdep": {"broken": [], "failures": [], "new_problems": []}}
+    assert "No broken reverse dependencies" in rcmd.render_cran_comments("foo", "1.0", {}, env)
+
+
+
+
+@pytest.mark.parametrize("name", ["pkgN", "data.table", "R6", "ab"])
+def test_valid_r_package_names_in_new_problems_still_warn(name):
+    raw = {"broken": [], "failures": [], "new_problems": [name]}
+    assert rcmd.normalize("revdep", raw, 0, None)["status"] == "warn"

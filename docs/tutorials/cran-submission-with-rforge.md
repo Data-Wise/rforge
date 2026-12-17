@@ -102,6 +102,7 @@ A **blocked** (🔴) verdict means there are hard errors — CRAN will reject th
 | `check: ERROR` | Code errors surfaced by `--as-cran` | Read the check output, fix code |
 | `test: failures` | Tests broken | `r:test` for details, fix test/code |
 | `document: error` | Roxygen parsing error | `r:document` for details |
+| `revdep: incomplete` | A comparison could not finish | Inspect the log and rerun before claiming success |
 | `revdep: broken` | Downstream packages break | Contact maintainers; document in `cran-comments.md` |
 
 **Common warns (review but not always blockers):**
@@ -114,6 +115,10 @@ A **blocked** (🔴) verdict means there are hard errors — CRAN will reject th
 | `coverage: low` | Add tests for uncovered paths |
 | `check: NOTEs (spurious)` | Notes classified as `spurious` by `notes_classified` — expected on first CRAN submission; document in `cran-comments.md` |
 | `check: NOTEs (real)` | Notes classified as `real` — address before submitting |
+
+Before quoting counts from a tagged release, use
+[`--tag` and the read-only `--check` audit](../guides/cran-submission.md#release-evidence).
+Use the draft's commit and test results when reviewing the final comments.
 
 ## Step 3: Re-run after fixing
 

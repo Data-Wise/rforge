@@ -1,10 +1,23 @@
 ---
 name: rforge:r:cran-prep
 description: Per-package CRAN gate — document→lint→spell→urlcheck→test→coverage→check (+strict noSuggests/suggests-only passes)→Tier 4 advisory→revdep, writes cran-comments.md
-argument-hint: "[package] [--goodpractice] [--multi-platform] [--no-revdep] [--no-cran-tests] [--submission-holds] [--incoming]"
+argument-hint: "[package] [--tag TAG] [--check [--check-log FILE]] [--goodpractice] [--multi-platform] [--no-revdep] [--no-cran-tests] [--submission-holds] [--incoming]"
 arguments:
   - name: package
     description: Package path (defaults to current directory)
+    required: false
+    type: string
+  - name: tag
+    description: Use an exact local release tag at the package repository root
+    required: false
+    type: string
+  - name: check
+    description: Audit existing comments (freshness, source, day counts, declared platform gaps) using CRAN flavor data over the network
+    required: false
+    type: boolean
+    default: false
+  - name: check-log
+    description: Additional check log path for --check
     required: false
     type: string
   - name: goodpractice
@@ -45,10 +58,30 @@ Run the full per-package CRAN-readiness sequence and generate `cran-comments.md`
 Composes with `/rforge:release` (this = single-package gate; release = cross-package
 submission ordering).
 
+## Usage
+
+```text
+/rforge:r:cran-prep [package] [--tag TAG] [--goodpractice] [--multi-platform] [--no-revdep] [--no-cran-tests] [--submission-holds] [--incoming]
+/rforge:r:cran-prep [package] --check [--tag TAG] [--check-log FILE]
+```
+
 ## Process
 ```bash
 python3 -m lib.rcmd --kind cran-prep --path "<path>"   # + --goodpractice / --multi-platform / --no-revdep / --no-cran-tests / --submission-holds / --incoming
 ```
+
+Pass the selected flags through to the module. With `--tag TAG`, use only a
+trusted local tag. This runs package code from an isolated archive, skips
+documentation regeneration and rejects `--multi-platform`. Show the source
+commit, measured test counts, warnings and exact `cran_comments_path`.
+If the file already exists, show the separate draft path and leave merging to the user.
+
+With `--check`, run only the read-only audit. It contacts CRAN. Report
+`findings` with line numbers, the latest available check log and the `not_run`
+flavors. Exit 0 means no detected findings, 1 means review and 2 means incomplete
+or invalid input. Never interpret this audit as a submission verdict. Pass
+`--check-log FILE` for an external check log and `--tag TAG` to verify the recorded
+commit. Do not add preparation or dispatch flags in audit mode.
 
 ## Stage sequence
 
@@ -72,6 +105,11 @@ By default the gate runs (in order):
 | `cran-tests` | Tier 4 — builds the tarball and runs `tests/testthat.R` the way CRAN does (`NOT_CRAN` and `CI` removed), then reports files present, run and filtered out, and tests skipped (skip with `--no-cran-tests`) | **no — advisory** |
 | `submission-holds` | **opt-in (`--submission-holds`), network** — reads CRAN's public pages for your package: in an incoming queue, published under 48 hours or 30 days ago, version not above CRAN's | **no — advisory** |
 | `revdep` | reverse-dependency check (skip with `--no-revdep`) | yes |
+
+When reporting `cran-comments.md`, preserve the reverse-dependency result.
+`--no-revdep` means the check was skipped. Missing or failed checks are incomplete.
+List broken packages and leave maintainer contact to the user. Never infer that
+there are no dependents or that anyone has been notified.
 
 Also runs by default: **Tier 1b** — verify the PDF reference manual builds; `warn` (never
 block) if no LaTeX is available.

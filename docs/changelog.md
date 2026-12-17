@@ -13,6 +13,14 @@ The full changelog lives in the repository:
 
 ---
 
+## 2.31.0 — 2026-12-17
+
+`/rforge:r:cran-prep --tag TAG` prepares from an exact local release tag, and `--check`
+audits an existing `cran-comments.md` without judging its CRAN statements. A failed audit or
+a remote build that did not dispatch now stops the verdict at `warn`. 50 commands.
+
+---
+
 ## 2.30.0 — 2026-12-16
 
 A new `numerics` preset for `/rforge:r:rhub` (`linux`, `atlas`, `nold`, `mkl`), with an

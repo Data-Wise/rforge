@@ -17,17 +17,20 @@ Usage: python3 -m lib.rcmd --kind <kind> [--path .] [--as-cran]
 """
 from __future__ import annotations
 
+from contextvars import ContextVar
 import argparse
 import json
 import re
 import shutil
 import subprocess
 import sys
+import tarfile
 from pathlib import Path
 
 from . import changed
 from . import cranlint
 from . import _crantests
+from . import _crancomments
 from . import _cransubmit
 from . import _locale
 from . import sitelint
@@ -262,9 +265,19 @@ def _status_for(kind: str, raw: dict, exit_code: int) -> str:
         return "dispatched" if (exit_code == 0 and raw.get("submitted") is True
                                 and _is_mac_url(raw.get("url"))) else "error"
     if kind == "revdep":
-        if raw.get("broken"):
+        # Missing output (including console fallback) is not an empty result.
+        if exit_code != 0 or raw.get("broken") != []:
             return "error"
-        return "warn" if raw.get("new_problems") else "ok"
+        # A partial result is not an empty result: failures and new_problems must both
+        # be present lists, or the evidence is incomplete.
+        failures, new_problems = raw.get("failures"), raw.get("new_problems")
+        if not isinstance(failures, list) or failures:
+            return "error"
+        # Every entry is a package name: a null, blank or non-string entry is malformed evidence.
+        if (not isinstance(new_problems, list)
+                or not all(isinstance(x, str) and _R_PKG_NAME_RE.fullmatch(x) for x in new_problems)):
+            return "error"
+        return "warn" if new_problems else "ok"
     if kind == "goodpractice":
         return "warn" if raw.get("checks") else "ok"
     if kind == "s7runtime":
@@ -480,6 +493,11 @@ def console_fallback(kind: str, text: str) -> dict:
     return {"messages": [ln for ln in text.splitlines() if ln.strip()][-10:]}
 
 
+# Set while a tagged release tree is checked: R then starts inside that tree, so an
+# uncommitted .Rprofile in the working checkout cannot run before the engines.
+_R_CWD: ContextVar[str | None] = ContextVar("rforge_r_cwd", default=None)
+
+
 def _invoke_r(snippet: str, *, timeout: float | None = None) -> tuple[str, int]:
     """Run an R snippet via Rscript; return (stdout, exit_code). Mocked in tests.
 
@@ -496,7 +514,7 @@ def _invoke_r(snippet: str, *, timeout: float | None = None) -> tuple[str, int]:
     if rscript is None:
         return ('{"engine_missing":["R"]}', 127)
     try:
-        proc = subprocess.run([rscript, "-e", snippet],
+        proc = subprocess.run([rscript, "-e", snippet], cwd=_R_CWD.get(),
                               capture_output=True, text=True, timeout=timeout)
     except subprocess.TimeoutExpired:
         return ('{"timed_out": true}', 124)
@@ -1031,8 +1049,9 @@ def render_cran_comments(package: str, version: str,
     """Generate cran-comments.md body from check and revdep envelopes.
 
     Produces the two standard CRAN submission sections: R CMD check results
-    (with NOTE classification tags) and reverse dependencies. Pass
-    revdep_env=None when no revdep check was run (package has no dependents).
+    (with NOTE classification tags) and reverse dependencies.
+    revdep_env=None means the check was skipped. Report only observed
+    results. A missing result cannot establish a pass or a notification.
     """
     chk = check_env.get("check", {})
     ne, nw = len(chk.get("errors", [])), len(chk.get("warnings", []))
@@ -1049,16 +1068,35 @@ def render_cran_comments(package: str, version: str,
             lines.append(f"* [{tag}] {first_line}{reason}")
         lines.append("")
     lines += ["## Reverse dependencies", ""]
-    rv = (revdep_env or {}).get("revdep", {})
-    broken = rv.get("broken", [])
-    if not revdep_env:
-        lines.append("There are currently no downstream dependencies for this package.")
-    elif broken:
-        lines.append(f"Broke {len(broken)} package(s): {', '.join(broken)} — "
-                     "maintainers notified.")
+    if revdep_env is None:
+        lines.append("Reverse-dependency checks were not run.")
     else:
-        lines.append("All reverse dependencies passed (see revdep/cran.md).")
+        rv = revdep_env.get("revdep") or {}
+        broken = rv.get("broken")
+        if (
+            isinstance(broken, list)
+            and broken
+            and all(isinstance(x, str) for x in broken)
+        ):
+            lines.append("Broken reverse dependencies: " + ", ".join(broken) + ".")
+            if rv.get("failures"):
+                lines.append("Some reverse-dependency checks were incomplete.")
+        elif (
+            revdep_env.get("status") == "ok"
+            and broken == []
+            and rv.get("new_problems") == []
+            and rv.get("failures") == []
+            and not revdep_env.get("engine_missing")
+        ):
+            lines.append("No broken reverse dependencies were reported.")
+        else:
+            lines.append("Reverse-dependency check incomplete. Review the check log.")
     return "\n".join(lines) + "\n"
+
+
+# R package names: ASCII letters, digits and dots, starting with a letter, not ending in a dot,
+# at least two characters. Used to validate evidence entries before they count as package names.
+_R_PKG_NAME_RE = re.compile(r"[A-Za-z][A-Za-z0-9.]*[A-Za-z0-9]")
 
 
 # Surfaced when a strict (noSuggests / suggests-only / incoming) flavor errors.
@@ -1071,32 +1109,101 @@ def _run_cran_prep(path: str = ".", *, no_revdep: bool = False,
                    goodpractice: bool = False, multi_platform: bool = False,
                    strict: bool = True, incoming: bool = False,
                    no_cran_tests: bool = False,
-                   submission_holds: bool = False) -> dict:
+                   submission_holds: bool = False, tag: str | None = None,
+                   check: bool = False, check_log: str | None = None) -> dict:
+    root = Path(path).resolve()
     pkg = find_package(path)
-    if pkg is None:
+    if not pkg:
         return {"kind": "cran-prep", "status": "blocked", "engine_missing": [],
                 "blockers": ["No DESCRIPTION — try /rforge:detect"], "stages": [],
                 "messages": []}
-    stages, blockers, dispatched, messages = [], [], [], []
+
+    def prepare(tree, source):
+        selected = find_package(str(tree))
+        if not selected or selected["package"] != pkg["package"]:
+            raise ValueError("Tagged DESCRIPTION missing or package name differs.")
+        if check:
+            report = _crancomments.audit(root, pkg["package"], live=True,
+                                         logs=[check_log] if check_log is not None else [], source=source)
+            return {**report, **selected, "path": str(root), "kind": "cran-prep", "mode": "check",
+                    "source": source, "cran_comments_path": str(root / "cran-comments.md")}
+        return _prepare_source(str(tree), selected, root, source, no_revdep, goodpractice,
+                               multi_platform, strict, incoming, no_cran_tests, submission_holds)
+
+    try:
+        if check_log is not None and (not check or not check_log
+                                      or not Path(check_log).is_file()):
+            raise ValueError("--check-log requires --check and an existing file.")
+        if check and (goodpractice or multi_platform or incoming or no_revdep
+                      or no_cran_tests or submission_holds):
+            raise ValueError("--check only reads comments. Omit preparation flags.")
+        if tag is None:
+            return prepare(path, None)
+        if multi_platform:
+            raise ValueError("Tagged preparation cannot dispatch remote builds.")
+        with _crancomments.release_tree(root, tag) as (tree, source):
+            return prepare(tree, source)
+    except (ValueError, OSError, subprocess.SubprocessError, tarfile.TarError) as exc:
+        return _cran_prep_envelope(pkg, "blocked", [], [str(exc)], [])
+
+
+def _prepare_source(path, pkg, root, source, no_revdep, goodpractice,
+                    multi_platform, strict, incoming, no_cran_tests, submission_holds):
+    if multi_platform:
+        # Fail before any remote build is submitted, so a retry cannot duplicate one.
+        _crancomments.preflight(root)
+    state = {"stages": [], "blockers": [], "dispatched": [], "messages": [], "logs": []}
+    token = _R_CWD.set(str(path)) if source else None
+    try:
+        return _prepare_steps(path, pkg, root, source, no_revdep, goodpractice, multi_platform,
+                              strict, incoming, no_cran_tests, submission_holds, state)
+    except (ValueError, OSError, subprocess.SubprocessError, tarfile.TarError) as exc:
+        # An engine raised: keep every stage, message, receipt and log gathered so far.
+        return _cran_prep_envelope(
+            pkg, "blocked", state["stages"],
+            state["blockers"] + [f"cran-prep stopped: {exc}"], state["dispatched"],
+            messages=state["messages"], source=source, check_logs=state["logs"])
+    finally:
+        if token is not None:
+            _R_CWD.reset(token)
+
+
+def _prepare_steps(path, pkg, root, source, no_revdep, goodpractice, multi_platform,
+                   strict, incoming, no_cran_tests, submission_holds, state):
+    stages, blockers, dispatched, messages = (state["stages"], state["blockers"],
+                                              state["dispatched"], state["messages"])
     revdep_env = None  # may stay None when no_revdep=True
+    logs = state["logs"]
+    # Measure an unmodified archive before other engines create build products.
+    tagged_tests = _crantests.run(path) if source and not no_cran_tests else None
+    if tagged_tests is not None:
+        # Record it now: an early lint or check failure must not drop the measurement.
+        stages.append(tagged_tests)
+        messages.extend(f"[cran-tests] {msg}" for msg in tagged_tests["messages"])
 
     def stage(kind, *, label=None, **kw):
         env = run(kind, path, **kw)
+        if kind == "check":
+            logs.extend(env.get("check", {}).get("log_paths", []))
         stages.append({"kind": label or kind, "status": env["status"]})
         return env
 
     # 1-6: hard sequence (stop at first ERROR)
     for kind in ("document", "lint", "spell", "urlcheck", "test", "coverage"):
+        if source and kind == "document":
+            continue
         env = stage(kind)
         if env["status"] == "error":
             blockers.append(f"{kind} failed")
             return _cran_prep_envelope(pkg, "blocked", stages, blockers, dispatched,
-                                       failed_stage=kind, messages=messages)
+                                       failed_stage=kind, messages=messages,
+                                       source=source, check_logs=logs)
     check_env = stage("check", as_cran=True)
     if check_env["status"] == "error":
         blockers.append("R CMD check --as-cran failed (errors/warnings)")
         return _cran_prep_envelope(pkg, "blocked", stages, blockers, dispatched,
-                                   failed_stage="check", messages=messages)
+                                   failed_stage="check", messages=messages,
+                                   source=source, check_logs=logs)
     real_notes = [c for c in check_env.get("check", {}).get("notes_classified", [])
                   if c.get("kind") == "real"]
     if real_notes:
@@ -1184,9 +1291,11 @@ def _run_cran_prep(path: str = ".", *, no_revdep: bool = False,
                             "files run on CRAN."],
                "engine_missing": []}
     else:
-        env = _crantests.run(path)
-    stages.append(env)
-    messages.extend(f"[cran-tests] {msg}" for msg in env["messages"])
+        env = tagged_tests or _crantests.run(path)
+    tests = env
+    if env is not tagged_tests:  # a tagged measurement was recorded up front
+        stages.append(env)
+        messages.extend(f"[cran-tests] {msg}" for msg in env["messages"])
 
     # Submission holds (opt-in, network): CRAN's pending-upload, settle-time,
     # spacing and version rules. Advisory like the rows above: never a blocker.
@@ -1199,7 +1308,10 @@ def _run_cran_prep(path: str = ".", *, no_revdep: bool = False,
     if not no_revdep:
         revdep_env = stage("revdep")
         if revdep_env["status"] == "error":
-            blockers.append("reverse dependencies broken")
+            if revdep_env.get("revdep", {}).get("broken"):
+                blockers.append("reverse dependencies broken")
+            else:
+                blockers.append("reverse-dependency check incomplete")
 
     # goodpractice (opt-in, advisory — never blocks)
     if goodpractice:
@@ -1208,19 +1320,46 @@ def _run_cran_prep(path: str = ".", *, no_revdep: bool = False,
     # multi-platform dispatch (async)
     if multi_platform:
         for kind in ("winbuilder", "rhub"):
-            env = stage(kind)
+            try:
+                env = stage(kind)
+            except (ValueError, OSError, subprocess.SubprocessError) as exc:
+                # Keep receipts of builds already submitted so a retry cannot duplicate them.
+                return _cran_prep_envelope(pkg, "blocked", stages,
+                                           blockers + [f"{kind} dispatch failed: {exc}"],
+                                           dispatched, messages=messages, source=source,
+                                           check_logs=logs)
             if env["status"] == "dispatched":
                 dispatched.append(kind)
+            else:
+                messages.extend(f"[{kind}] {m}" for m in env.get("messages", []))
+                blockers.append(f"{kind} did not dispatch (status {env['status']})")
 
-    # write cran-comments.md
-    text = render_cran_comments(pkg["package"], pkg.get("version", ""),
-                                check_env, revdep_env)
-    cc_path = Path(path) / "cran-comments.md"
-    cc_path.write_text(text)
+    # write cran-comments.md; a failure here must not hide completed dispatches
+    try:
+        text = render_cran_comments(pkg["package"], pkg.get("version", ""),
+                                    check_env, revdep_env)
+        if source:
+            text = _crancomments.evidence(source, tests) + text
+        if (root / "cran-comments.md").exists():
+            audit = _crancomments.audit(root, pkg["package"], logs=logs, source=source)
+            stages.append(audit)
+            messages.extend(f"[{f['rule']}] {f['message']}" for f in audit["findings"])
+            if audit["status"] != "ok":
+                blockers.append("existing cran-comments.md failed its audit "
+                                f"({audit['status']}); review before release")
+        cc_path = _crancomments.write_draft(root, text, bool(source))
+    except (ValueError, OSError) as exc:
+        return _cran_prep_envelope(pkg, "blocked", stages,
+                                   blockers + [f"cran-comments.md not written: {exc}"],
+                                   dispatched, messages=messages, source=source,
+                                   check_logs=logs)
+    if cc_path.parent != root:
+        messages.append(f"Existing comments preserved. Review the draft at {cc_path}.")
 
     status = "ready" if not blockers else "warn"
     return _cran_prep_envelope(pkg, status, stages, blockers, dispatched,
-                               cran_comments_path=str(cc_path), messages=messages)
+                               cran_comments_path=str(cc_path), messages=messages,
+                               source=source, check_logs=logs)
 
 
 def _cran_prep_envelope(pkg, status, stages, blockers, dispatched, **extra):
@@ -1332,6 +1471,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--goodpractice", action="store_true")
     ap.add_argument("--multi-platform", action="store_true")
     ap.add_argument("--no-revdep", action="store_true")
+    ap.add_argument("--tag", help="cran-prep: use an exact local release tag")
+    ap.add_argument("--check", action="store_true",
+                    help="cran-prep: audit existing comments against CRAN (network, read-only)")
+    ap.add_argument("--check-log", help="cran-prep --check: additional 00check.log path")
     ap.add_argument("--no-cran-tests", action="store_true",
                     help="cran-prep: skip the CRAN-mode test report (it runs "
                          "the package's tests once more)")
@@ -1400,6 +1543,9 @@ def main(argv: list[str] | None = None) -> int:
     if ns.kind == "macbuilder" and ns.preview:
         ap.error("--preview does not apply to --kind macbuilder, which uploads; "
                  "use --kind macbuilder-preview to preview")
+    if ns.kind != "cran-prep" and (ns.tag is not None or ns.check
+                                or ns.check_log is not None):
+        ap.error("--tag, --check and --check-log apply only to cran-prep")
     if ns.kind == "macbuilder" and not ns.approved_digest:
         ap.error("--kind macbuilder requires --approved-digest "
                  "(run --kind macbuilder-preview first)")
@@ -1418,7 +1564,8 @@ def main(argv: list[str] | None = None) -> int:
                              multi_platform=ns.multi_platform,
                              incoming=ns.incoming,
                              no_cran_tests=ns.no_cran_tests,
-                             submission_holds=ns.submission_holds)
+                             submission_holds=ns.submission_holds, tag=ns.tag,
+                             check=ns.check, check_log=ns.check_log)
     elif ns.kind == "lint" and ns.set_lintr:
         env = write_lintr_file(ns.path)
     elif ns.changed:
@@ -1438,6 +1585,8 @@ def main(argv: list[str] | None = None) -> int:
                   mac_flavor=ns.mac_flavor or "release",
                   approved_digest=ns.approved_digest)
     print(json.dumps(env, indent=2))
+    if ns.check:
+        return {"ok": 0, "warn": 1}.get(env.get("status"), 2)
     if ns.kind == "macbuilder":
         # An upload command exits 0 only on a confirmed upload; a warn
         # (engine_missing) means nothing was sent and must not read as success.

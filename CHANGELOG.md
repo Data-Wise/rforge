@@ -9,6 +9,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.31.0] - 2026-12-17
+
+A minor release: `/rforge:r:cran-prep` can prepare from an exact release tag and audit an
+existing `cran-comments.md`, and it no longer reports `ready` after a failed audit or a
+remote build that did not dispatch. No new commands (50).
+
+### Added
+
+- `/rforge:r:cran-prep --tag TAG` measures release evidence from an isolated Git archive. `--check` audits existing comments for log freshness, source commit, day counts, read dates and declared platform gaps against CRAN flavor data, and lists CRAN statements for manual comparison without judging them. `--check-log FILE` includes an external log (#165).
+- `/rforge:r:cran-prep` adds a blocker, so the verdict is `warn` and not `ready`, when the audit of an existing `cran-comments.md` finds a problem, or when winbuilder or R-hub returns without dispatching. A failed or raised stage keeps its stages, messages, dispatch receipts, retained check logs and tagged source commit, and the tagged pipeline ignores git replacement refs and starts R inside the extracted tree (#165).
+
+### Fixed
+
+- Test only: `test_pending_workload_sigint_retains_direct_child_handle` now reports the spawned PIDs and the guardian's `reason`, `error`, `cleanup_error`, `kill_sent` and `direct_child_reaped` when its reap assertion fails. It failed once on Python 3.15 with only `direct_child_reaped` False, which cannot show whether the child handle was never assigned (`kill_sent` False) or cleanup raised (`cleanup_error` set). The assertion itself is unchanged (#245).
+- `/rforge:r:cran-prep` distinguishes skipped and incomplete reverse-dependency checks in `cran-comments.md`. It lists broken packages without claiming that maintainers were notified (#165).
+- `/rforge:status` reads explicit progress from `.STATUS` files. Historical percentages and coverage figures no longer inflate package progress. A `📊` percentage counts only when nothing but an end of line, `complete` or `done` follows it and it is at most 100 (`📊 98% coverage` does not), and a bare percent whose sentence wraps onto an indented line (not a bullet, heading or numbered item) does not count either, unless it has a `PROGRESS` keyword or a `complete` or `done` suffix; the first valid one wins.
+- `r:revdep` treats a result with a missing, null or malformed `failures` or `new_problems` (including an entry that is not an R package name) as incomplete (`error`), not as an empty result, and the `cran-comments.md` renderer only says "No broken reverse dependencies" when all three lists are present and empty. `revdep.new_problems` is always empty today, so the docs no longer promise a `🟡 new problems` status (#242).
+
 ## [2.30.0] - 2026-12-16
 
 A minor release: a new `numerics` preset for `/rforge:r:rhub`, a precedence fix for
