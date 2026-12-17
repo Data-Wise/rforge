@@ -137,3 +137,14 @@ def test_empty_check_log_never_prepares(pkg, capsys, monkeypatch):
     code = rcmd.main(["--kind", "cran-prep", "--path", str(pkg), "--check-log", ""])
     assert code != 0 and not called
     assert (pkg / "cran-comments.md").read_text() == "keep\n"
+
+
+@pytest.mark.parametrize("claim", [
+    "CRAN checks read 2026-12-03: r-release-windows-x86_64 0.1.1 has no ERROR.",
+    "CRAN checks read 2026-12-03: r-release-windows-x86_64 0.1.1 doesn\u2019t show ERROR.",
+    "## CRAN checks read 2026-12-03\nFour Windows and two Linux rows at 0.1.1.",
+])
+def test_ambiguous_claims_are_unverified(pkg, capsys, claim):
+    code, env = audit(pkg, capsys, claim + "\n")
+    assert code == 1
+    assert "unverified-claim" in {f["rule"] for f in env["findings"]}
