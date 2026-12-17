@@ -172,6 +172,18 @@ def test_preset_cran_submission_strict_includes_clang_asan():
     assert "atlas" in preset
 
 
+def test_preset_numerics_platforms():
+    """numerics = the reference run plus the arithmetic platforms (atlas, noLD, MKL)."""
+    assert rhub._RHUB_PRESETS["numerics"] == ["linux", "atlas", "nold", "mkl"]
+
+
+def test_preset_numerics_is_not_default():
+    """nold and mkl cost run time and queue; keep them out of the submission presets."""
+    for name in ("cran-submission", "cran-submission-strict"):
+        assert "nold" not in rhub._RHUB_PRESETS[name]
+        assert "mkl" not in rhub._RHUB_PRESETS[name]
+
+
 def test_broken_platform_in_broken_dict():
     """'macos' is in _RHUB_BROKEN_PLATFORMS; 'macos-arm64' is not."""
     assert "macos" in rhub._RHUB_BROKEN_PLATFORMS
@@ -250,6 +262,10 @@ def test_run_unknown_preset_errors(tmp_path):
     env = rcmd.run("rhub", str(tmp_path), preset="bogus")
     assert env["status"] == "error"
     assert "Unknown preset" in env["messages"][0]
+    # the error must list every preset, including numerics
+    for name in rhub._RHUB_PRESETS:
+        assert name in env["messages"][0]
+    assert "numerics" in env["messages"][0]
 
 
 def test_run_advisory_rides_along_into_findings(tmp_path, monkeypatch):
@@ -268,3 +284,212 @@ def test_run_advisory_rides_along_into_findings(tmp_path, monkeypatch):
     assert env["status"] == "dispatched"
     codes = {f["code"] for f in env.get("findings", [])}
     assert "rhub_pak_devel_regression" in codes
+
+
+# ── mkl advisory ────────────────────────────────────────────────────────────
+
+def _clean_rhub_pkg(tmp_path):
+    """A package whose rhub.yaml passes pre-flight with no advisories."""
+    _write_desc(tmp_path)
+    wf = tmp_path / ".github" / "workflows"
+    wf.mkdir(parents=True)
+    (wf / "rhub.yaml").write_text(
+        "      - uses: r-hub/actions/setup-deps@v1\n"
+        "        with:\n"
+        "          pak-version: stable\n"
+        "          token: ${{ secrets.RHUB_TOKEN }}\n"
+    )
+
+
+def _mock_dispatch(monkeypatch):
+    """Structural mock: no real R or R-hub call and no browser; records snippets."""
+    calls = []
+
+    def fake_invoke(snippet, *a, **k):
+        calls.append(snippet)
+        return ('{"submitted":true}', 0)
+
+    monkeypatch.setattr(rcmd, "_invoke_r", fake_invoke)
+    monkeypatch.setattr(rhub, "_rhub_actions_url", lambda p: "")
+    return calls
+
+
+def _codes(env):
+    return {f["code"] for f in env.get("findings", [])}
+
+
+def test_preset_numerics_resolves_and_dispatches(tmp_path, monkeypatch):
+    """--preset numerics sends the four platforms and carries the mkl advisory."""
+    _clean_rhub_pkg(tmp_path)
+    calls = _mock_dispatch(monkeypatch)
+    env = rcmd.run("rhub", str(tmp_path), preset="numerics")
+    assert env["status"] == "dispatched"
+    assert len(calls) == 1
+    for plat in ("linux", "atlas", "nold", "mkl"):
+        assert f'"{plat}"' in calls[0] or f"'{plat}'" in calls[0]
+    assert "rhub_mkl_weak_evidence" in _codes(env)
+    adv = [f for f in env["findings"] if f["code"] == "rhub_mkl_weak_evidence"][0]
+    assert adv["severity"] == "advisory"
+    assert "N-8" in adv["message"]
+    assert "BLAS-independence" in adv["message"]
+
+
+def test_mkl_advisory_for_explicit_platforms(tmp_path, monkeypatch):
+    """Explicit --platforms with mkl also gets the advisory; without mkl it does not."""
+    _clean_rhub_pkg(tmp_path)
+    _mock_dispatch(monkeypatch)
+    with_mkl = rcmd.run("rhub", str(tmp_path), platforms=["linux", "mkl"])
+    assert with_mkl["status"] == "dispatched"
+    assert "rhub_mkl_weak_evidence" in _codes(with_mkl)
+    without = rcmd.run("rhub", str(tmp_path), platforms=["linux"])
+    assert without["status"] == "dispatched"
+    assert "rhub_mkl_weak_evidence" not in _codes(without)
+
+
+def test_mkl_advisory_not_in_default_preset(tmp_path, monkeypatch):
+    """The default run (cran-submission) has no mkl, so no advisory."""
+    _clean_rhub_pkg(tmp_path)
+    _mock_dispatch(monkeypatch)
+    env = rcmd.run("rhub", str(tmp_path))
+    assert "rhub_mkl_weak_evidence" not in _codes(env)
+
+
+def test_mkl_advisory_never_blocks_and_keeps_preflight_advisories(tmp_path, monkeypatch):
+    """The mkl advisory is appended after the pre-flight advisories, not instead of them."""
+    _write_desc(tmp_path)
+    wf = tmp_path / ".github" / "workflows"
+    wf.mkdir(parents=True)
+    (wf / "rhub.yaml").write_text(
+        "      - uses: r-hub/actions/setup-deps@v1\n"
+        "        with:\n"
+        "          token: ${{ secrets.RHUB_TOKEN }}\n"
+    )
+    _mock_dispatch(monkeypatch)
+    env = rcmd.run("rhub", str(tmp_path), preset="numerics")
+    assert env["status"] == "dispatched"
+    assert {"rhub_pak_devel_regression", "rhub_mkl_weak_evidence"} <= _codes(env)
+
+
+def test_mkl_dispatch_makes_no_real_calls(tmp_path, monkeypatch):
+    """Structural mock: one mocked R call, no browser launch, no network access."""
+    import webbrowser
+    _clean_rhub_pkg(tmp_path)
+    calls = _mock_dispatch(monkeypatch)
+    opened = []
+    monkeypatch.setattr(webbrowser, "open", lambda *a, **k: opened.append(a))
+    rcmd.run("rhub", str(tmp_path), preset="numerics")
+    assert len(calls) == 1
+    assert opened == []
+
+
+# ── rc-mode ignores platforms ───────────────────────────────────────────────
+
+def test_rc_mode_ignores_preset_with_advisory(tmp_path, monkeypatch):
+    """--rc-mode --preset numerics: advisory says it was ignored; no mkl advisory."""
+    _clean_rhub_pkg(tmp_path)
+    calls = _mock_dispatch(monkeypatch)
+    env = rcmd.run("rhub", str(tmp_path), preset="numerics", rc_mode=True)
+    assert env["status"] == "dispatched"
+    codes = _codes(env)
+    assert "rhub_rc_mode_ignores_platforms" in codes
+    assert "rhub_mkl_weak_evidence" not in codes
+    assert len(calls) == 1
+    assert "rc_submit" in calls[0]
+    assert "platforms" not in calls[0]
+    adv = [f for f in env["findings"] if f["code"] == "rhub_rc_mode_ignores_platforms"][0]
+    assert adv["severity"] == "advisory"
+    assert "nold" in adv["message"] and "mkl" in adv["message"]
+    assert "did not run" in adv["message"]
+
+
+def test_rc_mode_ignores_explicit_platforms_with_advisory(tmp_path, monkeypatch):
+    """The same silent drop for explicit --platforms and for the existing presets."""
+    _clean_rhub_pkg(tmp_path)
+    _mock_dispatch(monkeypatch)
+    for kwargs in ({"platforms": ["linux", "windows"]}, {"preset": "cran-submission"}):
+        env = rcmd.run("rhub", str(tmp_path), rc_mode=True, **kwargs)
+        assert env["status"] == "dispatched"
+        assert "rhub_rc_mode_ignores_platforms" in _codes(env)
+
+
+def test_rc_mode_without_platform_choice_has_no_advisory(tmp_path, monkeypatch):
+    """Bare --rc-mode never chose platforms, so there is nothing to warn about."""
+    _clean_rhub_pkg(tmp_path)
+    _mock_dispatch(monkeypatch)
+    env = rcmd.run("rhub", str(tmp_path), rc_mode=True)
+    assert env["status"] == "dispatched"
+    assert "rhub_rc_mode_ignores_platforms" not in _codes(env)
+
+
+def test_non_rc_mode_never_gets_rc_advisory(tmp_path, monkeypatch):
+    """The ignored-platforms advisory is specific to --rc-mode."""
+    _clean_rhub_pkg(tmp_path)
+    _mock_dispatch(monkeypatch)
+    env = rcmd.run("rhub", str(tmp_path), preset="numerics")
+    assert "rhub_rc_mode_ignores_platforms" not in _codes(env)
+
+
+def test_empty_platforms_list_means_no_choice(tmp_path, monkeypatch):
+    """platforms=[] is no choice: no rc-mode advisory, and the default preset runs."""
+    _clean_rhub_pkg(tmp_path)
+    calls = _mock_dispatch(monkeypatch)
+    rc = rcmd.run("rhub", str(tmp_path), platforms=[], rc_mode=True)
+    assert rc["status"] == "dispatched"
+    assert "rhub_rc_mode_ignores_platforms" not in _codes(rc)
+    plain = rcmd.run("rhub", str(tmp_path), platforms=[])
+    assert plain["status"] == "dispatched"
+    for plat in rhub._RHUB_PRESETS["cran-submission"]:
+        assert f'"{plat}"' in calls[-1]
+
+
+def test_clang23_is_not_rejected_as_unknown_platform(tmp_path, monkeypatch):
+    """clang23 is a live R-hub platform (rhub 2.0.1); validation must let it through."""
+    _clean_rhub_pkg(tmp_path)
+    _mock_dispatch(monkeypatch)
+    env = rcmd.run("rhub", str(tmp_path), platforms=["clang23"])
+    assert env["status"] == "dispatched"
+    assert not any("Unknown platform" in m for m in env.get("messages", []))
+
+
+# ── --platforms overrides --preset (issue #232) ─────────────────────────────
+
+def test_platforms_override_preset_when_both_given(tmp_path, monkeypatch):
+    """--preset numerics --platforms linux runs only linux; no nold/mkl, no mkl advisory."""
+    _clean_rhub_pkg(tmp_path)
+    calls = _mock_dispatch(monkeypatch)
+    env = rcmd.run("rhub", str(tmp_path), preset="numerics", platforms=["linux"])
+    assert env["status"] == "dispatched"
+    assert 'platforms=c("linux")' in calls[0]
+    for plat in ("atlas", "nold", "mkl"):
+        assert f'"{plat}"' not in calls[0]
+    assert "rhub_mkl_weak_evidence" not in _codes(env)
+
+
+def test_unknown_preset_still_errors_when_platforms_given(tmp_path, monkeypatch):
+    """A typo'd preset is not silently ignored just because --platforms won."""
+    _clean_rhub_pkg(tmp_path)
+    calls = _mock_dispatch(monkeypatch)
+    env = rcmd.run("rhub", str(tmp_path), preset="bogus", platforms=["linux"])
+    assert env["status"] == "error"
+    assert "Unknown preset" in env["messages"][0]
+    assert calls == []
+
+
+def test_rc_mode_advisory_names_the_platforms_the_user_typed(tmp_path, monkeypatch):
+    """With both flags under --rc-mode the advisory lists --platforms, not the preset."""
+    _clean_rhub_pkg(tmp_path)
+    _mock_dispatch(monkeypatch)
+    env = rcmd.run("rhub", str(tmp_path), preset="numerics", platforms=["linux"],
+                   rc_mode=True)
+    adv = [f for f in env["findings"] if f["code"] == "rhub_rc_mode_ignores_platforms"][0]
+    assert adv["platforms"] == ["linux"]
+    assert "mkl" not in adv["message"]
+
+
+def test_preset_alone_still_resolves_to_its_list(tmp_path, monkeypatch):
+    """Unchanged: with no --platforms the preset supplies the list."""
+    _clean_rhub_pkg(tmp_path)
+    calls = _mock_dispatch(monkeypatch)
+    rcmd.run("rhub", str(tmp_path), preset="sanitizers")
+    assert 'platforms=c("clang-asan", "atlas")' in calls[0]
+

@@ -13,6 +13,15 @@ The full changelog lives in the repository:
 
 ---
 
+## 2.30.0 — 2026-12-16
+
+A new `numerics` preset for `/rforge:r:rhub` (`linux`, `atlas`, `nold`, `mkl`), with an
+advisory that a green `mkl` run is weak evidence. With both `--preset` and `--platforms`,
+your `--platforms` list now wins (it was silently dropped before), `--rc-mode` says when
+it drops a platform list, and `--platforms clang23` is accepted. 50 commands.
+
+---
+
 ## 2.29.1 — 2026-12-16
 
 Two safety fixes in the CRAN tooling. `/rforge:r:macbuilder` now binds your

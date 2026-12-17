@@ -9,6 +9,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.30.0] - 2026-12-16
+
+A minor release: a new `numerics` preset for `/rforge:r:rhub`, a precedence fix for
+`--preset` and `--platforms`, an allow-list fix for `clang23` and a notice when
+`--rc-mode` drops a platform list. No new commands (50). One behavior change: with
+both `--preset` and `--platforms`, your `--platforms` list now wins.
+
+### Added
+
+- `/rforge:r:rhub --preset numerics` runs `linux`, `atlas`, `nold` and `mkl`: the reference run, an alternate BLAS, R built without long double (CRAN's noLD check) and Intel MKL. It is not in the submission presets because `nold` and `mkl` add run time and queue cost. R-hub's own platform descriptions come back `NA`, so the meanings come from the platform names. A run with an `mkl` platform adds the advisory `rhub_mkl_weak_evidence` (a green run does not certify BLAS-independence; the medfit ADR's N-8 protocol is still proposed). No new command (50).
+
+### Fixed
+
+- Test only: `test_heartbeat_cadence_and_sequence` allows a gap of up to 3 s between guardian heartbeats instead of 1 s. The product cadence is 0.5 s and the stale threshold is 5 s, so the 1 s bound failed on a loaded runner that delayed one beat by half a second. A heartbeat that stops or slows past 3 s still fails the test (checked by slowing the product cadence to 4 s). No product change; the SIGINT-after-spawn reaping suspicion was not reproduced (84 stress runs on Python 3.15) and is left open.
+- `/rforge:r:rhub --preset NAME --platforms LIST` now runs `LIST`, as the docs already said (#232). The preset used to win and `--platforms` was dropped without a message, so `--preset numerics --platforms linux` ran `nold` and `mkl` anyway. A misspelled preset name is still an error. If you pass both flags, the run now uses your `--platforms` list; drop `--platforms` to get the preset.
+- `/rforge:r:rhub --platforms clang23` is no longer rejected as an unknown platform. R-hub lists `clang23` (rhub 2.0.1) but the allow-list stopped at `clang22`; the list was re-checked against the live platform set on 2026-12-16 and `clang23` was the only missing token.
+- `/rforge:r:rhub --rc-mode` no longer drops `--preset` or `--platforms` silently: `rc_submit()` takes no platform list, so the run now adds the advisory `rhub_rc_mode_ignores_platforms` naming the platforms that did not run. This also covers the existing presets.
+- The test suite no longer leaves its temp trees behind. A new root `pytest.ini` sets `tmp_path_retention_count = 1` and `tmp_path_retention_policy = failed`, so only failed tests keep their folders. One full run used to leave about 126,000 entries (337 MB) under the user's temp folder and pytest kept the last three runs; macOS deletes that folder's contents at boot, before login, so the backlog slowed startup. A run now leaves about 600 entries. The file sits at the repo root so `rootdir`, and with it the pinned A2 node IDs, does not change.
+
 ## [2.29.1] - 2026-12-16
 
 A patch release: two safety fixes in the CRAN tooling and faster, steadier CI.

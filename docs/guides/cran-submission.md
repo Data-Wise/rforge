@@ -143,18 +143,25 @@ directories are reachable by anyone who knows or guesses the name, so it runs in
 a read-only preview (package, version, maintainer, the full member listing and a digest), an
 explicit yes from you, then the submit. The submit re-checks the tarball it is about to upload
 against the digest you approved and refuses on any difference, so a package edited after the
-preview is never sent. The command prints the result URL first and does not poll for the result.
+preview is never sent. The digest is also bound to the builder flavor: a preview made for `release`
+cannot upload to `devel`, or the reverse, so run a fresh preview for the other flavor. The command
+prints the result URL first and does not poll for the result.
 
 | Flag | Type | Default | Effect |
 |------|------|---------|--------|
 | `package` | string | current dir | Package path to submit |
 | `--release` | boolean | on | R-release builder; mutually exclusive with `--devel` |
 | `--devel` | boolean | off | R-devel builder |
+| `--mac-flavor` | string | `release` | CLI only (`lib.rcmd`): `release` or `devel`; the submit must use the flavor that was previewed |
 
 ```bash
 /rforge:r:macbuilder            # preview, confirm, then R-release
 /rforge:r:macbuilder --devel    # preview, confirm, then R-devel
 ```
+
+!!! note "`--preview` never uploads"
+    The submit kind refuses `--preview` and sends nothing. The preview is its own kind,
+    `macbuilder-preview`, which is read-only.
 
 !!! warning "A pass here is weak evidence for older macOS"
     To see which OS and CPU CRAN's failing flavors use, run `r:cran-status`, and read the OS the
@@ -178,19 +185,35 @@ git remote and opened in your browser. Missing `rhub` → 🟡 + hint.
 |------|------|---------|--------|
 | `package` | string | current dir | Package path to submit |
 | `--platforms` | string | — | Comma-separated list (e.g. `linux,windows,macos-arm64,atlas`); overrides preset |
-| `--preset` | string | `cran-submission` | `cran-submission` / `cran-submission-strict` / `sanitizers` / `all-vm` |
+| `--preset` | string | `cran-submission` | `cran-submission` / `cran-submission-strict` / `sanitizers` / `all-vm` / `numerics` |
 | `--rc-mode` | flag | off | Use RC shared runners via `rc_submit()` instead of your own GitHub account |
 
 ```bash
 /rforge:r:rhub                                    # cran-submission preset (linux, windows, macos-arm64, atlas)
 /rforge:r:rhub --preset cran-submission-strict    # adds clang-asan [unstable]
+/rforge:r:rhub --preset numerics                  # linux, atlas, nold, mkl
 /rforge:r:rhub --platforms linux,windows,macos-arm64
 /rforge:r:rhub --rc-mode                          # RC shared runners
 ```
 
+**When to use `numerics`:** when a package's results depend on floating-point arithmetic
+and you want to see them on the platforms CRAN uses for additional checks: `linux` is the
+reference run, `atlas` an alternate BLAS, `nold` R built without long double and `mkl`
+Intel MKL. R-hub's own platform descriptions come back `NA`, so these meanings come from
+the platform names and CRAN's additional-check names. It is not part of the submission
+presets because `nold` and `mkl` add run time and queue cost.
+
+!!! warning "Four passes are not evidence of BLAS independence"
+    A green `numerics` run shows no crash and no check failure on those platforms. It does
+    not show a result is BLAS- or long-double-independent; that is the package's own tests'
+    job. The command adds an advisory (`rhub_mkl_weak_evidence`) whenever `mkl` runs, because
+    the platform protocol in the medfit numerical ADR (N-8) is still proposed. `--rc-mode`
+    takes no platform list, so combined with `--preset` or `--platforms` it adds
+    `rhub_rc_mode_ignores_platforms` and the chosen platforms do not run.
+
 **Pre-flight (before dispatch):** missing rhub.yaml or a broken platform (e.g. `macos`,
 retired Dec 2025) → hard-stop; missing `pak-version: stable` or a broken default-config
-platform → advisory (dispatch continues, finding surfaced).
+platform, an `mkl` platform, or `--rc-mode` with a chosen platform list → advisory (dispatch continues, finding surfaced).
 
 **Output / status:** `🚀 dispatched` plus `run_url` (the Actions tab) and any advisory
 `findings`.
@@ -487,6 +510,10 @@ times the fastest of the same OS type. Reproduce with `r:rhub` or `r:winbuilder`
 !!! warning "A baseline never forgets a regression by accident"
     `--save-baseline` does not advance past a new or worsened failure. The regression keeps
     exiting 1 until you review it and run `--save-baseline --accept`.
+
+!!! note "A PENDING run is never saved"
+    While CRAN has not rechecked some flavors (`PENDING`), `--save-baseline` skips the save and
+    prints a note, so stale rows cannot replace the saved OK or WARN ranks. Rerun once CRAN finishes.
 
 ## Next steps
 

@@ -62,7 +62,8 @@ content, with the build-time `Packaged:` stamp in `DESCRIPTION` left out because
 
 The command states the exposure notice, then asks you, naming the package, version and maintainer, whether to upload
 to the R-release (or `--devel`) builder. Anything but a clear yes means stop, and nothing was uploaded. There is no
-`--yes` flag and no way to skip the question.
+`--yes` flag and no way to skip the question. The approval is bound to the flavor you previewed: a `release`
+preview cannot upload to `devel`, so preview again for the other flavor. The submit step also refuses `--preview`.
 
 ## Step 4: Submit
 

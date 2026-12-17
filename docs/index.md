@@ -159,11 +159,18 @@ Restart Claude Code so the commands register, then verify with `/help` (look for
 
 ## 🆕 What's new in {{ rforge.version }}
 
-**Two safety fixes, no new commands.** `/rforge:r:macbuilder` now binds your
-approval to the builder flavor, so a preview for `release` cannot upload to
-`devel`, and `--preview` no longer reaches an upload. `/rforge:r:cran-status
---save-baseline` skips a `PENDING` run instead of overwriting the saved
-baseline. See the [changelog](changelog.md).
+**A new R-hub preset for arithmetic checks, no new commands.** `/rforge:r:rhub --preset numerics`
+runs `linux`, `atlas`, `nold` and `mkl`: the reference run, an alternate BLAS, R built without
+long double and Intel MKL. Four passes show no crash on those platforms; they do not show a
+result is BLAS-independent, and the command adds an advisory saying so. With both `--preset` and
+`--platforms`, your `--platforms` list now wins. See the [changelog](changelog.md).
+
+??? note "From 2.29.1"
+    **Two safety fixes, no new commands.** `/rforge:r:macbuilder` now binds your
+    approval to the builder flavor, so a preview for `release` cannot upload to
+    `devel`, and `--preview` no longer reaches an upload. `/rforge:r:cran-status
+    --save-baseline` skips a `PENDING` run instead of overwriting the saved
+    baseline. See the [changelog](changelog.md).
 
 ??? note "From 2.29.0"
     **Check README badges before publishing.** Run `/rforge:badges` in a package

@@ -25,6 +25,14 @@ adapter release or a port of the Claude command catalog and hooks.
 Start with the [Codex installation and checks guide](docs/guides/codex-checks.md). Claude
 marketplace and Homebrew installation below do not install these Codex skills.
 
+## What's new in v2.30.0
+
+A minor release with no new commands. `/rforge:r:rhub --preset numerics` runs the
+arithmetic platforms (`linux`, `atlas`, `nold`, `mkl`); a green run is not evidence of
+BLAS-independence, and the command says so. With both `--preset` and `--platforms`, your
+`--platforms` list now wins, `--rc-mode` tells you when it drops a platform list, and
+`--platforms clang23` is accepted.
+
 ## What's new in v2.29.1
 
 A patch release with two safety fixes and no new commands. `/rforge:r:macbuilder`
@@ -474,7 +482,7 @@ Plugin settings in `plugin.json`:
 ```
 ~/.claude/plugins/rforge/
 ├── .claude-plugin/
-│   ├── plugin.json          # Plugin manifest (v2.29.1)
+│   ├── plugin.json          # Plugin manifest (v2.30.0)
 │   ├── marketplace.json     # Marketplace install metadata
 │   ├── config.json          # User-tunable options (CRAN mirror, etc.)
 │   ├── hooks/
@@ -518,6 +526,6 @@ MIT
 
 ---
 
-**Version:** 2.29.1
+**Version:** 2.30.0
 **Status:** Active development
 **Compatibility:** Claude Code 0.1.0+
