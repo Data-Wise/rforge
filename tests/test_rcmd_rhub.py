@@ -450,3 +450,46 @@ def test_clang23_is_not_rejected_as_unknown_platform(tmp_path, monkeypatch):
     assert env["status"] == "dispatched"
     assert not any("Unknown platform" in m for m in env.get("messages", []))
 
+
+# ── --platforms overrides --preset (issue #232) ─────────────────────────────
+
+def test_platforms_override_preset_when_both_given(tmp_path, monkeypatch):
+    """--preset numerics --platforms linux runs only linux; no nold/mkl, no mkl advisory."""
+    _clean_rhub_pkg(tmp_path)
+    calls = _mock_dispatch(monkeypatch)
+    env = rcmd.run("rhub", str(tmp_path), preset="numerics", platforms=["linux"])
+    assert env["status"] == "dispatched"
+    assert 'platforms=c("linux")' in calls[0]
+    for plat in ("atlas", "nold", "mkl"):
+        assert f'"{plat}"' not in calls[0]
+    assert "rhub_mkl_weak_evidence" not in _codes(env)
+
+
+def test_unknown_preset_still_errors_when_platforms_given(tmp_path, monkeypatch):
+    """A typo'd preset is not silently ignored just because --platforms won."""
+    _clean_rhub_pkg(tmp_path)
+    calls = _mock_dispatch(monkeypatch)
+    env = rcmd.run("rhub", str(tmp_path), preset="bogus", platforms=["linux"])
+    assert env["status"] == "error"
+    assert "Unknown preset" in env["messages"][0]
+    assert calls == []
+
+
+def test_rc_mode_advisory_names_the_platforms_the_user_typed(tmp_path, monkeypatch):
+    """With both flags under --rc-mode the advisory lists --platforms, not the preset."""
+    _clean_rhub_pkg(tmp_path)
+    _mock_dispatch(monkeypatch)
+    env = rcmd.run("rhub", str(tmp_path), preset="numerics", platforms=["linux"],
+                   rc_mode=True)
+    adv = [f for f in env["findings"] if f["code"] == "rhub_rc_mode_ignores_platforms"][0]
+    assert adv["platforms"] == ["linux"]
+    assert "mkl" not in adv["message"]
+
+
+def test_preset_alone_still_resolves_to_its_list(tmp_path, monkeypatch):
+    """Unchanged: with no --platforms the preset supplies the list."""
+    _clean_rhub_pkg(tmp_path)
+    calls = _mock_dispatch(monkeypatch)
+    rcmd.run("rhub", str(tmp_path), preset="sanitizers")
+    assert 'platforms=c("clang-asan", "atlas")' in calls[0]
+

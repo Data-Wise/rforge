@@ -69,6 +69,9 @@ python3 -m lib.rcmd --kind rhub --path "<path>" --platforms linux,windows,macos-
 python3 -m lib.rcmd --kind rhub --path "<path>" --rc-mode
 ```
 
+`--platforms` overrides `--preset` when both are given. A misspelled preset name is
+still an error rather than being ignored.
+
 ### Presets
 
 | Preset | Platforms |
