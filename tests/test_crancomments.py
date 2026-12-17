@@ -227,3 +227,30 @@ def test_failed_tagged_check_keeps_log_paths_and_source(pkg, monkeypatch):
     assert env["status"] == "blocked" and env["failed_stage"] == "check"
     assert env["check_logs"] == ["/retained/00check.log"]
     assert env["source"]["commit"] == sha
+
+
+@pytest.mark.parametrize("comments,rule", [
+    ("Days since last update: 3\n", "day-count"),
+    ("Source commit: 0000000\n", "source-mismatch"),
+])
+def test_failed_comment_audit_is_not_ready(pkg, monkeypatch, comments, rule):
+    tag_package(pkg)
+    (pkg / "cran-comments.md").write_text(comments)
+
+    def engine(kind, path, **kw):
+        return {"status": "ok", "kind": kind, "check": {}, "revdep": {"broken": []}}
+
+    monkeypatch.setattr(rcmd, "run", engine)
+    env = rcmd._run_cran_prep(str(pkg), tag="v0.1.2", no_cran_tests=True)
+    assert env["status"] != "ready"
+    assert "failed its audit" in str(env["blockers"])
+    assert any(f"[{rule}]" in m for m in env["messages"])
+
+
+def test_clean_comment_audit_stays_ready(pkg, monkeypatch):
+    tag_package(pkg)
+    monkeypatch.setattr(rcmd, "run", lambda kind, path, **kw: {
+        "status": "ok", "kind": kind, "check": {}, "revdep": {"broken": []}})
+    (pkg / "cran-comments.md").write_text("Nothing to check here.\n")
+    env = rcmd._run_cran_prep(str(pkg), no_cran_tests=True)
+    assert env["status"] == "ready" and not env["blockers"]

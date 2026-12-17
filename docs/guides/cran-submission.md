@@ -332,6 +332,10 @@ findings do not change the exit code. Exit 0 means no problems detected, 1
 indicates findings and 2 indicates incomplete evidence or invalid input. The
 audit never grants submission approval.
 
+During preparation, the same audit runs on an existing `cran-comments.md`. Any
+warning or incomplete result adds a blocker, so the verdict is `warn`, not
+`ready`, until you review the comments.
+
 ### Verdicts
 
 | Verdict | Meaning |

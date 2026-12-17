@@ -1314,6 +1314,9 @@ def _prepare_source(path, pkg, root, source, no_revdep, goodpractice,
             audit = _crancomments.audit(root, pkg["package"], logs=logs, source=source)
             stages.append(audit)
             messages.extend(f"[{f['rule']}] {f['message']}" for f in audit["findings"])
+            if audit["status"] != "ok":
+                blockers.append("existing cran-comments.md failed its audit "
+                                f"({audit['status']}); review before release")
         cc_path = _crancomments.write_draft(root, text, bool(source))
     except (ValueError, OSError) as exc:
         return _cran_prep_envelope(pkg, "blocked", stages,
