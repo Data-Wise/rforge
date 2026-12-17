@@ -1,4 +1,4 @@
-# DRAFT (not filed): medsim numerical-conventions audit, 2026-12-16
+# DRAFT (FILED as Data-Wise/medsim#73): medsim numerical-conventions audit, 2026-12-16
 
 Target: Data-Wise/medsim. Title: `audit: numerical conventions N-6 and N-10 (medfit ADR)`
 
@@ -19,4 +19,4 @@ Source: medfit `planning/specs/ADR-numerical-conventions-2026-12.md` (status: pr
 
 ## Not examined
 
-N-2, N-4, N-5, N-7, N-8, N-9, N-11 (medfit-scoped). Tight tolerances (6 files at 1e-8 or tighter) were counted, not read.
+N-2, N-4, N-5, N-7, N-8, N-9, N-11 (medfit-scoped). Tight tolerances (6 occurrences in 4 files at 1e-8 or tighter) were counted, not read.

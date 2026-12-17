@@ -69,3 +69,12 @@ Verdict: needs-attention. Findings checked against source before applying:
 | D2 wording (medfit has hand-written oracle files) | Confirmed | D2 reworded |
 | Audit read stale local trees | Confirmed: medsim was on a feature branch 18 commits behind `origin/dev` with 7 modified files; medrobust 4 behind; missingmed on a feature branch. Every line cited in filed issues medsim#73 and medrobust#61 was re-checked on `origin/dev` and holds. One draft line was stale: missingmed `R/mbco_mi.R:339` is now `:350` | Drafts now name their base |
 | `installer.ts:856` not 878; `clang23` missing from the allow-list; test 5 near-vacuous; atlas is in three presets | Confirmed | Applied in spec |
+
+### Opus review of PR 227 (2026-12-16), checked against source
+
+| Finding | Result | Disposition |
+|---|---|---|
+| medrobust parallel-code list incomplete: `R/bootstrap.R:108` runs `boot_iteration` in PSOCK workers and `:48` calls `sample()` with no seeding; `power_analysis.R:325` seeds per task | Confirmed on `origin/dev` | Draft rewritten. Filed issue medrobust#61 carries the old text; a correcting comment needs the user's yes |
+| `--rc-mode` drops the preset silently (`lib/rsnippets.py:360-366`) | Confirmed | Spec section and test 7 added |
+| Ledger cites medsim#73 and medrobust#61 as filed; their drafts said "not filed" | Confirmed | Draft headers corrected |
+| Minor: e2e step cannot stub R from the CLI; missingmed has no `rhub.yaml`; count drift (medsim 6 occurrences in 4 files, missingmed 67); test 5 had no planted defect | Confirmed | Applied |
