@@ -3,12 +3,22 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import tempfile
 
 import pytest
 
 from lib import _cranio, rcmd
 
 FIX = Path(__file__).parent / "fixtures" / "cranstatus"
+
+
+@pytest.fixture(autouse=True)
+def private_tempdir(tmp_path, monkeypatch):
+    """Keep temp drafts and release trees inside pytest's own tree, not the system TMPDIR."""
+    scratch = tmp_path / "tmp"
+    scratch.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(scratch))
+    return scratch
 
 
 @pytest.fixture
@@ -395,3 +405,14 @@ def test_tagged_r_engines_start_in_the_extracted_tree(pkg, monkeypatch):
 def test_emphasized_day_count_and_bad_heading_dates(pkg, capsys, text, rule):
     code, env = audit(pkg, capsys, text)
     assert code == 1 and rule in {f["rule"] for f in env["findings"]}
+
+
+def test_existing_comments_draft_goes_to_the_private_tempdir(pkg, private_tempdir, monkeypatch):
+    tag_package(pkg)
+    (pkg / "cran-comments.md").write_text("keep\n")
+    monkeypatch.setattr(rcmd, "run", lambda kind, path, **kw: {
+        "status": "ok", "kind": kind, "check": {}, "revdep": {"broken": []}})
+    env = rcmd._run_cran_prep(str(pkg), tag="v0.1.2", no_cran_tests=True)
+    draft = Path(env["cran_comments_path"])
+    assert (pkg / "cran-comments.md").read_text() == "keep\n"
+    assert draft.parent.parent == private_tempdir and draft.is_file()
