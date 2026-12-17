@@ -88,12 +88,23 @@ def preflight(root):
         raise ValueError("Package directory is not writable.")
 
 
+def _publish_new(target, text):
+    """Write a temp file beside target, then link it into place without overwriting."""
+    fd, name = tempfile.mkstemp(prefix=".cran-comments-", dir=target.parent)
+    tmp = Path(name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as out:
+            out.write(text)
+        os.link(tmp, target)  # raises FileExistsError when target exists
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
 def write_draft(root, text, tagged):
     target = root / "cran-comments.md"
     if tagged:
         try:
-            with target.open("x", encoding="utf-8") as out:
-                out.write(text)
+            _publish_new(target, text)
             return target
         except FileExistsError:
             target = Path(tempfile.mkdtemp(prefix="rforge-draft-")) / target.name
@@ -210,7 +221,10 @@ def audit(root, package, *, live=False, logs=(), source=None):
         if _DAY.search(raw):
             warn("day-count", "Refresh the feasibility NOTE day count before uploading.")
         heading = re.match(r"^(?:#+\s*)?(?:platforms? )?not run\b\s*:?\s*(.*)", raw.replace("**", ""), re.I)
-        if heading or (listing and re.match(r"^[-*+]\s", raw)):
+        bullet = bool(listing and re.match(r"^[-*+]\s", raw))
+        claims_bullet = bullet and bool(_STATUS.search(raw) or re.search(
+            r"\b(?:shows?|reports?|has|have|is|are)\b", raw, re.I))
+        if heading or (bullet and not claims_bullet):
             listing = True
             items = heading[1] if heading else raw[2:]
             if live and flavors:
@@ -222,7 +236,7 @@ def audit(root, package, *, live=False, logs=(), source=None):
                         warn("unknown-platform", f"No current flavor matched {item.strip()}.")
                     uncovered.update(hits)
             continue
-        listing = False
+        listing = claims_bullet  # an assertion bullet is a claim, but the list continues
         for claim in re.split(r"(?<=[.!?])\s+", raw):
             norm = _normalize(claim)
             counted = in_section and _OS.search(norm) and "row" in norm.lower()

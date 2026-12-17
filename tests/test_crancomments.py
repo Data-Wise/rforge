@@ -156,3 +156,45 @@ def test_write_failure_keeps_dispatch_receipts(pkg, monkeypatch):
     assert env["dispatched"] == ["winbuilder", "rhub"]
     assert any(st["kind"] == "winbuilder" for st in env["stages"])
     assert "disk full" in str(env["blockers"])
+
+
+def test_rhub_failure_keeps_winbuilder_receipt(pkg, monkeypatch):
+    def engine(kind, path, **kw):
+        if kind == "rhub":
+            raise OSError("unreadable rhub.yaml")
+        status = "dispatched" if kind == "winbuilder" else "ok"
+        return {"status": status, "kind": kind, "check": {}, "revdep": {"broken": []}}
+
+    monkeypatch.setattr(rcmd, "run", engine)
+    env = rcmd._run_cran_prep(str(pkg), multi_platform=True, no_cran_tests=True)
+    assert env["status"] == "blocked" and env["dispatched"] == ["winbuilder"]
+    assert "rhub dispatch failed" in str(env["blockers"])
+
+
+def test_not_run_assertion_bullet_is_a_claim_and_list_continues(pkg, capsys):
+    code, env = audit(pkg, capsys, "Not run:\n"
+                      "- r-devel-windows-x86_64 still shows ERROR for 0.1.1.\n"
+                      "- macOS Ventura\n")
+    rules = [f["rule"] for f in env["findings"]]
+    assert code == 1 and "undated" in rules and env["manual_claims"] == 1
+    assert "r-release-macos-x86_64" in env["not_run"]
+    assert "r-devel-windows-x86_64" not in env["not_run"]
+
+
+def test_failed_tagged_write_leaves_no_partial_file(pkg, monkeypatch):
+    from lib import _crancomments as cc
+    real = os.fdopen
+
+    def failing(fd, *a, **k):
+        f = real(fd, *a, **k)
+        f.write = lambda text: (_ for _ in ()).throw(OSError("disk full"))
+        return f
+
+    monkeypatch.setattr(cc.os, "fdopen", failing)
+    with pytest.raises(OSError):
+        cc.write_draft(pkg, "text", True)
+    assert not (pkg / "cran-comments.md").exists()
+    assert not list(pkg.glob(".cran-comments-*"))
+    monkeypatch.undo()
+    assert cc.write_draft(pkg, "text", True) == pkg / "cran-comments.md"
+    assert not list(pkg.glob(".cran-comments-*"))

@@ -1288,7 +1288,14 @@ def _prepare_source(path, pkg, root, source, no_revdep, goodpractice,
     # multi-platform dispatch (async)
     if multi_platform:
         for kind in ("winbuilder", "rhub"):
-            env = stage(kind)
+            try:
+                env = stage(kind)
+            except (ValueError, OSError, subprocess.SubprocessError) as exc:
+                # Keep receipts of builds already submitted so a retry cannot duplicate them.
+                return _cran_prep_envelope(pkg, "blocked", stages,
+                                           blockers + [f"{kind} dispatch failed: {exc}"],
+                                           dispatched, messages=messages, source=source,
+                                           check_logs=logs)
             if env["status"] == "dispatched":
                 dispatched.append(kind)
 
