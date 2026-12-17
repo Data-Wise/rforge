@@ -239,6 +239,15 @@ def test_parse_status_file_empty_returns_default_summary():
         ("📊 98% of the tests passed", None),
         ("📊 40% complete", 40),
         ("📊 PROGRESS: 40% done.", 40),
+        # a bare percent whose sentence wraps onto an indented line is metric prose
+        ("📊 98%\n  of tests passed\n📊 PROGRESS: 40%", 40),
+        ("📊 98%\r\n  of tests passed\r\n📊 PROGRESS: 40%\r\n", 40),
+        ("📊 98%\n\tof tests passed", None),
+        # ...but standalone declarations, PROGRESS headings and indented bullets still count
+        ("📊 98%\n\nnext paragraph", 98),
+        ("📊 98%\n  - detail", 98),
+        ("📊 PROGRESS: 40%\n  details here", 40),
+        ("📊 PROGRESS\n30%\n  more", 30),
     ],
 )
 def test_progress_uses_only_current_declaration(content, expected):

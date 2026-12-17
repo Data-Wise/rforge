@@ -270,9 +270,9 @@ def _status_for(kind: str, raw: dict, exit_code: int) -> str:
         failures, new_problems = raw.get("failures"), raw.get("new_problems")
         if not isinstance(failures, list) or failures:
             return "error"
-        # Every entry is a package name: a null, empty or non-string entry is malformed evidence.
+        # Every entry is a package name: a null, blank or non-string entry is malformed evidence.
         if (not isinstance(new_problems, list)
-                or not all(isinstance(x, str) and x for x in new_problems)):
+                or not all(isinstance(x, str) and x.strip() for x in new_problems)):
             return "error"
         return "warn" if new_problems else "ok"
     if kind == "goodpractice":

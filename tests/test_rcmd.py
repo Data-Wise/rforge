@@ -1610,7 +1610,7 @@ def test_complete_revdep_result_still_passes_and_warns():
     assert rcmd.normalize("revdep", warn, 0, None)["status"] == "warn"
 
 
-@pytest.mark.parametrize("bad", [None, {}, False, "", 7, ["x"]])
+@pytest.mark.parametrize("bad", [None, {}, False, "", " ", "   ", "\t", " \n", 7, ["x"]])
 def test_malformed_new_problems_entry_is_never_ok_or_warn(bad):
     """Every new_problems entry must be a non-empty package-name string."""
     raw = {"broken": [], "failures": [], "new_problems": [bad]}
