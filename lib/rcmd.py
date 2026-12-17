@@ -405,6 +405,7 @@ def normalize(kind: str, raw: dict, exit_code: int, pkg: dict | None) -> dict:
             "members": _as_list(raw.get("members")),
             "digest": raw.get("digest"),
             "algo": raw.get("algo"),
+            "flavor": raw.get("flavor"),
         }
     elif kind == "macbuilder":
         # No default for `submitted`: absence means not submitted (unlike winbuilder).
@@ -754,7 +755,11 @@ def run(kind: str, path: str = ".", *, as_cran: bool = False, preview: bool = Fa
                              "Try /rforge:detect to locate packages."]}
     if kind in MAC_KINDS:
         bad = None
-        if mac_flavor not in MAC_FLAVORS:
+        if kind == "macbuilder" and preview:
+            bad = ("macbuilder uploads and has no preview mode; --preview must not "
+                   "be passed to it. Use kind macbuilder-preview to preview; "
+                   "nothing was uploaded.")
+        elif mac_flavor not in MAC_FLAVORS:
             bad = f"mac_flavor must be one of {', '.join(MAC_FLAVORS)}, got {mac_flavor!r}."
         elif kind == "macbuilder" and not (
                 isinstance(approved_digest, str)
@@ -1392,6 +1397,9 @@ def main(argv: list[str] | None = None) -> int:
                          "approved by the user (REQUIRED; the upload is refused "
                          "if the package no longer matches it)")
     ns = ap.parse_args(argv)
+    if ns.kind == "macbuilder" and ns.preview:
+        ap.error("--preview does not apply to --kind macbuilder, which uploads; "
+                 "use --kind macbuilder-preview to preview")
     if ns.kind == "macbuilder" and not ns.approved_digest:
         ap.error("--kind macbuilder requires --approved-digest "
                  "(run --kind macbuilder-preview first)")

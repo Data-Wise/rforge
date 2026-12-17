@@ -13,6 +13,25 @@ The full changelog lives in the repository:
 
 ---
 
+## 2.29.1 — 2026-12-16
+
+Two safety fixes in the CRAN tooling. `/rforge:r:macbuilder` now binds your
+approval to the builder flavor and refuses `--preview` on a submit, and
+`/rforge:r:cran-status --save-baseline` no longer saves a `PENDING` run over
+the saved baseline. CI also runs the real-R tests in parallel. 50 commands.
+
+---
+
+## 2.29.0 — 2026-12-13
+
+The 50th command, [`/rforge:badges`](guides/badges.md), checks README badges
+offline. Add `--live` to check public services or `--sync` to preview edits.
+In ecosystem mode, the preview shows package status and development checks
+in separate tables. Harness reviews now include badge advice without
+changing the verdict.
+
+---
+
 ## 2.28.0 — 2026-12-11
 
 Adds the R package agent harness: `/rforge:harness:review` (a read-only audit) and `/rforge:harness:setup`

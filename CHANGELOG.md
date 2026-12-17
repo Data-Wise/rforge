@@ -7,6 +7,82 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+## [2.29.1] - 2026-12-16
+
+A patch release: two safety fixes in the CRAN tooling and faster, steadier CI.
+No new commands (50) and no command-surface change.
+
+### Fixed
+
+- `/rforge:r:macbuilder`: the approval digest now covers the builder flavor.
+  A digest previewed for `release` can no longer upload to `devel`, or the
+  reverse; the submit refuses and names the flavor. The preview takes
+  `--mac-flavor` and reports `flavor` in its envelope (#214).
+- `--kind macbuilder --preview` no longer proceeds to an upload. The submit
+  kind refuses `--preview` (API, `rcmd.run` and CLI) before R starts; the
+  preview is the separate `macbuilder-preview` kind. Found by a Codex
+  adversarial review of the v2.29.0 branch (#214).
+- `/rforge:r:cran-status --save-baseline` no longer saves a `PENDING` run.
+  Rows CRAN had not rechecked replaced the saved OK or WARN ranks, so a later
+  WARN or NOTE was reported as `version-changed` instead of `worsened`. The
+  save is skipped with a note; rerun once CRAN finishes. Found by a Codex
+  adversarial review and reproduced before the fix (#215).
+- Test only: `test_urlcheck_403_non_doi_not_classified` no longer sends live
+  requests to `example.com` through `rcmd._probe_status`, which made it fail
+  on one `dev` push. The probe is stubbed and an autouse guard fails any other
+  test in that file that reaches it (#219).
+
+### Changed
+
+- CI prints the 25 slowest tests in the main pytest step and in the real-R
+  step (`--durations=25`, #213).
+- The real-R CI job runs its tests in parallel with pytest-xdist. Over two
+  runs the pytest step went from about 114 s to 43 to 49 s and the job from a
+  204 s median to 120 to 136 s, with the same 65 tests passing (#218).
+
+## [2.29.0] - 2026-12-13
+
+Adds README badge checks and dashboard previews, bringing the total to 50 commands.
+
+### Added
+
+- `/rforge:badges` audits one package offline, previews badge changes with
+  `--sync` and applies a confirmed edit with `--sync --write`. It leaves
+  README rendering to the maintainer.
+- `--eco` audits manifest members and previews the mediationverse dashboard.
+  `--live` checks registry, workflow and coverage evidence. Harness review
+  includes offline badge advice without changing its verdict.
+- Badge reports distinguish manual and pull request workflows, confirmed empty
+  run histories and inactive Codecov repositories from unavailable evidence.
+  Dashboard CI labels follow PR target branches. Coverage badges require
+  an explicit production push upload and link the image to that branch.
+- The first dashboard migration takes repository statuses from package READMEs.
+  Later syncs retain managed statuses when absent from the README. The pkgdown
+  workflow link is labeled **Site build**.
+- Dashboard sync splits Package status and Development into two tables and
+  moves Site build and R-hub history to Quick Links.
+
+### Fixed
+
+- Badge writes reject main and master even when a tag shares the branch name.
+  Audits skip unsafe DESCRIPTION inputs, flag R-universe owner mismatches and
+  warn about unpublished CRAN badge targets even without a manifest hint.
+  Manual-only upload jobs and steps no longer qualify for coverage.
+
+- README sync protects adjacent links and parenthetical notes while allowing
+  balanced parentheses in URLs. It recognizes dash-underlined section headings
+  and skips YAML metadata and code examples, including fences in lists.
+  YAML detection handles a UTF-8 byte order mark and distinguishes URLs from mapping keys.
+  Ambiguous opening rules and backslash escapes in badge URLs block sync.
+
+- Dashboard migration rejects unfamiliar columns, annotated legacy rows and
+  fenced dashboard examples. It rejects partial tables and nested links,
+  recognizes standalone marker lines, protects links next to badges,
+  distinguishes inline code from fences and preserves leading and trailing
+  spaces on Quick Links and GitHub Actions headings.
+
 ## [2.28.0] - 2026-12-11
 
 Adds the R package agent harness: `/rforge:harness:review` (read-only audit) and `/rforge:harness:setup` (the only writer, dry run by default) over the new public module `lib/harness.py`, with git calls hardened against repository-configured commands. 49 commands.

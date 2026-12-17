@@ -44,6 +44,7 @@ The slash commands below are for Claude Code.
 │                                                                             │
 │  CHECKS                                                                     │
 │    /rforge:docs:check     Docs-vs-API content audit                         │
+│    /rforge:badges         README or dashboard (--eco, --live, --sync)       │
 │    /rforge:announce       Draft release posts + accuracy gate (never posts) │
 │                                                                             │
 │  SETUP                                                                      │

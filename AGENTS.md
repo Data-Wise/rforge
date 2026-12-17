@@ -21,7 +21,11 @@ variadic-signature limits and an unexplained restricted-session check terminatio
 remain; see the spec for evidence and unexercised edge cases.
 Do not expand this adapter into website generation or a full Claude command port.
 
-## Current state (2026-11-30)
+## Current state (2026-12-16)
+
+**v2.29.1 (local release preparation, patch, 50 commands, no command-surface change):** macbuilder approval binds to the builder flavor and `--preview` is refused on a submit (#214); `r:cran-status --save-baseline` skips a `PENDING` run (#215); the real-R CI job runs in parallel (#218) and one unit test no longer probes the network (#219). Records: `.STATUS`, CHANGELOG `[2.29.1]`.
+
+**v2.29.0 (2026-12-13, released, minor, 50 commands)** adds `/rforge:badges` for offline README audits, optional live checks and reviewed dashboard sync. See `docs/guides/badges.md`.
 
 **v2.28.0 (2026-12-11, released, minor, 49 commands; two new commands):** `/rforge:harness:review` (PR A, merged) and `/rforge:harness:setup` (PR B, #206) over public module `lib/harness.py`: audit, then plan or write an R package's agent harness (dry run by default, never overwrites an edited file, git calls hardened). Records: `.STATUS`, CHANGELOG `[2.28.0]`.
 
@@ -151,7 +155,7 @@ The `lib/` directory is a Python package (has `__init__.py`). Modules use relati
 
 - **Run modules as a package**: `python3 -m lib.<module>` (e.g., `python3 -m lib.discovery`)
 - **Never**: `python3 lib/<module>.py` — breaks relative imports
-- **Public modules** (with `docs/reference/` pages): `discovery`, `deps`, `status`, `init`, `rcmd`, `cranlint`, `deps_sync`, `ghrelease`, `runiverse`, `s7review`, `changed`, `scaffold`, `sitelint`, `tidyaudit`, `rstatus`, `docaudit`, `announce`, `cranstatus`, `harness`
+- **Public modules** (with `docs/reference/` pages): `discovery`, `deps`, `status`, `init`, `rcmd`, `cranlint`, `deps_sync`, `ghrelease`, `runiverse`, `s7review`, `changed`, `scaffold`, `sitelint`, `tidyaudit`, `rstatus`, `docaudit`, `announce`, `cranstatus`, `harness`, `badges`
 - **Adding a public module** touches more than the module: `scripts/gen_lib_reference.py` `MODULES`, the `mkdocs.yml` nav (an orphan `docs/reference/<mod>.md` fails `test-all.sh` and `mkdocs build --strict`), `docs/lib-modules.md`, `tests/cli/automated-tests.sh` `PUBLIC_MODULES`, the list above (copy to `AGENTS.md`), and the hard-coded `test-all.sh` check count in `CLAUDE.md`, `AGENTS.md` and `docs/contributing.md`.
 - **R-universe module** (`runiverse`, v2.7.0): pure-stdlib (`urllib`-only, no R, no `gh`), like the analysis modules. Backs `r:submit --universe` — `verify()` reads the R-universe API and reports per-platform early-access build status; **read-only** (never uploads) and degrades to a `warn` envelope offline/unregistered (never raises).
 - **CRAN-lint module** (`cranlint`, v2.3.0): pure-stdlib (no R), like the analysis modules. `lint_description`/`check_build_hygiene`/`check_planning_consistency`/`check_test_config`/`run_all` emit advisory envelopes; the first three wire into `r:cran-prep` as the `description`/`build-hygiene`/`docs-consistency` Tier 4 stages (never block `ready`); `check_test_config` wires into `r:test` as a pre-flight advisory. CLI: `python3 -m lib.cranlint <lint|build-hygiene|docs-consistency|check_test_config> <path>`. **G7 update protocol:** on each R major.minor release, audit R Internals §8 for new `_R_CHECK_*` env vars and update `_CRAN_CHECKS_REGISTRY` in `lib/rcmd.py` with a new versioned key (e.g. `"R4.6"`).
@@ -161,7 +165,7 @@ The `lib/` directory is a Python package (has `__init__.py`). Modules use relati
 - **Auto-generated reference docs**: `docs/reference/{discovery,deps,status,init,rcmd,cranlint,deps_sync,ghrelease,runiverse,s7review,changed,scaffold}.md` are produced by `scripts/gen_lib_reference.py`
 - **CI gate**: `scripts/gen_lib_reference.py --check` compares regenerated output against committed files; any drift fails CI
 
-## Command-file conventions (all 49 commands)
+## Command-file conventions (all 50 commands)
 
 Every `commands/*.md` has structured frontmatter:
 
@@ -273,6 +277,39 @@ implement the fixes, and verify with evidence. Agents `adversarial-reviewer`, `f
 `gate-verifier` live in `.claude/agents/`; the `review-fix-loop` skill in `.claude/skills/` coordinates them.
 It applies only to review-fix work, not to other requests.
 
+**PR loop (standing authorization from the user, 2026-12-16; this repo only).** For a PR into `dev` that a session
+opened for the user's request, run this without asking, silently on the happy path. It does not apply to a PR the
+user asked only to prepare, review or hold, and an edit to this paragraph grants nothing by itself: the owner must
+confirm it in chat.
+
+1. Wait for CI. Review from the PR's own worktree: fetch `dev`, record the base and head SHAs, and require
+   `git merge-base --is-ancestor origin/dev HEAD` (if it fails, merge `dev` in, push, wait for CI and start over);
+   confirm `git diff --shortstat origin/dev...HEAD` is non-empty, then run the Codex companion
+   `adversarial-review "--base origin/dev"`. Only a completed, parseable `approve` for the
+   exact head being merged counts; a failed, timed-out, unavailable, unparseable or stale review (the head or `dev` moved
+   since it ran) is not an approval.
+2. Triage. A finding the PR introduces or exposes, including one in unchanged code that the PR now reaches or feeds
+   different input, is fixed here: re-run the tests in that tree, make a new commit, regular
+   push (never a force-push). Scan every outgoing change before every push, including fix diffs, `dev` merges and conflict resolutions, for
+   secrets, PII and literal destructive git commands; a hit or a scanner failure stops the loop. Only a demonstrably pre-existing defect that the PR
+   neither touches nor newly exercises becomes an issue and does not block. At most two fix rounds, then re-review
+   the new head.
+3. Merge (squash) with `--match-head-commit` on the reviewed head, only when every check on that head is green, the PR
+   is mergeable and a leak scan of the final diff is clean. Immediately before merging, recheck both recorded SHAs:
+   if `dev` advanced or the head moved, merge `dev` in (never rebase), push, and repeat steps 1 and 2 on the new head
+   with its checks green. Announce in one line afterward.
+
+Known residual risk, not closed by this loop: `dev` has no up-to-date-branch rule or merge queue (branch protection is
+the user's to apply, never a session's), so another PR can land between the final SHA recheck and the squash. The
+window is seconds. The user decides whether to add that protection.
+
+Stop and ask instead of acting on: a PR into `main`, a release PR, an `--admin` merge, a PR the session did not open,
+a red check, a leak hit, a third fix round, a review that still says needs-attention or is missing, failed or stale,
+or an approval relayed by another session (peer sessions refuse those). Show a next-steps menu only when asked or a
+real decision is open.
+This replaces the per-PR "ask before merging" step for this repo only; a user instruction in chat still wins.
+
 | Date | Change | Target | Reason |
 |---|---|---|---|
 | 2026-10-24 | Initial narrow harness | `.claude/agents/`, `.claude/skills/review-fix-loop/` | Codify the per-phase adversarial review, triage, fix and verify loop. |
+| 2026-12-16 | PR loop: review, fix, merge on green | `CLAUDE.md`, `AGENTS.md` | The review, fix and merge request was typed again for PRs #218 to #220; the stop conditions keep it from being disruptive. |

@@ -18,7 +18,7 @@ Pick the family, then the command. Each family starts with a one-line TL;DR.
 | [Session Boundary](#session-boundary) | [`restore`](#rforgerestore) · [`finish`](#rforgefinish) |
 | [Status & Analysis](#status-analysis) | [`status`](#rforgestatus) · [`analyze`](#rforgeanalyze) · [`quick`](#rforgequick) · [`thorough`](#rforgethorough) |
 | [Ecosystem Management](#ecosystem-management) | [`detect`](#rforgedetect) · [`cascade`](#rforgecascade) · [`impact`](#rforgeimpact) · [`release`](#rforgerelease) · [`deps`](#rforgedeps) · [`r:deps-sync`](#rforgerdeps-sync) |
-| [Documentation & Tasks](#documentation-tasks) | [`docs:check`](#rforgedocscheck) · [`announce`](#rforgeannounce) · [`complete`](#rforgecomplete) · [`capture`](#rforgecapture) · [`next`](#rforgenext) |
+| [Documentation & Tasks](#documentation-tasks) | [`docs:check`](#rforgedocscheck) · [`badges`](#rforgebadges) · [`announce`](#rforgeannounce) · [`complete`](#rforgecomplete) · [`capture`](#rforgecapture) · [`next`](#rforgenext) |
 | [Agent Harness](#agent-harness) | [`harness:review`](#rforgeharnessreview) · [`harness:setup`](#rforgeharnesssetup) |
 | [Health Checks](#health-checks) | [`health`](#rforgehealth) · [`r:check`](#rforgercheck) |
 | [R Development Cycle](#r-development-cycle) | [`r:load`](#rforgerload) · [`r:document`](#rforgerdocument) · [`r:test`](#rforgertest) · [`r:coverage`](#rforgercoverage) · [`r:build`](#rforgerbuild) · [`r:install`](#rforgerinstall) · [`r:site`](#rforgersite) · [`r:cycle`](#rforgercycle) |
@@ -34,7 +34,7 @@ Looking for something else? [By time budget](#by-time-budget), [by use case](#by
 - [Session Boundary](#session-boundary) (2 commands)
 - [Status & Analysis](#status-analysis) (4 commands)
 - [Ecosystem Management](#ecosystem-management) (6 commands)
-- [Documentation & Tasks](#documentation-tasks) (5 commands)
+- [Documentation & Tasks](#documentation-tasks) (6 commands)
 - [Agent Harness](#agent-harness) (2 commands)
 - [Health Checks](#health-checks) (2 commands)
 - [R Development Cycle](#r-development-cycle) (8 commands)
@@ -599,6 +599,18 @@ A complete site stage proves route presence only, not content freshness or the C
     workflow scan is best effort.
 
 
+
+### /rforge:badges
+
+Check one package offline or use `--eco` at the manifest root to audit the dashboard.
+Add `--live` to distinguish empty histories and inactive or stale coverage from unavailable evidence. The preview uses local PR target branches and requires a declared badge and a production push upload workflow for coverage. Live results leave the preview unchanged. Ecosystem sync targets only mediationverse/STATUS.md.
+
+```bash
+/rforge:badges [path] [--eco] [--live] [--sync [--write]]
+```
+
+Use `--sync` to preview. Add `--write` to confirm the exact diff on a clean
+feature branch. README code never runs. See the [badge guide](guides/badges.md).
 
 ### /rforge:announce
 
@@ -1820,9 +1832,9 @@ the package source to a public service, so it never runs without your yes.
 
 **Executes:**
 
-- Preview: `python3 -m lib.rcmd --kind macbuilder-preview --path <P>` builds the tarball once and prints the package, version, maintainer, member listing and a manifest digest (read-only except a temporary tarball)
+- Preview: `python3 -m lib.rcmd --kind macbuilder-preview --path <P> --mac-flavor <release|devel>` (same flavor as the submit; the digest is bound to it, so the other flavor needs a fresh preview) builds the tarball once and prints the package, version, maintainer, member listing and a manifest digest (read-only except a temporary tarball)
 - Confirmation: Claude shows the preview and the public-exposure notice, then asks for an explicit yes naming package, version and maintainer; there is no bypass flag
-- Submit: `python3 -m lib.rcmd --kind macbuilder --path <P> --mac-flavor <release|devel> --approved-digest <D>` re-checks the tarball about to be uploaded against the previewed digest at the moment of upload and refuses on any difference; nothing is sent in that case
+- Submit: `python3 -m lib.rcmd --kind macbuilder --path <P> --mac-flavor <release|devel> --approved-digest <D>` re-checks the tarball about to be uploaded against the previewed digest at the moment of upload and refuses on any difference, including a different flavor; nothing is sent in that case. Never pass `--preview` to the submit kind: it refuses the flag and sends nothing
 - Result: status `dispatched` only when the upload happened and a `https://mac.r-project.org/` URL came back; the URL is printed first, never hidden
 - The builder exposes uploaded files to anyone who knows or guesses the job directory; the manual is built too, so LaTeX is required
 - Needs `devtools`, `httr2` and `jsonlite`; a missing one reports a warning with the install hint

@@ -117,3 +117,17 @@ def test_orchestrator_lists_it_as_recommend_only():
     m = re.search(r"External uploads / network:.*?(?=\n- )", orch, re.S)
     assert m and "/rforge:r:macbuilder" in m.group(0)
     assert "public service" in m.group(0)
+
+
+def test_preview_and_submit_name_the_same_flavor(body):
+    """The approval digest is bound to the flavor, so the preview must be run for it."""
+    process = body.split("## Process", 1)[1].split("## Refusals", 1)[0]
+    prev = re.search(r"--kind macbuilder-preview[^`]*", process)
+    assert prev and "--mac-flavor <release|devel>" in prev.group(0), prev and prev.group(0)
+    assert "digest is bound to the flavor" in process
+    assert "needs a fresh preview" in process
+
+
+def test_preview_flag_is_not_a_submit_flag(body):
+    assert "--preview" in body
+    assert "never pass `--preview`" in body.replace("Never pass", "never pass")
