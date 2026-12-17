@@ -198,3 +198,32 @@ def test_failed_tagged_write_leaves_no_partial_file(pkg, monkeypatch):
     monkeypatch.undo()
     assert cc.write_draft(pkg, "text", True) == pkg / "cran-comments.md"
     assert not list(pkg.glob(".cran-comments-*"))
+
+
+def test_rhub_error_envelope_is_not_ready_and_keeps_receipt(pkg, monkeypatch):
+    def engine(kind, path, **kw):
+        if kind == "rhub":
+            return {"status": "error", "kind": kind, "messages": ["no rhub workflow"]}
+        status = "dispatched" if kind == "winbuilder" else "ok"
+        return {"status": status, "kind": kind, "check": {}, "revdep": {"broken": []}}
+
+    monkeypatch.setattr(rcmd, "run", engine)
+    env = rcmd._run_cran_prep(str(pkg), multi_platform=True, no_cran_tests=True)
+    assert env["status"] != "ready" and env["dispatched"] == ["winbuilder"]
+    assert "rhub did not dispatch" in str(env["blockers"])
+    assert "[rhub] no rhub workflow" in env["messages"]
+
+
+def test_failed_tagged_check_keeps_log_paths_and_source(pkg, monkeypatch):
+    sha = tag_package(pkg)
+
+    def engine(kind, path, **kw):
+        if kind == "check":
+            return {"status": "error", "kind": kind, "check": {"log_paths": ["/retained/00check.log"]}}
+        return {"status": "ok", "kind": kind, "check": {}, "revdep": {"broken": []}}
+
+    monkeypatch.setattr(rcmd, "run", engine)
+    env = rcmd._run_cran_prep(str(pkg), tag="v0.1.2", no_cran_tests=True)
+    assert env["status"] == "blocked" and env["failed_stage"] == "check"
+    assert env["check_logs"] == ["/retained/00check.log"]
+    assert env["source"]["commit"] == sha

@@ -1167,12 +1167,14 @@ def _prepare_source(path, pkg, root, source, no_revdep, goodpractice,
         if env["status"] == "error":
             blockers.append(f"{kind} failed")
             return _cran_prep_envelope(pkg, "blocked", stages, blockers, dispatched,
-                                       failed_stage=kind, messages=messages)
+                                       failed_stage=kind, messages=messages,
+                                       source=source, check_logs=logs)
     check_env = stage("check", as_cran=True)
     if check_env["status"] == "error":
         blockers.append("R CMD check --as-cran failed (errors/warnings)")
         return _cran_prep_envelope(pkg, "blocked", stages, blockers, dispatched,
-                                   failed_stage="check", messages=messages)
+                                   failed_stage="check", messages=messages,
+                                   source=source, check_logs=logs)
     real_notes = [c for c in check_env.get("check", {}).get("notes_classified", [])
                   if c.get("kind") == "real"]
     if real_notes:
@@ -1298,6 +1300,9 @@ def _prepare_source(path, pkg, root, source, no_revdep, goodpractice,
                                            check_logs=logs)
             if env["status"] == "dispatched":
                 dispatched.append(kind)
+            else:
+                messages.extend(f"[{kind}] {m}" for m in env.get("messages", []))
+                blockers.append(f"{kind} did not dispatch (status {env['status']})")
 
     # write cran-comments.md; a failure here must not hide completed dispatches
     try:
