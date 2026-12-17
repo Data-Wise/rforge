@@ -159,11 +159,18 @@ Restart Claude Code so the commands register, then verify with `/help` (look for
 
 ## 🆕 What's new in {{ rforge.version }}
 
-**A new R-hub preset for arithmetic checks, no new commands.** `/rforge:r:rhub --preset numerics`
-runs `linux`, `atlas`, `nold` and `mkl`: the reference run, an alternate BLAS, R built without
-long double and Intel MKL. Four passes show no crash on those platforms; they do not show a
-result is BLAS-independent, and the command adds an advisory saying so. With both `--preset` and
-`--platforms`, your `--platforms` list now wins. See the [changelog](changelog.md).
+**Release-tag preparation and a comments audit, no new commands.** `/rforge:r:cran-prep --tag TAG`
+prepares from an exact local tag, and `--check` audits an existing `cran-comments.md` for log
+freshness, source commit, day counts, read dates and declared platform gaps. CRAN statements are
+listed for you to compare; the audit does not judge them. A failed audit or a build that did not
+dispatch now keeps the verdict at `warn`. See the [changelog](changelog.md).
+
+??? note "From 2.30.0"
+    **A new R-hub preset for arithmetic checks, no new commands.** `/rforge:r:rhub --preset numerics`
+    runs `linux`, `atlas`, `nold` and `mkl`: the reference run, an alternate BLAS, R built without
+    long double and Intel MKL. Four passes show no crash on those platforms; they do not show a
+    result is BLAS-independent, and the command adds an advisory saying so. With both `--preset` and
+    `--platforms`, your `--platforms` list now wins. See the [changelog](changelog.md).
 
 ??? note "From 2.29.1"
     **Two safety fixes, no new commands.** `/rforge:r:macbuilder` now binds your

@@ -9,9 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.31.0] - 2026-12-17
+
+A minor release: `/rforge:r:cran-prep` can prepare from an exact release tag and audit an
+existing `cran-comments.md`, and it no longer reports `ready` after a failed audit or a
+remote build that did not dispatch. No new commands (50).
+
 ### Added
 
 - `/rforge:r:cran-prep --tag TAG` measures release evidence from an isolated Git archive. `--check` audits existing comments for log freshness, source commit, day counts, read dates and declared platform gaps against CRAN flavor data, and lists CRAN statements for manual comparison without judging them. `--check-log FILE` includes an external log (#165).
+- `/rforge:r:cran-prep` adds a blocker, so the verdict is `warn` and not `ready`, when the audit of an existing `cran-comments.md` finds a problem, or when winbuilder or R-hub returns without dispatching. A failed or raised stage keeps its stages, messages, dispatch receipts, retained check logs and tagged source commit, and the tagged pipeline ignores git replacement refs and starts R inside the extracted tree (#165).
 
 ### Fixed
 
