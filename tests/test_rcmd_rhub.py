@@ -284,3 +284,99 @@ def test_run_advisory_rides_along_into_findings(tmp_path, monkeypatch):
     assert env["status"] == "dispatched"
     codes = {f["code"] for f in env.get("findings", [])}
     assert "rhub_pak_devel_regression" in codes
+
+
+# ── mkl advisory ────────────────────────────────────────────────────────────
+
+def _clean_rhub_pkg(tmp_path):
+    """A package whose rhub.yaml passes pre-flight with no advisories."""
+    _write_desc(tmp_path)
+    wf = tmp_path / ".github" / "workflows"
+    wf.mkdir(parents=True)
+    (wf / "rhub.yaml").write_text(
+        "      - uses: r-hub/actions/setup-deps@v1\n"
+        "        with:\n"
+        "          pak-version: stable\n"
+        "          token: ${{ secrets.RHUB_TOKEN }}\n"
+    )
+
+
+def _mock_dispatch(monkeypatch):
+    """Structural mock: no real R or R-hub call and no browser; records snippets."""
+    calls = []
+
+    def fake_invoke(snippet, *a, **k):
+        calls.append(snippet)
+        return ('{"submitted":true}', 0)
+
+    monkeypatch.setattr(rcmd, "_invoke_r", fake_invoke)
+    monkeypatch.setattr(rhub, "_rhub_actions_url", lambda p: "")
+    return calls
+
+
+def _codes(env):
+    return {f["code"] for f in env.get("findings", [])}
+
+
+def test_preset_numerics_resolves_and_dispatches(tmp_path, monkeypatch):
+    """--preset numerics sends the four platforms and carries the mkl advisory."""
+    _clean_rhub_pkg(tmp_path)
+    calls = _mock_dispatch(monkeypatch)
+    env = rcmd.run("rhub", str(tmp_path), preset="numerics")
+    assert env["status"] == "dispatched"
+    assert len(calls) == 1
+    for plat in ("linux", "atlas", "nold", "mkl"):
+        assert f'"{plat}"' in calls[0] or f"'{plat}'" in calls[0]
+    assert "rhub_mkl_weak_evidence" in _codes(env)
+    adv = [f for f in env["findings"] if f["code"] == "rhub_mkl_weak_evidence"][0]
+    assert adv["severity"] == "advisory"
+    assert "N-8" in adv["message"]
+    assert "BLAS-independence" in adv["message"]
+
+
+def test_mkl_advisory_for_explicit_platforms(tmp_path, monkeypatch):
+    """Explicit --platforms with mkl also gets the advisory; without mkl it does not."""
+    _clean_rhub_pkg(tmp_path)
+    _mock_dispatch(monkeypatch)
+    with_mkl = rcmd.run("rhub", str(tmp_path), platforms=["linux", "mkl"])
+    assert with_mkl["status"] == "dispatched"
+    assert "rhub_mkl_weak_evidence" in _codes(with_mkl)
+    without = rcmd.run("rhub", str(tmp_path), platforms=["linux"])
+    assert without["status"] == "dispatched"
+    assert "rhub_mkl_weak_evidence" not in _codes(without)
+
+
+def test_mkl_advisory_not_in_default_preset(tmp_path, monkeypatch):
+    """The default run (cran-submission) has no mkl, so no advisory."""
+    _clean_rhub_pkg(tmp_path)
+    _mock_dispatch(monkeypatch)
+    env = rcmd.run("rhub", str(tmp_path))
+    assert "rhub_mkl_weak_evidence" not in _codes(env)
+
+
+def test_mkl_advisory_never_blocks_and_keeps_preflight_advisories(tmp_path, monkeypatch):
+    """The mkl advisory is appended after the pre-flight advisories, not instead of them."""
+    _write_desc(tmp_path)
+    wf = tmp_path / ".github" / "workflows"
+    wf.mkdir(parents=True)
+    (wf / "rhub.yaml").write_text(
+        "      - uses: r-hub/actions/setup-deps@v1\n"
+        "        with:\n"
+        "          token: ${{ secrets.RHUB_TOKEN }}\n"
+    )
+    _mock_dispatch(monkeypatch)
+    env = rcmd.run("rhub", str(tmp_path), preset="numerics")
+    assert env["status"] == "dispatched"
+    assert {"rhub_pak_devel_regression", "rhub_mkl_weak_evidence"} <= _codes(env)
+
+
+def test_mkl_dispatch_makes_no_real_calls(tmp_path, monkeypatch):
+    """Structural mock: one mocked R call, no browser launch, no network access."""
+    import webbrowser
+    _clean_rhub_pkg(tmp_path)
+    calls = _mock_dispatch(monkeypatch)
+    opened = []
+    monkeypatch.setattr(webbrowser, "open", lambda *a, **k: opened.append(a))
+    rcmd.run("rhub", str(tmp_path), preset="numerics")
+    assert len(calls) == 1
+    assert opened == []

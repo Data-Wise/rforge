@@ -61,6 +61,17 @@ ALLOWED_RHUB_PLATFORMS = frozenset({
 })
 
 
+_MKL_ADVISORY = {
+    "code": "rhub_mkl_weak_evidence",
+    "severity": "advisory",
+    "message": (
+        "mkl evidence is weak until the platform protocol in the medfit "
+        "numerical ADR (N-8, proposed) is settled; a green mkl run does not "
+        "certify BLAS-independence."
+    ),
+}
+
+
 def _check_rhub_yaml(pkg_path: str) -> list[dict]:
     """Scan .github/workflows/rhub.yaml for advisory issues.
 
@@ -233,6 +244,12 @@ def _run_rhub(path: str, pkg: dict, *, platforms: list | None = None,
                 "messages": [f["message"] for f in errors],
                 "findings": errors}
     advisories = [f for f in preflight if f.get("severity") == "advisory"]
+
+    # mkl advisory: appended after the pre-flight list is built, never blocks.
+    # `--rc-mode` submits through rc_submit() with no platforms, so mkl does not
+    # run there and the advisory would be wrong.
+    if "mkl" in platforms and not rc_mode:
+        advisories.append(_MKL_ADVISORY)
 
     # Dispatch through the normal R pipeline.
     snippet = r_snippet("rhub", path, platforms=platforms, rc_mode=rc_mode)
