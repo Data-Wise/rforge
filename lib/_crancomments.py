@@ -96,9 +96,6 @@ _VERSION = re.compile(r"(?<![\w.-])v?(\d+(?:[.-]\d+)+)(?![\w-])", re.I)
 _STATUS = re.compile(r"\b(OK|ERROR|WARN(?:ING)?|NOTE|FAIL)\b", re.I)
 _PAGE = re.compile(r"\bCRAN(?:'s|’s)? (?:check(?:s| results)?|page|status|results|flavors?|rows?)\b|\b(?:rows?|flavors?) (?:still )?(?:show|report|have)", re.I)
 _OS = re.compile(r"\b(?:windows|linux|macos)\b", re.I)
-_NEGATED = re.compile(r"\b(?:no longer|not|never|formerly|previously|used to|was|were|"
-                      r"resolved|fixed|cleared|no|without|neither|nor)\b|n['’]t"
-                      r"|\b(?:0|zero)\s+(?:errors?|warn(?:ing)?s?|notes?|fails?)\b", re.I)
 _NUMBERS = "zero one two three four five six seven eight nine ten eleven twelve".split()
 _MAC = {"monterey": "12", "ventura": "13", "sonoma": "14", "sequoia": "15", "tahoe": "26"}
 
@@ -113,48 +110,53 @@ def _dated(text):
     return False
 
 
+_LEAD = (r"^(?:as of\s*,?\s*)?(?:cran(?:'s|\u2019s)?\s+(?:checks?|results|status)(?:\s+read)?\s*[:,]?\s*)?")
+_VER = r"v?(?P<ver>\d+(?:[.-]\d+)+)"
+_STAT = r"(?:\s+(?P<stat>OK|ERROR|WARN(?:ING)?|NOTE|FAIL))?"
+_NUM = r"(?P<num>\d{1,4}|" + "|".join(_NUMBERS) + r")"
+_OSES = r"(?P<os>(?:windows|linux|macos)(?:\s+and\s+(?:windows|linux|macos))*)"
+_FLAVOR_CLAIM = re.compile(
+    _LEAD + r"(?P<flavor>" + _FLAVOR.pattern + r")\s+(?:still\s+)?(?:(?:shows?|reports?)\s+)?"
+    + _VER + _STAT + r"\s*\.?$", re.I)
+_COUNT_CLAIM = re.compile(
+    _LEAD + _NUM + r"\s+" + _OSES + r"\s+rows?\s+(?:(?:still\s+)?(?:shows?|reports?|have|has)\s+|at\s+)"
+    + _VER + _STAT + r"\s*\.?$", re.I)
+
+
+def _normalize(sentence):
+    """Drop Markdown emphasis, heading marks and read dates; keep underscores inside words."""
+    text = re.sub(r"(?<!\w)_+|_+(?!\w)|\*+", "", sentence)
+    text = _DATE.sub("", text.lstrip("# ").strip())
+    return re.sub(r"\s+", " ", text).strip()
+
+
 def _compare(sentence, rows, warn):
-    """Compare unambiguous literal claims. Keep unknown prose visible for manual review."""
-    if _NEGATED.search(sentence):
-        warn("unverified-claim", "Negated or historical claim; compare it manually with CRAN.")
+    """Verify only strict affirmative claim forms; everything else stays for manual review."""
+    text = _normalize(sentence)
+    flavor = _FLAVOR_CLAIM.match(text)
+    if flavor:
+        key, version, stat = flavor["flavor"].lower(), flavor["ver"], flavor["stat"]
+        row = rows.get(key)
+        if not row:
+            warn("unverified-claim", f"Check {key} manually.")
+            return
+        if version != row["version"]:
+            warn("version-mismatch", f"{key} claims {version}, CRAN shows {row['version']}.")
+        if stat and stat.upper().replace("WARNING", "WARN") != row["status"]:
+            warn("status-mismatch", f"{key} claims {stat.upper()}, CRAN shows {row['status']}.")
         return
-    text = _DATE.sub("", sentence)
-    quantified = [m for m in re.finditer(r"\b(\w+)\s+(?:Windows|Linux|macOS)\b", text, re.I)
-                  if m[1].lower() in _NUMBERS or m[1].isdecimal()]
-    names = list(_FLAVOR.finditer(text))
-    if len(quantified) > 1 or (quantified and names):
-        warn("unverified-claim", "Mixed or several platform counts in one statement; compare each manually.")
-        return
-    if names:
-        for i, name in enumerate(names):
-            key = name.group().lower()
-            row = rows.get(key)
-            end = names[i+1].start() if i+1 < len(names) else len(text)
-            part = text[name.end():end] if len(names) > 1 else _FLAVOR.sub("", text)
-            versions = _VERSION.findall(part)
-            statuses = _STATUS.findall(part)
-            if not row or not (versions or statuses) or len(versions) > 1 or len(statuses) > 1:
-                warn("unverified-claim", f"Check {key} manually.")
-                continue
-            if versions and versions[0] != row["version"]:
-                warn("version-mismatch", f"{key} claims {versions[0]}, CRAN shows {row['version']}.")
-            if statuses and statuses[0].upper().replace("WARNING", "WARN") != row["status"]:
-                warn("status-mismatch", f"{key} claims {statuses[0]}, CRAN shows {row['status']}.")
-        return
-    systems = {s.lower() for s in _OS.findall(text)}
-    versions = _VERSION.findall(text)
-    count = re.search(r"\b(\w+)\s+(?:Windows|Linux|macOS)\b", text, re.I)
-    if systems and count and len(versions) == 1 and "row" in text.lower():
-        word = count[1].lower()
-        expected = _NUMBERS.index(word) if word in _NUMBERS else int(word) if word.isdecimal() and len(word)<5 else None
-        pool = [r for key, r in rows.items() if any(f"-{s}-" in key for s in systems)]
-        statuses = _STATUS.findall(text)
-        if expected is not None and pool and len(statuses) <= 1:
-            actual = sum(r["version"] == versions[0] and (
-                not statuses or r["status"] == statuses[0].upper().replace("WARNING", "WARN")
-            ) for r in pool)
+    count = _COUNT_CLAIM.match(text)
+    if count:
+        word = count["num"].lower()
+        expected = _NUMBERS.index(word) if word in _NUMBERS else int(word)
+        systems = {x.lower() for x in _OS.findall(count["os"])}
+        stat = count["stat"].upper().replace("WARNING", "WARN") if count["stat"] else None
+        pool = [r for key, r in rows.items() if any(f"-{x}-" in key for x in systems)]
+        if pool:
+            actual = sum(r["version"] == count["ver"] and (not stat or r["status"] == stat)
+                         for r in pool)
             if actual != expected:
-                warn("count-mismatch", f"Claimed {expected} rows at {versions[0]}, found {actual}.")
+                warn("count-mismatch", f"Claimed {expected} rows at {count['ver']}, found {actual}.")
             return
     warn("unverified-claim", "Compare this statement manually with the CRAN check page.")
 
@@ -242,7 +244,6 @@ def audit(root, package, *, live=False, logs=(), source=None):
             continue
         listing = False
         for claim in re.split(r"(?<=[.!?])\s+", raw):
-            claim = claim.replace("*", "")
             counted = in_section and _OS.search(claim) and "row" in claim.lower()
             if not (_FLAVOR.search(claim) or _PAGE.search(claim) or counted):
                 continue

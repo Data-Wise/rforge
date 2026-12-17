@@ -161,3 +161,22 @@ def test_round3_false_clean_claims_are_unverified(pkg, capsys, claim):
     code, env = audit(pkg, capsys, claim + "\n")
     assert code == 1
     assert "unverified-claim" in {f["rule"] for f in env["findings"]}
+
+
+@pytest.mark.parametrize("claim", [
+    "r-release-windows-x86_64 0.1.1 (ERROR: 0).",
+    "Five rows on Windows at 0.1.1 including r-release-windows-x86_64.",
+    "Four Windows and __two__ Linux rows at 0.1.1.",
+    "r-release-windows-x86_64 0.1.1 has no ERROR.",
+])
+def test_only_strict_forms_are_verified(pkg, capsys, claim):
+    code, env = audit(pkg, capsys, "## CRAN checks read 2026-12-03\n" + claim + "\n")
+    assert code == 1
+    assert "unverified-claim" in {f["rule"] for f in env["findings"]}
+
+
+def test_emphasis_is_stripped_before_comparison(pkg, capsys):
+    code, env = audit(pkg, capsys, "## CRAN checks read 2026-12-03\n"
+                      "r-release-windows-x86_64 0.1.1 _OK_.\n")
+    assert code == 1
+    assert "status-mismatch" in {f["rule"] for f in env["findings"]}
