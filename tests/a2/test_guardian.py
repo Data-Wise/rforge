@@ -517,7 +517,11 @@ def test_pending_workload_sigint_retains_direct_child_handle(tmp_path,monkeypatc
     monkeypatch.setattr(os,'posix_spawn',interrupt)
     try:
         result=guardian.supervise(tmp_path)
-        assert result['reason']=='guardian-failure' and result['direct_child_reaped']
+        # direct_child_reaped alone cannot tell "the handle was never assigned" (kill_sent False) from
+        # "cleanup raised" (kill_sent True with cleanup_error set), so report both on failure (#245).
+        # child_pid is None even on a pass: the interrupt lands before it is recorded.
+        detail={k:result.get(k) for k in ('reason','error','cleanup_error','child_pid','kill_sent','direct_child_reaped')}
+        assert result['reason']=='guardian-failure' and result['direct_child_reaped'],f"spawned pids={children} result={detail}"
         with pytest.raises(ChildProcessError):os.waitpid(children[0],os.WNOHANG)
     finally:
         group.finish()
