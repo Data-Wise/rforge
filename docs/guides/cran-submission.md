@@ -259,6 +259,9 @@ LaTeX is available.
 | `package` | string | current dir | Package path to gate |
 | `--goodpractice` | boolean | `false` | Also run the advisory `goodpractice` bundle |
 | `--multi-platform` | boolean | `false` | Dispatch win-builder + R-hub (async) |
+| `--tag` | string | unset | Use a local release tag or check the recorded commit |
+| `--check` | boolean | `false` | Audit existing comments without writing |
+| `--check-log` | path | unset | Include another log in the audit |
 | `--no-revdep` | boolean | `false` | Skip the reverse-dependency check |
 | `--no-cran-tests` | boolean | `false` | Skip the advisory CRAN-mode test report (it runs the package tests once more) |
 | `--submission-holds` | boolean | `false` | Add the opt-in network check of CRAN's submission holds (queue, settle time, spacing, version increase); advisory |
@@ -271,6 +274,70 @@ LaTeX is available.
 /rforge:r:cran-prep --incoming         # add the CRAN-incoming check pass
 /rforge:r:cran-prep --no-cran-tests    # skip the CRAN-mode test report
 ```
+
+### Release evidence
+
+```bash
+/rforge:r:cran-prep --tag v1.2.3
+/rforge:r:cran-prep --check --tag v1.2.3 --check-log /path/to/00check.log
+```
+
+**Prepare from a tag.** Run at the package repository root. Rforge resolves the
+exact local tag to a commit and uses `git archive` in a temporary directory.
+Missing tags, links, submodules and package name mismatches stop the run.
+Use trusted source only. The checks execute package code. Rforge skips
+`document` to keep the tagged documentation intact and refuses `--multi-platform`.
+
+The CRAN-mode stage builds its own tarball from that archive before other checks.
+The draft identifies the tag and commit. Test cases count reported expectations
+and skips, including failures, rather than `test_that()` blocks. Check the filtered
+file count and warnings before quoting numbers. Skipped or unavailable measurements
+supply no counts. These are local measurements. They say nothing about which tests
+CRAN actually ran.
+
+**Review the draft.** The tagged run writes `cran-comments.md` in the package root
+if absent. If present, it preserves that file and returns a temporary draft in
+`cran_comments_path`. Review and merge the evidence before the temporary directory
+is cleaned up by the system. Untagged preparation retains its usual overwrite behavior.
+Preparation reports local warnings about the previous file before writing.
+
+**Audit the existing file.** `--check` skips builds and submissions. It reads the
+package's CRAN check page and the flavor page. It compares the file modification
+time with the newest available `00check.log` in the package root or a
+`<package>.Rcheck` directory there or beside it. For logs retained elsewhere,
+pass `--check-log FILE` using the relevant path from `check_logs`. A timestamp
+is a review hint. It cannot establish source identity. Adding `--tag` checks
+the recorded commit. Without a log, freshness remains unknown.
+
+Keep one claim per sentence with an ISO read date. For example, the following
+is illustrative text for a hypothetical release.
+
+```text
+CRAN checks read 2026-12-03: r-release-windows-x86_64 0.1.1 ERROR.
+As of 2026-12-03, four Windows and Linux rows still show 0.1.1.
+Not run:
+- macOS Ventura
+- r-devel-windows-x86_64
+```
+
+The audit flags feasibility day counts, missing, stale or ambiguous read dates (before
+the newest check log, in the future, or several unlabeled dates in one statement), a file older than
+the newest check log and a source commit that does not match `--tag`. It maps
+declared gaps to `not_run` flavor names. A `Not run:` bullet counts as a gap only
+when it holds platform names and versions alone; any other bullet is checked as
+a claim. Unrecognized platforms need manual
+review. Omitting a flavor from the list does not prove coverage.
+
+The audit does not read prose claims. Each statement that names a CRAN flavor,
+the CRAN check page or a platform row count appears as a `manual-claim` finding
+and in `manual_claims`; compare those with the CRAN check page yourself. These
+findings do not change the exit code. Exit 0 means no problems detected, 1
+indicates findings and 2 indicates incomplete evidence or invalid input. The
+audit never grants submission approval.
+
+During preparation, the same audit runs on an existing `cran-comments.md`. Any
+warning or incomplete result adds a blocker, so the verdict is `warn`, not
+`ready`, until you review the comments.
 
 ### Verdicts
 

@@ -142,6 +142,12 @@ cran-comments.md written → review before submitting
 
 ### 2c. Optional flags
 
+When the development branch has moved on, run `/rforge:r:cran-prep --tag v1.2.3`
+with your release tag. Review the returned draft, then run
+`/rforge:r:cran-prep --check --tag v1.2.3` on the package's existing comments.
+See [release evidence](../guides/cran-submission.md#release-evidence) for the
+network check and log options.
+
 ```text
 /rforge:r:cran-prep --no-revdep         # records that the check was not run
 /rforge:r:cran-prep --goodpractice      # add advisory goodpractice checks

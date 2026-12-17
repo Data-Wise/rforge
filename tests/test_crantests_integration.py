@@ -65,3 +65,28 @@ def test_stage_reports_filtered_files_and_leaves_ready_unchanged(prep):
     assert "2 of 3 files ran" in str(stage)
     assert env["blockers"] == base["blockers"] == []
     assert env["status"] == base["status"]
+
+
+def test_tagged_cran_comments_measure_the_release_tarball(prep):
+    def git(*args):
+        return subprocess.check_output(
+            ["git", "-C", str(prep), "-c", "user.name=Fixture",
+             "-c", "user.email=test@example.invalid", *args], text=True
+        ).strip()
+
+    git("init", "-q")
+    git("add", ".")
+    git("commit", "-qm", "tagged source")
+    git("tag", "v0.0.1")
+    sha = git("rev-parse", "HEAD")
+    alpha = prep / "tests/testthat/test-alpha.R"
+    with alpha.open("a") as out:
+        out.write('\ntest_that("extra dev test", { expect_true(TRUE) })\n')
+    git("commit", "-qam", "extra test")
+    development = rcmd._crantests.run(str(prep))
+    env = rcmd._run_cran_prep(str(prep), tag="v0.0.1")
+    count = _stage(env)["counts"]["tests_run"]
+    assert count + 1 == development["counts"]["tests_run"]
+    comments = (prep / "cran-comments.md").read_text()
+    assert f"Test cases: {count}" in comments and sha in comments
+    assert "extra dev test" in alpha.read_text()

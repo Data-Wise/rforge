@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `/rforge:r:cran-prep --tag TAG` measures release evidence from an isolated Git archive. `--check` audits existing comments for log freshness, source commit, day counts, read dates and declared platform gaps against CRAN flavor data, and lists CRAN statements for manual comparison without judging them. `--check-log FILE` includes an external log (#165).
+
 ### Fixed
 
 - Test only: `test_pending_workload_sigint_retains_direct_child_handle` now reports the spawned PIDs and the guardian's `reason`, `error`, `cleanup_error`, `kill_sent` and `direct_child_reaped` when its reap assertion fails. It failed once on Python 3.15 with only `direct_child_reaped` False, which cannot show whether the child handle was never assigned (`kill_sent` False) or cleanup raised (`cleanup_error` set). The assertion itself is unchanged (#245).

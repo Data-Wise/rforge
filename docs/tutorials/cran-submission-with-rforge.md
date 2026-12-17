@@ -116,6 +116,10 @@ A **blocked** (🔴) verdict means there are hard errors — CRAN will reject th
 | `check: NOTEs (spurious)` | Notes classified as `spurious` by `notes_classified` — expected on first CRAN submission; document in `cran-comments.md` |
 | `check: NOTEs (real)` | Notes classified as `real` — address before submitting |
 
+Before quoting counts from a tagged release, use
+[`--tag` and the read-only `--check` audit](../guides/cran-submission.md#release-evidence).
+Use the draft's commit and test results when reviewing the final comments.
+
 ## Step 3: Re-run after fixing
 
 After fixing blockers:

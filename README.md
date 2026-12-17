@@ -131,6 +131,10 @@ Full release history: [`CHANGELOG.md`](CHANGELOG.md).
 # CRAN submission gate (per-package)
 /rforge:r:cran-prep
 
+# Prepare from a trusted local release tag, then audit the comments
+/rforge:r:cran-prep --tag v1.2.3
+/rforge:r:cran-prep --check --tag v1.2.3
+
 # Ecosystem rollup (2-5 minutes)
 /rforge:thorough "Prepare for CRAN release"
 ```

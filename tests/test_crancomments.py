@@ -1,0 +1,397 @@
+"""Release evidence and comment audits (#165). Never contact CRAN."""
+import json
+import os
+from pathlib import Path
+import subprocess
+
+import pytest
+
+from lib import _cranio, rcmd
+
+FIX = Path(__file__).parent / "fixtures" / "cranstatus"
+
+
+@pytest.fixture
+def pkg(tmp_path, monkeypatch):
+    root = tmp_path / "package with spaces"
+    root.mkdir()
+    (root / "DESCRIPTION").write_text("Package: medfit\nVersion: 0.1.2\n")
+
+    def fetch(url):
+        name = "flavors.html" if url.endswith("check_flavors.html") else "mixed_version.html"
+        return {"status": 200, "body": (FIX / name).read_text(), "error": None}
+
+    monkeypatch.setattr(_cranio, "http_get", fetch)
+    return root
+
+
+def audit(pkg, capsys, text, *extra):
+    path = pkg / "cran-comments.md"
+    path.write_text(text)
+    before = path.stat().st_mtime_ns
+    code = rcmd.main(["--kind", "cran-prep", "--path", str(pkg), "--check", *extra])
+    assert path.read_text() == text and path.stat().st_mtime_ns == before
+    return code, json.loads(capsys.readouterr().out)
+
+
+def test_days_dates_coverage_and_manual_claims(pkg, capsys):
+    code, env = audit(pkg, capsys, """Days since last update: 3
+CRAN checks: r-release-windows-x86_64 still shows 0.1.2 OK.
+As of 2026-12-03, five Windows and Linux rows still show 0.1.1.
+Not run:
+- macOS Ventura
+- r-devel-windows-x86_64
+""")
+    rules = [f["rule"] for f in env["findings"]]
+    assert code == 1
+    assert "day-count" in rules and "undated" in rules
+    assert rules.count("manual-claim") == 2 and env["manual_claims"] == 2
+    assert not {"version-mismatch", "status-mismatch", "count-mismatch"} & set(rules)
+    assert "r-release-macos-x86_64" in env["not_run"]
+    assert "r-release-macos-arm64" not in env["not_run"]
+    assert "r-devel-windows-x86_64" in env["not_run"]
+
+
+def test_dated_claims_are_listed_not_judged(pkg, capsys):
+    text = ("CRAN checks read 2026-12-03: r-release-windows-x86_64 0.1.2 OK.\n"
+            "As of _2026-12-03_, five rows on Windows at 0.1.1.\n")
+    log = pkg / "00check.log"
+    log.touch()
+    os.utime(log, (1796169600, 1796169600))
+    code, env = audit(pkg, capsys, text)
+    assert code == 0 and env["manual_claims"] == 2
+    assert {f["rule"] for f in env["findings"]} == {"manual-claim"}
+    os.utime(log, (2000000000, 2000000000))
+    code, env = audit(pkg, capsys, text)
+    assert code == 1 and "older-than-check" in {f["rule"] for f in env["findings"]}
+
+
+def test_offline_cannot_clear_claims(pkg, capsys, monkeypatch):
+    monkeypatch.setattr(_cranio, "http_get", lambda url: {"status": 503})
+    code, env = audit(pkg, capsys, "CRAN checks show all OK.")
+    assert code == 2 and env["status"] == "incomplete"
+    assert "undated" in str(env["findings"])
+
+
+def git(root, *args):
+    return subprocess.check_output(["git", "-C", str(root), "-c", "user.name=Fixture",
+                                    "-c", "user.email=test@example.invalid", *args], text=True).strip()
+
+
+def tag_package(pkg):
+    git(pkg, "init", "-q")
+    git(pkg, "add", ".")
+    git(pkg, "commit", "-qm", "fixture")
+    git(pkg, "tag", "-a", "v0.1.2", "-m", "release")
+    return git(pkg, "rev-parse", "HEAD")
+
+
+@pytest.mark.parametrize("tag", ["HEAD", "main", "v0.1.2~0", "--help", "absent"])
+def test_requires_exact_tag(pkg, tag, monkeypatch):
+    tag_package(pkg)
+    monkeypatch.setattr(rcmd, "run", lambda *a, **kw: pytest.fail("ran engine"))
+    env = rcmd._run_cran_prep(str(pkg), tag=tag)
+    assert env["status"] == "blocked"
+    assert not (pkg / "cran-comments.md").exists()
+
+
+def test_tag_guard_and_no_overwrite(pkg, monkeypatch):
+    sha = tag_package(pkg)
+    comments = pkg / "cran-comments.md"
+    comments.write_text("Days since last update: 3")
+    assert rcmd._run_cran_prep(str(pkg), tag="v0.1.2", multi_platform=True)["status"] == "blocked"
+    paths = []
+
+    def engine(kind, path, **kw):
+        assert kind not in {"document", "winbuilder", "rhub"}
+        assert Path(path) != pkg
+        paths.append(Path(path))
+        return {"status": "ok", "kind": kind, "check": {}, "revdep": {"broken": []}}
+
+    monkeypatch.setattr(rcmd, "run", engine)
+    env = rcmd._run_cran_prep(str(pkg), tag="v0.1.2", no_cran_tests=True)
+    assert paths and not paths[0].exists()
+    assert env["source"]["commit"] == sha
+    assert comments.read_text() == "Days since last update: 3"
+    assert "day-count" in str(env["messages"])
+    draft = Path(env["cran_comments_path"]).read_text()
+    assert sha in draft and "not measured" in draft and "0 tests" not in draft
+
+
+def test_empty_check_log_never_prepares(pkg, capsys, monkeypatch):
+    called = []
+    monkeypatch.setattr(rcmd, "_prepare_source", lambda *a, **k: called.append(1))
+    (pkg / "cran-comments.md").write_text("keep\n")
+    code = rcmd.main(["--kind", "cran-prep", "--path", str(pkg), "--check-log", ""])
+    assert code != 0 and not called
+    assert (pkg / "cran-comments.md").read_text() == "keep\n"
+
+
+def _stub_engine(monkeypatch, calls):
+    def engine(kind, path, **kw):
+        calls.append(kind)
+        status = "dispatched" if kind in {"winbuilder", "rhub"} else "ok"
+        return {"status": status, "kind": kind, "check": {}, "revdep": {"broken": []}}
+    monkeypatch.setattr(rcmd, "run", engine)
+
+
+def test_unreadable_comments_block_before_any_dispatch(pkg, monkeypatch):
+    calls = []
+    _stub_engine(monkeypatch, calls)
+    (pkg / "cran-comments.md").write_bytes(b"\xff\xfe bad")
+    env = rcmd._run_cran_prep(str(pkg), multi_platform=True, no_cran_tests=True)
+    assert env["status"] == "blocked" and not calls
+    assert env["dispatched"] == []
+
+
+def test_write_failure_keeps_dispatch_receipts(pkg, monkeypatch):
+    calls = []
+    _stub_engine(monkeypatch, calls)
+
+    def boom(*a, **k):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(rcmd._crancomments, "write_draft", boom)
+    env = rcmd._run_cran_prep(str(pkg), multi_platform=True, no_cran_tests=True)
+    assert env["status"] == "blocked"
+    assert env["dispatched"] == ["winbuilder", "rhub"]
+    assert any(st["kind"] == "winbuilder" for st in env["stages"])
+    assert "disk full" in str(env["blockers"])
+
+
+def test_rhub_failure_keeps_winbuilder_receipt(pkg, monkeypatch):
+    def engine(kind, path, **kw):
+        if kind == "rhub":
+            raise OSError("unreadable rhub.yaml")
+        status = "dispatched" if kind == "winbuilder" else "ok"
+        return {"status": status, "kind": kind, "check": {}, "revdep": {"broken": []}}
+
+    monkeypatch.setattr(rcmd, "run", engine)
+    env = rcmd._run_cran_prep(str(pkg), multi_platform=True, no_cran_tests=True)
+    assert env["status"] == "blocked" and env["dispatched"] == ["winbuilder"]
+    assert "rhub dispatch failed" in str(env["blockers"])
+
+
+def test_not_run_assertion_bullet_is_a_claim_and_list_continues(pkg, capsys):
+    code, env = audit(pkg, capsys, "Not run:\n"
+                      "- r-devel-windows-x86_64 still shows ERROR for 0.1.1.\n"
+                      "- macOS Ventura\n")
+    rules = [f["rule"] for f in env["findings"]]
+    assert code == 1 and "undated" in rules and env["manual_claims"] == 1
+    assert "r-release-macos-x86_64" in env["not_run"]
+    assert "r-devel-windows-x86_64" not in env["not_run"]
+
+
+def test_failed_tagged_write_leaves_no_partial_file(pkg, monkeypatch):
+    from lib import _crancomments as cc
+    real = os.fdopen
+
+    def failing(fd, *a, **k):
+        f = real(fd, *a, **k)
+        f.write = lambda text: (_ for _ in ()).throw(OSError("disk full"))
+        return f
+
+    monkeypatch.setattr(cc.os, "fdopen", failing)
+    with pytest.raises(OSError):
+        cc.write_draft(pkg, "text", True)
+    assert not (pkg / "cran-comments.md").exists()
+    assert not list(pkg.glob(".cran-comments-*"))
+    monkeypatch.undo()
+    assert cc.write_draft(pkg, "text", True) == pkg / "cran-comments.md"
+    assert not list(pkg.glob(".cran-comments-*"))
+
+
+def test_rhub_error_envelope_is_not_ready_and_keeps_receipt(pkg, monkeypatch):
+    def engine(kind, path, **kw):
+        if kind == "rhub":
+            return {"status": "error", "kind": kind, "messages": ["no rhub workflow"]}
+        status = "dispatched" if kind == "winbuilder" else "ok"
+        return {"status": status, "kind": kind, "check": {}, "revdep": {"broken": []}}
+
+    monkeypatch.setattr(rcmd, "run", engine)
+    env = rcmd._run_cran_prep(str(pkg), multi_platform=True, no_cran_tests=True)
+    assert env["status"] != "ready" and env["dispatched"] == ["winbuilder"]
+    assert "rhub did not dispatch" in str(env["blockers"])
+    assert "[rhub] no rhub workflow" in env["messages"]
+
+
+def test_failed_tagged_check_keeps_log_paths_and_source(pkg, monkeypatch):
+    sha = tag_package(pkg)
+
+    def engine(kind, path, **kw):
+        if kind == "check":
+            return {"status": "error", "kind": kind, "check": {"log_paths": ["/retained/00check.log"]}}
+        return {"status": "ok", "kind": kind, "check": {}, "revdep": {"broken": []}}
+
+    monkeypatch.setattr(rcmd, "run", engine)
+    env = rcmd._run_cran_prep(str(pkg), tag="v0.1.2", no_cran_tests=True)
+    assert env["status"] == "blocked" and env["failed_stage"] == "check"
+    assert env["check_logs"] == ["/retained/00check.log"]
+    assert env["source"]["commit"] == sha
+
+
+@pytest.mark.parametrize("comments,rule", [
+    ("Days since last update: 3\n", "day-count"),
+    ("Source commit: 0000000\n", "source-mismatch"),
+])
+def test_failed_comment_audit_is_not_ready(pkg, monkeypatch, comments, rule):
+    tag_package(pkg)
+    (pkg / "cran-comments.md").write_text(comments)
+
+    def engine(kind, path, **kw):
+        return {"status": "ok", "kind": kind, "check": {}, "revdep": {"broken": []}}
+
+    monkeypatch.setattr(rcmd, "run", engine)
+    env = rcmd._run_cran_prep(str(pkg), tag="v0.1.2", no_cran_tests=True)
+    assert env["status"] != "ready"
+    assert "failed its audit" in str(env["blockers"])
+    assert any(f"[{rule}]" in m for m in env["messages"])
+
+
+def test_clean_comment_audit_stays_ready(pkg, monkeypatch):
+    tag_package(pkg)
+    monkeypatch.setattr(rcmd, "run", lambda kind, path, **kw: {
+        "status": "ok", "kind": kind, "check": {}, "revdep": {"broken": []}})
+    (pkg / "cran-comments.md").write_text("Nothing to check here.\n")
+    env = rcmd._run_cran_prep(str(pkg), no_cran_tests=True)
+    assert env["status"] == "ready" and not env["blockers"]
+
+
+def test_read_date_before_newest_log_is_stale(pkg, capsys):
+    log = pkg / "00check.log"
+    log.touch()
+    code, env = audit(pkg, capsys, "CRAN checks read 2026-12-03: r-release-windows-x86_64 0.1.1 ERROR.\n")
+    assert code == 1 and "stale-date" in {f["rule"] for f in env["findings"]}
+
+
+@pytest.mark.parametrize("bullet", [
+    "- r-devel-windows-x86_64 still runs 0.1.1.",
+    "- r-devel-windows-x86_64 passed.",
+])
+def test_not_run_bullet_must_be_platform_only(pkg, capsys, bullet):
+    code, env = audit(pkg, capsys, "Not run:\n" + bullet + "\n- macOS Ventura\n")
+    assert code == 1 and "undated" in {f["rule"] for f in env["findings"]}
+    assert "r-devel-windows-x86_64" not in env["not_run"]
+    assert "r-release-macos-x86_64" in env["not_run"]
+
+
+def test_prose_starting_with_not_run_is_not_a_list(pkg, capsys):
+    code, env = audit(pkg, capsys, "Not run on r-devel-windows-x86_64 because it shows ERROR.\n")
+    assert code == 1 and env["manual_claims"] == 1 and env["not_run"] == []
+
+
+def test_check_tag_reports_the_real_path(pkg, capsys):
+    tag_package(pkg)
+    (pkg / "cran-comments.md").write_text("Source commit: x\n")
+    rcmd.main(["--kind", "cran-prep", "--path", str(pkg), "--check", "--tag", "v0.1.2"])
+    assert json.loads(capsys.readouterr().out)["path"] == str(pkg.resolve())
+
+
+@pytest.mark.parametrize("text", [
+    "Not run:\n- CRAN checks passed.\n",
+    "Not run:\n- Windows OK\n",
+    "Not run: r-devel-windows-x86_64 still shows ERROR.\n",
+])
+def test_every_non_platform_not_run_entry_is_a_claim(pkg, capsys, text):
+    code, env = audit(pkg, capsys, text)
+    assert code == 1 and env["manual_claims"] == 1
+    assert "undated" in {f["rule"] for f in env["findings"]}
+    assert "r-devel-windows-x86_64" not in env["not_run"]
+
+
+def test_unrelated_date_cannot_hide_a_future_read_date(pkg, capsys):
+    code, env = audit(pkg, capsys, "CRAN checks read 2099-01-01 for the 2026-12-01 release: "
+                      "r-release-windows-x86_64 0.1.1 ERROR.\n")
+    assert code == 1 and "stale-date" in {f["rule"] for f in env["findings"]}
+
+
+def test_several_unlabeled_dates_are_ambiguous(pkg, capsys):
+    code, env = audit(pkg, capsys, "CRAN checks for 2026-12-01 and 2026-12-02: "
+                      "r-release-windows-x86_64 0.1.1 ERROR.\n")
+    assert code == 1 and "ambiguous-date" in {f["rule"] for f in env["findings"]}
+
+
+@pytest.mark.parametrize("failing", ["lint", "check"])
+def test_early_failure_keeps_tagged_test_evidence(pkg, monkeypatch, failing):
+    tag_package(pkg)
+    measured = {"kind": "cran-tests", "status": "warn", "outcome": "measured",
+                "messages": ["1 file all-skipped"], "findings": [], "counts": {}}
+    monkeypatch.setattr(rcmd._crantests, "run", lambda path: measured)
+
+    def engine(kind, path, **kw):
+        status = "error" if kind == failing else "ok"
+        return {"status": status, "kind": kind, "check": {}, "revdep": {"broken": []}}
+
+    monkeypatch.setattr(rcmd, "run", engine)
+    env = rcmd._run_cran_prep(str(pkg), tag="v0.1.2")
+    assert env["status"] == "blocked" and measured in env["stages"]
+    assert "[cran-tests] 1 file all-skipped" in env["messages"]
+
+
+@pytest.mark.parametrize("failing", ["lint", "check"])
+def test_raised_engine_error_keeps_evidence(pkg, monkeypatch, failing):
+    sha = tag_package(pkg)
+    measured = {"kind": "cran-tests", "status": "warn", "outcome": "measured",
+                "messages": ["1 file all-skipped"], "findings": [], "counts": {}}
+    monkeypatch.setattr(rcmd._crantests, "run", lambda path: measured)
+
+    def engine(kind, path, **kw):
+        if kind == failing:
+            raise OSError("engine crashed")
+        return {"status": "ok", "kind": kind, "check": {"log_paths": ["/kept/00check.log"]},
+                "revdep": {"broken": []}}
+
+    monkeypatch.setattr(rcmd, "run", engine)
+    env = rcmd._run_cran_prep(str(pkg), tag="v0.1.2")
+    assert env["status"] == "blocked" and "engine crashed" in str(env["blockers"])
+    assert measured in env["stages"] and env["source"]["commit"] == sha
+    assert "[cran-tests] 1 file all-skipped" in env["messages"]
+    if failing == "check":
+        assert any(st["kind"] == "lint" for st in env["stages"])
+
+
+def test_replacement_refs_cannot_change_the_exported_source(pkg):
+    sha = tag_package(pkg)
+    (pkg / "DESCRIPTION").write_text("Package: medfit\nVersion: 9.9.9\n")
+    git(pkg, "commit", "-qam", "other")
+    other = git(pkg, "rev-parse", "HEAD")
+    git(pkg, "replace", sha, other)
+    from lib import _crancomments as cc
+    with cc.release_tree(pkg, "v0.1.2") as (tree, source):
+        assert source["commit"] == sha
+        assert "Version: 0.1.2" in (tree / "DESCRIPTION").read_text()
+
+
+def test_tagged_r_engines_start_in_the_extracted_tree(pkg, monkeypatch):
+    tag_package(pkg)
+    (pkg / ".Rprofile").write_text("stop('uncommitted startup code')\n")
+    seen = []
+    monkeypatch.setattr(rcmd.shutil, "which", lambda name: "/fake/Rscript")
+
+    class Proc:
+        stdout, stderr, returncode = "{}", "", 0
+
+    real_run = subprocess.run
+
+    def fake_run(cmd, **kw):
+        if cmd[0] == "git":
+            return real_run(cmd, **kw)
+        seen.append(kw.get("cwd"))
+        return Proc()
+
+    monkeypatch.setattr(rcmd.subprocess, "run", fake_run)
+    monkeypatch.setattr(rcmd, "run", lambda kind, path, **kw: (rcmd._invoke_r("1"), {
+        "status": "ok", "kind": kind, "check": {}, "revdep": {"broken": []}})[1])
+    rcmd._run_cran_prep(str(pkg), tag="v0.1.2", no_cran_tests=True)
+    assert seen and all(c and Path(c) != pkg for c in seen)
+    assert rcmd._R_CWD.get() is None
+
+
+@pytest.mark.parametrize("text,rule", [
+    ("**Days since last update:** 3\n", "day-count"),
+    ("## CRAN checks read 2099-01-01\n- All clear.\n", "stale-date"),
+    ("## CRAN checks 2026-12-01 and 2026-12-02\nFine.\n", "ambiguous-date"),
+])
+def test_emphasized_day_count_and_bad_heading_dates(pkg, capsys, text, rule):
+    code, env = audit(pkg, capsys, text)
+    assert code == 1 and rule in {f["rule"] for f in env["findings"]}
