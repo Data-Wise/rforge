@@ -87,10 +87,12 @@ slow. If `revdepcheck` is not installed it reports 🟡 plus an install hint.
 /rforge:r:revdep
 ```
 
-**Output / status:** `🟢 none broken` / `🟡 new problems` / `🔴 broken downstream`, with
-`revdep.broken` and `revdep.new_problems` counts; broken packages point you at
+**Output / status:** `🟢 none broken` / `🔴 broken downstream`, with the `revdep.broken` count;
+broken packages point you at
 `revdep/problems.md`. The `revdep.failures` list identifies packages whose checks
 could not finish. Broken packages and execution errors prevent a `ready` verdict.
+`revdep.new_problems` is always empty for now, so the `🟡 new problems` status does not occur; the
+engine does not measure new problems yet (#242).
 
 ## `r:goodpractice` — advisory best-practice bundle
 

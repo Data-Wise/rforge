@@ -144,6 +144,9 @@ _EMOJI_PROGRESS_RE = re.compile(
     r"^[ \t]*📊[ \t]*(?:PROGRESS[ \t]*:?[ \t]*)?(?:\r?\n[ \t]*)?(\d{1,3})[ \t]*%",
     re.MULTILINE | re.IGNORECASE,
 )
+_PROGRESS_METRIC_RE = re.compile(
+    r"[ \t]*(?:of[ \t]+)?(?:code[ \t]+)?(?:coverage|tests?|passing|passed|lines?)\b", re.IGNORECASE
+)
 _PHASE_RE = re.compile(r"Phase\s+([^\n:]+):", re.IGNORECASE)
 _COMPLETED_RE = re.compile(
     r"✅ JUST COMPLETED[^\n]*\n([\s\S]*?)(?=\n[─━═]|\n\n📋|\n\n🎯|$)"
@@ -259,8 +262,15 @@ def parse_status_file(content: str) -> StatusFileSummary:
     if summary.current_focus is None and (m := _FOCUS_RE.search(content)):
         summary.current_focus = m.group(1).strip()
 
-    if not in_frontmatter and (m := _EMOJI_PROGRESS_RE.search(content)):
-        summary.progress = int(m.group(1))
+    if not in_frontmatter:
+        for m in _EMOJI_PROGRESS_RE.finditer(content):
+            # First explicit declaration wins, but a percent followed by a metric word
+            # ("📊 98% coverage") or outside 0 to 100 is not a progress declaration.
+            value = int(m.group(1))
+            rest = content[m.end():].split("\n", 1)[0]
+            if value <= 100 and not _PROGRESS_METRIC_RE.match(rest):
+                summary.progress = value
+                break
 
     # Frontmatter files take `phase:` only from the block. Their prose is a
     # running history, so the first `Phase X:` in it is an old note (rforge's

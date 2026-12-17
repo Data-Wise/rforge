@@ -27,7 +27,7 @@ Runs the in-plugin status module to summarize:
 
 For a package with a `.STATUS` file, missing progress appears as `--` in text and
 `null` in JSON. Set `progress: 42` in the opening key-value block or use
-`📊 42%` in the emoji format. Percentages in release notes do not count.
+`📊 42%` in the emoji format. Percentages in release notes do not count, nor does a `📊` percentage followed by a metric word (`98% coverage`) or above 100.
 
 ## Usage
 

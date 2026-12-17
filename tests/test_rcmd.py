@@ -437,11 +437,13 @@ def test_normalize_revdep_broken_is_error():
     assert env["status"] == "error" and env["revdep"]["broken"] == ["pkgA"]
 
 def test_normalize_revdep_clean_is_ok():
-    env = rcmd.normalize("revdep", {"broken": [], "new_problems": []}, 0, None)
+    env = rcmd.normalize("revdep", {"broken": [], "failures": [], "new_problems": []}, 0, None)
     assert env["status"] == "ok"
 
 def test_normalize_revdep_new_problems_is_warn():
-    env = rcmd.normalize("revdep", {"broken": [], "new_problems": ["pkgB"]}, 0, None)
+    # Fixture uses the full shape the R snippet emits (all three keys), see
+    # test_partial_revdep_result_is_never_a_pass for why a partial result is not enough.
+    env = rcmd.normalize("revdep", {"broken": [], "failures": [], "new_problems": ["pkgB"]}, 0, None)
     assert env["status"] == "warn"
 
 
@@ -1584,3 +1586,26 @@ def test_check_requires_status_for_each_expected_pass(tmp_path, monkeypatch, sta
     monkeypatch.setattr(rcmd, "_invoke_r", lambda s: (json.dumps(raw), 0))
     env = rcmd.run("check", str(tmp_path), incoming=incoming)
     assert env["status"] == "error" and env["incomplete"]
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        {"broken": []},
+        {"broken": [], "failures": None, "new_problems": []},
+        {"broken": [], "failures": [], "new_problems": None},
+        {"broken": [], "failures": "pkgB", "new_problems": []},
+        {"broken": [], "failures": [], "new_problems": "pkgC"},
+    ],
+)
+def test_partial_revdep_result_is_never_a_pass(raw):
+    """A missing, null or malformed failures/new_problems is incomplete evidence, not an empty result."""
+    assert rcmd.normalize("revdep", raw, 0, None)["status"] == "error"
+
+
+def test_complete_revdep_result_still_passes_and_warns():
+    ok = {"broken": [], "failures": [], "new_problems": []}
+    assert rcmd.normalize("revdep", ok, 0, None)["status"] == "ok"
+    warn = {"broken": [], "failures": [], "new_problems": ["pkgN"]}
+    assert rcmd.normalize("revdep", warn, 0, None)["status"] == "warn"
+

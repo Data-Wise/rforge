@@ -263,9 +263,14 @@ def _status_for(kind: str, raw: dict, exit_code: int) -> str:
                                 and _is_mac_url(raw.get("url"))) else "error"
     if kind == "revdep":
         # Missing output (including console fallback) is not an empty result.
-        if exit_code != 0 or raw.get("broken") != [] or raw.get("failures"):
+        if exit_code != 0 or raw.get("broken") != []:
             return "error"
-        return "warn" if raw.get("new_problems") else "ok"
+        # A partial result is not an empty result: failures and new_problems must both
+        # be present lists, or the evidence is incomplete.
+        failures, new_problems = raw.get("failures"), raw.get("new_problems")
+        if not isinstance(failures, list) or not isinstance(new_problems, list) or failures:
+            return "error"
+        return "warn" if new_problems else "ok"
     if kind == "goodpractice":
         return "warn" if raw.get("checks") else "ok"
     if kind == "s7runtime":

@@ -222,6 +222,16 @@ def test_parse_status_file_empty_returns_default_summary():
         ("Random progress: 10%, 75%, then 33% later", None),
         ("🎯 CURRENT STATUS\nCoverage 100%\n\n📊 PROGRESS\n30%\n📊 95%", 30),
         ("📊 42%\n\n✅ JUST COMPLETED\nCoverage 100%", 42),
+        # a metric after the percent is not a progress declaration
+        ("📊 98% coverage", None),
+        ("🎯 CURRENT STATUS\nworking\n\n✅ JUST COMPLETED\n📊 98% coverage\n", None),
+        ("📊 98% coverage\n📊 PROGRESS: 40%", 40),
+        # out-of-range values are not a declaration either
+        ("📊 PROGRESS: 120%", None),
+        ("📊 PROGRESS: 120%\n📊 PROGRESS: 40%", 40),
+        ("📊 PROGRESS: 100%", 100),
+        # CRLF files
+        ("📊 PROGRESS: 40%\r\n", 40),
     ],
 )
 def test_progress_uses_only_current_declaration(content, expected):

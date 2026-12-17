@@ -12,7 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - `/rforge:r:cran-prep` distinguishes skipped and incomplete reverse-dependency checks in `cran-comments.md`. It lists broken packages without claiming that maintainers were notified (#165).
-- `/rforge:status` reads explicit progress from `.STATUS` files. Historical percentages and coverage figures no longer inflate package progress.
+- `/rforge:status` reads explicit progress from `.STATUS` files. Historical percentages and coverage figures no longer inflate package progress. A `📊` percentage followed by a metric word (`98% coverage`) or above 100 is not a progress declaration; the first valid one wins.
+- `r:revdep` treats a result with a missing, null or malformed `failures` or `new_problems` as incomplete (`error`), not as an empty result. `revdep.new_problems` is always empty today, so the docs no longer promise a `🟡 new problems` status (#242).
 
 ## [2.30.0] - 2026-12-16
 

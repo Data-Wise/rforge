@@ -1518,7 +1518,7 @@ Reverse-dependency check against CRAN downstream packages via `revdepcheck`.
 **Executes:**
 
 - Runs `revdepcheck::revdep_check()` — a hard CRAN obligation for API-changing updates
-- Reports broken downstream packages, new problems and incomplete checks separately
+- Reports broken downstream packages and incomplete checks separately. `revdep.new_problems` is currently always empty because the engine does not measure new problems yet (#242), so a result is never `🟡 new problems` today
 - `revdepcheck` is optional — if missing, reports 🟡 with install hint
 - Note: can be slow (builds downstream packages)
 
