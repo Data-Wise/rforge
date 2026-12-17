@@ -1151,6 +1151,10 @@ def _prepare_source(path, pkg, root, source, no_revdep, goodpractice,
     logs = []
     # Measure an unmodified archive before other engines create build products.
     tagged_tests = _crantests.run(path) if source and not no_cran_tests else None
+    if tagged_tests is not None:
+        # Record it now: an early lint or check failure must not drop the measurement.
+        stages.append(tagged_tests)
+        messages.extend(f"[cran-tests] {msg}" for msg in tagged_tests["messages"])
 
     def stage(kind, *, label=None, **kw):
         env = run(kind, path, **kw)
@@ -1264,8 +1268,9 @@ def _prepare_source(path, pkg, root, source, no_revdep, goodpractice,
     else:
         env = tagged_tests or _crantests.run(path)
     tests = env
-    stages.append(env)
-    messages.extend(f"[cran-tests] {msg}" for msg in env["messages"])
+    if env is not tagged_tests:  # a tagged measurement was recorded up front
+        stages.append(env)
+        messages.extend(f"[cran-tests] {msg}" for msg in env["messages"])
 
     # Submission holds (opt-in, network): CRAN's pending-upload, settle-time,
     # spacing and version rules. Advisory like the rows above: never a blocker.

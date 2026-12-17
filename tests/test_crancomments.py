@@ -285,3 +285,44 @@ def test_check_tag_reports_the_real_path(pkg, capsys):
     (pkg / "cran-comments.md").write_text("Source commit: x\n")
     rcmd.main(["--kind", "cran-prep", "--path", str(pkg), "--check", "--tag", "v0.1.2"])
     assert json.loads(capsys.readouterr().out)["path"] == str(pkg.resolve())
+
+
+@pytest.mark.parametrize("text", [
+    "Not run:\n- CRAN checks passed.\n",
+    "Not run:\n- Windows OK\n",
+    "Not run: r-devel-windows-x86_64 still shows ERROR.\n",
+])
+def test_every_non_platform_not_run_entry_is_a_claim(pkg, capsys, text):
+    code, env = audit(pkg, capsys, text)
+    assert code == 1 and env["manual_claims"] == 1
+    assert "undated" in {f["rule"] for f in env["findings"]}
+    assert "r-devel-windows-x86_64" not in env["not_run"]
+
+
+def test_unrelated_date_cannot_hide_a_future_read_date(pkg, capsys):
+    code, env = audit(pkg, capsys, "CRAN checks read 2099-01-01 for the 2026-12-01 release: "
+                      "r-release-windows-x86_64 0.1.1 ERROR.\n")
+    assert code == 1 and "stale-date" in {f["rule"] for f in env["findings"]}
+
+
+def test_several_unlabeled_dates_are_ambiguous(pkg, capsys):
+    code, env = audit(pkg, capsys, "CRAN checks for 2026-12-01 and 2026-12-02: "
+                      "r-release-windows-x86_64 0.1.1 ERROR.\n")
+    assert code == 1 and "ambiguous-date" in {f["rule"] for f in env["findings"]}
+
+
+@pytest.mark.parametrize("failing", ["lint", "check"])
+def test_early_failure_keeps_tagged_test_evidence(pkg, monkeypatch, failing):
+    tag_package(pkg)
+    measured = {"kind": "cran-tests", "status": "warn", "outcome": "measured",
+                "messages": ["1 file all-skipped"], "findings": [], "counts": {}}
+    monkeypatch.setattr(rcmd._crantests, "run", lambda path: measured)
+
+    def engine(kind, path, **kw):
+        status = "error" if kind == failing else "ok"
+        return {"status": status, "kind": kind, "check": {}, "revdep": {"broken": []}}
+
+    monkeypatch.setattr(rcmd, "run", engine)
+    env = rcmd._run_cran_prep(str(pkg), tag="v0.1.2")
+    assert env["status"] == "blocked" and measured in env["stages"]
+    assert "[cran-tests] 1 file all-skipped" in env["messages"]

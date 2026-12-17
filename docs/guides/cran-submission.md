@@ -320,8 +320,8 @@ Not run:
 - r-devel-windows-x86_64
 ```
 
-The audit flags feasibility day counts, missing or stale read dates (before the
-newest check log, or in the future), a file older than
+The audit flags feasibility day counts, missing, stale or ambiguous read dates (before
+the newest check log, in the future, or several unlabeled dates in one statement), a file older than
 the newest check log and a source commit that does not match `--tag`. It maps
 declared gaps to `not_run` flavor names. A `Not run:` bullet counts as a gap only
 when it holds platform names and versions alone; any other bullet is checked as

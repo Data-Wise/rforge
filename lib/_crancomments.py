@@ -125,16 +125,30 @@ _NUMBERS = "zero one two three four five six seven eight nine ten eleven twelve"
 _MAC = {"monterey": "12", "ventura": "13", "sonoma": "14", "sequoia": "15", "tahoe": "26"}
 
 
+_READ_DATE = re.compile(r"\b(?:read|as of|checked|retrieved|accessed)(?:\s+on)?\s+(\d{4}-\d{2}-\d{2})\b", re.I)
+
+
+def _date_state(text, floor=None):
+    """ok | missing | stale | ambiguous for the read date of one statement."""
+    found = _DATE.findall(text)
+    if not found:
+        return "missing"
+    if len(found) > 1:
+        labeled = set(_READ_DATE.findall(text))
+        if len(labeled) != 1:
+            return "ambiguous"
+        found = list(labeled)
+    try:
+        when = date.fromisoformat(found[0])
+    except ValueError:
+        return "stale"
+    if when > datetime.now(timezone.utc).date() or (floor is not None and when < floor):
+        return "stale"
+    return "ok"
+
+
 def _dated(text, floor=None):
-    """True when a read date falls between the newest check log (floor) and today."""
-    for raw in _DATE.findall(text):
-        try:
-            when = date.fromisoformat(raw)
-        except ValueError:
-            continue
-        if when <= datetime.now(timezone.utc).date() and (floor is None or when >= floor):
-            return True
-    return False
+    return _date_state(text, floor) == "ok"
 
 
 def _strip_md(sentence):
@@ -245,12 +259,28 @@ def audit(root, package, *, live=False, logs=(), source=None):
             warn("day-count", "Refresh the feasibility NOTE day count before uploading.")
         heading = re.match(r"^(?:#+\s*)?(?:platforms? )?not run\b\s*(?::\s*(.*)|$)", raw.replace("**", ""), re.I)
         bullet = bool(listing and re.match(r"^[-*+]\s", raw))
-        claims_bullet = bullet and not _platform_only(raw[2:]) and bool(
-            _FLAVOR.search(raw) or _STATUS.search(raw)
-            or (_OS.search(raw) and "row" in raw.lower()))
-        if heading or (bullet and not claims_bullet):
+
+        def review(text_):
+            state = _date_state(_strip_md(text_), floor)
+            if state == "ok" or (state == "missing" and section_dated):
+                pass
+            elif state == "ambiguous":
+                warn("ambiguous-date", "Several dates in one statement; mark the read date "
+                                       "with 'read', 'as of' or 'checked'.")
+            elif state == "stale":
+                warn("stale-date", "The read date predates the newest check log or is in the future.")
+            else:
+                warn("undated", "Add a YYYY-MM-DD read date to the CRAN claim.")
+            result["manual_claims"] += 1
+            note("manual-claim", "Compare this CRAN statement with the CRAN check page yourself; "
+                                 "the audit does not read prose claims.")
+
+        if heading or bullet:
             listing = True
             items = (heading[1] or "") if heading else raw[2:]
+            if items.strip() and not _platform_only(items):
+                review(items)  # not a platform declaration: audit it as a claim
+                continue
             if live and flavors:
                 for item in re.split(r"[,;]|\s+and\s+", items, flags=re.I):
                     if not item.strip():
@@ -260,21 +290,12 @@ def audit(root, package, *, live=False, logs=(), source=None):
                         warn("unknown-platform", f"No current flavor matched {item.strip()}.")
                     uncovered.update(hits)
             continue
-        listing = claims_bullet  # an assertion bullet is a claim, but the list continues
+        listing = False
         for claim in re.split(r"(?<=[.!?])\s+", raw):
             norm = _normalize(claim)
             counted = in_section and _OS.search(norm) and "row" in norm.lower()
             row_count = "row" in norm.lower() and _OS.search(norm) and _ROW_COUNT.search(norm)
-            if not (_FLAVOR.search(norm) or _PAGE.search(norm) or counted or row_count):
-                continue
-            plain = _strip_md(claim)
-            if not _dated(plain, floor) and not (section_dated and not _DATE.search(plain)):
-                if _DATE.search(plain):
-                    warn("stale-date", "The read date predates the newest check log or is in the future.")
-                else:
-                    warn("undated", "Add a YYYY-MM-DD read date to the CRAN claim.")
-            result["manual_claims"] += 1
-            note("manual-claim", "Compare this CRAN statement with the CRAN check page yourself; "
-                                 "the audit does not read prose claims.")
+            if _FLAVOR.search(norm) or _PAGE.search(norm) or counted or row_count:
+                review(claim)
     result["not_run"] = sorted(uncovered)
     return result
