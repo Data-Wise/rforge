@@ -1347,7 +1347,7 @@ def main(argv: list[str] | None = None) -> int:
                          "(e.g. linux,windows,macos-arm64,atlas); overrides preset")
     ap.add_argument("--preset", default=None,
                     help="rhub: named platform preset "
-                         "(cran-submission|cran-submission-strict|sanitizers|all-vm)")
+                         "(cran-submission|cran-submission-strict|sanitizers|all-vm|numerics)")
     ap.add_argument("--rc-mode", action="store_true", dest="rc_mode",
                     help="rhub: use RC shared runners via rc_submit() "
                          "instead of your own GitHub account")

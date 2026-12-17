@@ -185,19 +185,35 @@ git remote and opened in your browser. Missing `rhub` → 🟡 + hint.
 |------|------|---------|--------|
 | `package` | string | current dir | Package path to submit |
 | `--platforms` | string | — | Comma-separated list (e.g. `linux,windows,macos-arm64,atlas`); overrides preset |
-| `--preset` | string | `cran-submission` | `cran-submission` / `cran-submission-strict` / `sanitizers` / `all-vm` |
+| `--preset` | string | `cran-submission` | `cran-submission` / `cran-submission-strict` / `sanitizers` / `all-vm` / `numerics` |
 | `--rc-mode` | flag | off | Use RC shared runners via `rc_submit()` instead of your own GitHub account |
 
 ```bash
 /rforge:r:rhub                                    # cran-submission preset (linux, windows, macos-arm64, atlas)
 /rforge:r:rhub --preset cran-submission-strict    # adds clang-asan [unstable]
+/rforge:r:rhub --preset numerics                  # linux, atlas, nold, mkl
 /rforge:r:rhub --platforms linux,windows,macos-arm64
 /rforge:r:rhub --rc-mode                          # RC shared runners
 ```
 
+**When to use `numerics`:** when a package's results depend on floating-point arithmetic
+and you want to see them on the platforms CRAN uses for additional checks: `linux` is the
+reference run, `atlas` an alternate BLAS, `nold` R built without long double and `mkl`
+Intel MKL. R-hub's own platform descriptions come back `NA`, so these meanings come from
+the platform names and CRAN's additional-check names. It is not part of the submission
+presets because `nold` and `mkl` add run time and queue cost.
+
+!!! warning "Four passes are not evidence of BLAS independence"
+    A green `numerics` run shows no crash and no check failure on those platforms. It does
+    not show a result is BLAS- or long-double-independent; that is the package's own tests'
+    job. The command adds an advisory (`rhub_mkl_weak_evidence`) whenever `mkl` runs, because
+    the platform protocol in the medfit numerical ADR (N-8) is still proposed. `--rc-mode`
+    takes no platform list, so combined with `--preset` or `--platforms` it adds
+    `rhub_rc_mode_ignores_platforms` and the chosen platforms do not run.
+
 **Pre-flight (before dispatch):** missing rhub.yaml or a broken platform (e.g. `macos`,
 retired Dec 2025) → hard-stop; missing `pak-version: stable` or a broken default-config
-platform → advisory (dispatch continues, finding surfaced).
+platform, an `mkl` platform, or `--rc-mode` with a chosen platform list → advisory (dispatch continues, finding surfaced).
 
 **Output / status:** `🚀 dispatched` plus `run_url` (the Actions tab) and any advisory
 `findings`.

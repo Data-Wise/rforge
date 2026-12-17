@@ -12,7 +12,7 @@ arguments:
     required: false
     type: string
   - name: preset
-    description: Named platform preset (cran-submission | cran-submission-strict | sanitizers | all-vm)
+    description: Named platform preset (cran-submission | cran-submission-strict | sanitizers | all-vm | numerics)
     required: false
     type: string
   - name: rc-mode
@@ -59,6 +59,9 @@ python3 -m lib.rcmd --kind rhub --path "<path>"
 # Named preset
 python3 -m lib.rcmd --kind rhub --path "<path>" --preset cran-submission-strict
 
+# Arithmetic platforms: reference run, alternate BLAS, no long double, MKL
+python3 -m lib.rcmd --kind rhub --path "<path>" --preset numerics
+
 # Explicit platforms
 python3 -m lib.rcmd --kind rhub --path "<path>" --platforms linux,windows,macos-arm64
 
@@ -74,8 +77,17 @@ python3 -m lib.rcmd --kind rhub --path "<path>" --rc-mode
 | `cran-submission-strict` | + clang-asan `[unstable]` |
 | `sanitizers` | clang-asan `[unstable]`, atlas |
 | `all-vm` | linux, windows, macos-arm64 |
+| `numerics` | linux, atlas, nold, mkl |
 
 `clang-asan` is opt-in only (intermittent ASAN linker failures, rhub #645).
+
+`numerics` runs the arithmetic platforms: `linux` is the reference run, `atlas` an
+alternate BLAS, `nold` R built without long double (CRAN's noLD check) and `mkl`
+Intel MKL. R-hub's own platform descriptions come back `NA`, so these meanings
+come from the platform names and CRAN's additional-check names. It is not in the
+submission presets: `nold` and `mkl` add run time and queue cost. Four passes show
+no crash or check failure on those platforms; they do not show a result is
+BLAS- or long-double-independent, which is the package's own tests' job.
 
 !!! tip "`linux` is the slowest platform — reserve the full preset for pre-submission"
     The `linux` platform builds R-devel from source inside a Docker container
@@ -99,7 +111,14 @@ python3 -m lib.rcmd --kind rhub --path "<path>" --rc-mode
 4. **Default config field contains broken platform** → advisory (`rhub_yaml_default_broken_platform`).
    Dispatch continues; suggests updating rhub.yaml `config.default` field.
 
-Only `error`-severity findings (1–2) block dispatch; advisories (3–4) never
+5. **An `mkl` platform runs** (`--preset numerics` or `--platforms ...,mkl`, not
+   `--rc-mode`) → advisory (`rhub_mkl_weak_evidence`): mkl evidence is weak until
+   the medfit numerical ADR's platform protocol (N-8, proposed) is settled.
+6. **`--rc-mode` with `--preset` or `--platforms`** → advisory
+   (`rhub_rc_mode_ignores_platforms`): `rc_submit()` takes no platform list, so the
+   chosen platforms did not run. Bare `--rc-mode` adds nothing.
+
+Only `error`-severity findings (1–2) block dispatch; advisories (3–6) never
 short-circuit it — they ride along in the returned envelope's `findings`.
 
 ## Output Format

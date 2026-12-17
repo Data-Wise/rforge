@@ -33,6 +33,12 @@ _RHUB_PRESETS = {
     "cran-submission-strict": ["linux", "windows", "macos-arm64", "atlas", "clang-asan"],
     "sanitizers":             ["clang-asan", "atlas"],
     "all-vm":                 ["linux", "windows", "macos-arm64"],
+    # Arithmetic platforms: `linux` is the reference run; `atlas` is an alternate
+    # BLAS; `nold` is R built without long double (CRAN's noLD check); `mkl` is
+    # Intel MKL. Meanings come from the platform names and CRAN's additional-check
+    # names: rhub::rhub_platforms() returns NA descriptions. Not in the submission
+    # presets (run time and queue cost).
+    "numerics":               ["linux", "atlas", "nold", "mkl"],
 }
 
 # Authoritative R-hub v2 platform tokens — the full `rhub::rhub_platforms()$name`
@@ -53,6 +59,17 @@ ALLOWED_RHUB_PLATFORMS = frozenset({
     # special flavours
     "c23", "donttest", "nosuggests", "lto", "mkl", "nold", "noremap", "vnu",
 })
+
+
+_MKL_ADVISORY = {
+    "code": "rhub_mkl_weak_evidence",
+    "severity": "advisory",
+    "message": (
+        "mkl evidence is weak until the platform protocol in the medfit "
+        "numerical ADR (N-8, proposed) is settled; a green mkl run does not "
+        "certify BLAS-independence."
+    ),
+}
 
 
 def _check_rhub_yaml(pkg_path: str) -> list[dict]:
@@ -202,6 +219,10 @@ def _run_rhub(path: str, pkg: dict, *, platforms: list | None = None,
     from lib.rcmd import (_parse_json, _invoke_r, console_fallback, normalize,
                           INSTALL_HINT, OPTIONAL_ENGINES)
 
+    # Did the caller choose platforms (before the default fills in)? Used by the
+    # rc-mode advisory below.
+    platforms_chosen = preset is not None or bool(platforms)
+
     # Resolve platforms: preset → explicit list → default preset.
     if preset is not None:
         if preset not in _RHUB_PRESETS:
@@ -209,8 +230,8 @@ def _run_rhub(path: str, pkg: dict, *, platforms: list | None = None,
                     "messages": [f"Unknown preset '{preset}'. "
                                  f"Valid presets: {', '.join(_RHUB_PRESETS)}"]}
         platforms = _RHUB_PRESETS[preset]
-    elif platforms is None:
-        # Never pass NULL headlessly — fall back to the default preset.
+    elif not platforms:
+        # Never pass NULL (or an empty vector) headlessly — fall back to the default preset.
         platforms = _RHUB_PRESETS["cran-submission"]
 
     bad = [p for p in platforms if p not in ALLOWED_RHUB_PLATFORMS]
@@ -227,6 +248,25 @@ def _run_rhub(path: str, pkg: dict, *, platforms: list | None = None,
                 "messages": [f["message"] for f in errors],
                 "findings": errors}
     advisories = [f for f in preflight if f.get("severity") == "advisory"]
+
+    # Advisories appended after the pre-flight list is built; neither blocks.
+    # `--rc-mode` submits through rc_submit() with no platforms, so a chosen
+    # platform list is dropped there (and mkl does not run, so no mkl advisory).
+    if rc_mode:
+        if platforms_chosen:
+            advisories.append({
+                "code": "rhub_rc_mode_ignores_platforms",
+                "severity": "advisory",
+                "platforms": list(platforms),
+                "message": (
+                    "--rc-mode submits through rc_submit() on R-hub's shared "
+                    "runners and takes no platform list, so the requested "
+                    f"platforms ({', '.join(platforms)}) did not run. Drop "
+                    "--rc-mode to run them."
+                ),
+            })
+    elif "mkl" in platforms:
+        advisories.append(_MKL_ADVISORY)
 
     # Dispatch through the normal R pipeline.
     snippet = r_snippet("rhub", path, platforms=platforms, rc_mode=rc_mode)
