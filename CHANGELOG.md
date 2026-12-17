@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The test suite no longer leaves its temp trees behind. A new root `pytest.ini` sets `tmp_path_retention_count = 1` and `tmp_path_retention_policy = failed`, so only failed tests keep their folders. One full run used to leave about 126,000 entries (337 MB) under the user's temp folder and pytest kept the last three runs; macOS deletes that folder's contents at boot, before login, so the backlog slowed startup. A run now leaves about 600 entries. The file sits at the repo root so `rootdir`, and with it the pinned A2 node IDs, does not change.
+
 ## [2.29.1] - 2026-12-16
 
 A patch release: two safety fixes in the CRAN tooling and faster, steadier CI.
