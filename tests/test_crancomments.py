@@ -200,3 +200,23 @@ def test_matching_list_item_is_clean(pkg, capsys):
     code, env = audit(pkg, capsys, "## CRAN checks read 2026-12-03\n"
                       "- r-release-windows-x86_64 0.1.1 ERROR.\n")
     assert code == 0 and not env["findings"] and env["claims_reviewed"] == 1
+
+
+@pytest.mark.parametrize("text,rules", [
+    ("As of 2026-12-03, four Windows and two Linux rows at 0.1.1.", {"unverified-claim"}),
+    ("Not run:\n- macOS Ventura\n\n- CRAN checks read 2026-12-03: r-release-windows-x86_64 0.1.2 OK.",
+     {"version-mismatch"}),
+])
+def test_round6_candidates_reach_comparison(pkg, capsys, text, rules):
+    code, env = audit(pkg, capsys, text + "\n")
+    assert code == 1 and env["claims_reviewed"] == 1
+    assert rules <= {f["rule"] for f in env["findings"]}
+    assert "r-release-windows-x86_64" not in env["not_run"]
+
+
+def test_emphasized_read_date_is_a_date(pkg, capsys):
+    code, env = audit(pkg, capsys, "As of _2026-12-03_, four Windows and Linux rows at 0.1.1.\n")
+    assert code == 0 and not env["findings"]
+    code, env = audit(pkg, capsys, "## CRAN checks read _2026-12-03_\n"
+                      "- r-release-windows-x86_64 0.1.1 ERROR.\n")
+    assert code == 0 and not env["findings"]

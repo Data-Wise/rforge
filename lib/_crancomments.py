@@ -123,12 +123,18 @@ _COUNT_CLAIM = re.compile(
     + _VER + _STAT + r"\s*\.?$", re.I)
 
 
-def _normalize(sentence):
-    """Drop Markdown emphasis, heading marks and read dates; keep underscores inside words."""
+def _strip_md(sentence):
+    """Drop heading marks, one list marker and Markdown emphasis; keep underscores inside words."""
     text = re.sub(r"^[-+*]\s+", "", sentence.lstrip("# ").strip())
-    text = re.sub(r"(?<!\w)_+|_+(?!\w)|\*+", "", text)
-    text = _DATE.sub("", text.strip())
-    return re.sub(r"\s+", " ", text).strip()
+    return re.sub(r"(?<!\w)_+|_+(?!\w)|\*+", "", text).strip()
+
+
+def _normalize(sentence):
+    """Drop Markdown emphasis, heading marks and read dates."""
+    return re.sub(r"\s+", " ", _DATE.sub("", _strip_md(sentence))).strip()
+
+
+_ROW_COUNT = re.compile(r"\b(?:\d{1,4}|" + "|".join(_NUMBERS) + r")\s+(?:windows|linux|macos)\b", re.I)
 
 
 def _compare(sentence, rows, warn):
@@ -224,14 +230,15 @@ def audit(root, package, *, live=False, logs=(), source=None):
             continue
         if raw.startswith("#"):
             in_section = bool(_PAGE.search(raw))
-            section_dated = in_section and _dated(raw)
+            section_dated = in_section and _dated(_strip_md(raw))
             if _PAGE.search(raw) and not _FLAVOR.search(raw) and not _VERSION.search(_DATE.sub("", raw)) and not _STATUS.search(raw):
                 listing = False
                 continue
         if _DAY.search(raw):
             warn("day-count", "Refresh the feasibility NOTE day count before uploading.")
         heading = re.match(r"^(?:#+\s*)?(?:platforms? )?not run\b\s*:?\s*(.*)", raw.replace("**", ""), re.I)
-        if heading or (listing and re.match(r"^[-*+]\s", raw)):
+        asserts = bool(_VERSION.search(_DATE.sub("", raw)) or _STATUS.search(raw))
+        if heading or (listing and re.match(r"^[-*+]\s", raw) and not asserts):
             listing = True
             items = heading[1] if heading else raw[2:]
             if live and flavors:
@@ -247,10 +254,12 @@ def audit(root, package, *, live=False, logs=(), source=None):
         for claim in re.split(r"(?<=[.!?])\s+", raw):
             norm = _normalize(claim)
             counted = in_section and _OS.search(norm) and "row" in norm.lower()
-            if not (_FLAVOR.search(norm) or _PAGE.search(norm) or counted
+            row_count = "row" in norm.lower() and _ROW_COUNT.search(norm)
+            if not (_FLAVOR.search(norm) or _PAGE.search(norm) or counted or row_count
                     or _COUNT_CLAIM.match(norm)):
                 continue
-            if not _dated(claim) and not (section_dated and not _DATE.search(claim)):
+            plain = _strip_md(claim)
+            if not _dated(plain) and not (section_dated and not _DATE.search(plain)):
                 warn("undated", "Add a YYYY-MM-DD read date to the CRAN claim.")
             if live and rows:
                 result["claims_reviewed"] += 1
