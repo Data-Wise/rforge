@@ -84,8 +84,8 @@ one of three verdicts:
 
 | Verdict | Meaning |
 |---------|---------|
-| `ready` | All stages clean — proceed to submission |
-| `warn` | Passed but has real NOTEs or new revdep problems — review before submitting |
+| `ready` | No blockers recorded. Review skipped or incomplete checks before submission |
+| `warn` | Review real NOTEs, broken packages or incomplete reverse-dependency checks |
 | `blocked` | At least one stage errored — fix and re-run |
 
 ```text
@@ -143,7 +143,7 @@ cran-comments.md written → review before submitting
 ### 2c. Optional flags
 
 ```text
-/rforge:r:cran-prep --no-revdep         # skip revdep (first submission, no dependents)
+/rforge:r:cran-prep --no-revdep         # records that the check was not run
 /rforge:r:cran-prep --goodpractice      # add advisory goodpractice checks
 /rforge:r:cran-prep --multi-platform    # dispatch win-builder + R-hub async
 /rforge:r:cran-prep --incoming          # add the opt-in CRAN-incoming check pass

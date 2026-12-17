@@ -307,17 +307,19 @@ def r_snippet(kind: str, path: str, *, as_cran: bool = False, preview: bool = Fa
             f'as.list(res$file[res$changed %in% TRUE])), auto_unbox=TRUE, null="list"))')
     if kind == "revdep":
         # NOTE: num_workers=4 is a fixed default (no CLI flag yet — add one to
-        # main() if CI core counts become a problem). new_problems and failures
-        # are hardcoded empty pending Task 9 live verification of revdepcheck's
-        # revdep_summary accessors; only `broken` is extracted today. The
-        # envelope keys stay stable so the renderer/orchestrator don't change.
-        return _guard("revdepcheck",
-            f'revdepcheck::revdep_check({p}, num_workers=4, quiet=TRUE); '
-            f'br <- tryCatch(revdepcheck::revdep_summary({p}), error=function(e) list()); '
-            f'broken <- tryCatch(names(Filter(function(x) isTRUE(x$status=="-"), br)), '
-            f'error=function(e) character()); '
-            f'cat(jsonlite::toJSON(list(broken=broken, new_problems=character(), '
-            f'failures=character()), auto_unbox=TRUE, null="list"))')
+        # main() if CI core counts become a problem). Let summary errors reach
+        # the caller. As in revdep_report_cran, only + and - are comparisons.
+        return _guard(
+            "revdepcheck",
+            f"revdepcheck::revdep_check({p}, num_workers=4, quiet=TRUE); "
+            f"br <- revdepcheck::revdep_summary({p}); "
+            "stopifnot(is.list(br)); "
+            "pkgs <- vapply(br, function(x) x$package, character(1), USE.NAMES=FALSE); "
+            'status <- vapply(br, function(x) if (is.null(x$status)) "" else x$status, '
+            "character(1), USE.NAMES=FALSE); "
+            'cat(jsonlite::toJSON(list(broken=pkgs[status %in% "-"], new_problems=character(), '
+            'failures=pkgs[!status %in% c("+", "-")]), auto_unbox=TRUE, null="list"))',
+        )
     if kind == "goodpractice":
         # NOTE: failed_checks accessor verified against live R in Task 9;
         # tryCatch guards against API changes across goodpractice versions.

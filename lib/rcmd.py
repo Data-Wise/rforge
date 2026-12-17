@@ -262,9 +262,19 @@ def _status_for(kind: str, raw: dict, exit_code: int) -> str:
         return "dispatched" if (exit_code == 0 and raw.get("submitted") is True
                                 and _is_mac_url(raw.get("url"))) else "error"
     if kind == "revdep":
-        if raw.get("broken"):
+        # Missing output (including console fallback) is not an empty result.
+        if exit_code != 0 or raw.get("broken") != []:
             return "error"
-        return "warn" if raw.get("new_problems") else "ok"
+        # A partial result is not an empty result: failures and new_problems must both
+        # be present lists, or the evidence is incomplete.
+        failures, new_problems = raw.get("failures"), raw.get("new_problems")
+        if not isinstance(failures, list) or failures:
+            return "error"
+        # Every entry is a package name: a null, blank or non-string entry is malformed evidence.
+        if (not isinstance(new_problems, list)
+                or not all(isinstance(x, str) and _R_PKG_NAME_RE.fullmatch(x) for x in new_problems)):
+            return "error"
+        return "warn" if new_problems else "ok"
     if kind == "goodpractice":
         return "warn" if raw.get("checks") else "ok"
     if kind == "s7runtime":
@@ -1031,8 +1041,9 @@ def render_cran_comments(package: str, version: str,
     """Generate cran-comments.md body from check and revdep envelopes.
 
     Produces the two standard CRAN submission sections: R CMD check results
-    (with NOTE classification tags) and reverse dependencies. Pass
-    revdep_env=None when no revdep check was run (package has no dependents).
+    (with NOTE classification tags) and reverse dependencies.
+    revdep_env=None means the check was skipped. Report only observed
+    results. A missing result cannot establish a pass or a notification.
     """
     chk = check_env.get("check", {})
     ne, nw = len(chk.get("errors", [])), len(chk.get("warnings", []))
@@ -1049,16 +1060,35 @@ def render_cran_comments(package: str, version: str,
             lines.append(f"* [{tag}] {first_line}{reason}")
         lines.append("")
     lines += ["## Reverse dependencies", ""]
-    rv = (revdep_env or {}).get("revdep", {})
-    broken = rv.get("broken", [])
-    if not revdep_env:
-        lines.append("There are currently no downstream dependencies for this package.")
-    elif broken:
-        lines.append(f"Broke {len(broken)} package(s): {', '.join(broken)} — "
-                     "maintainers notified.")
+    if revdep_env is None:
+        lines.append("Reverse-dependency checks were not run.")
     else:
-        lines.append("All reverse dependencies passed (see revdep/cran.md).")
+        rv = revdep_env.get("revdep") or {}
+        broken = rv.get("broken")
+        if (
+            isinstance(broken, list)
+            and broken
+            and all(isinstance(x, str) for x in broken)
+        ):
+            lines.append("Broken reverse dependencies: " + ", ".join(broken) + ".")
+            if rv.get("failures"):
+                lines.append("Some reverse-dependency checks were incomplete.")
+        elif (
+            revdep_env.get("status") == "ok"
+            and broken == []
+            and rv.get("new_problems") == []
+            and rv.get("failures") == []
+            and not revdep_env.get("engine_missing")
+        ):
+            lines.append("No broken reverse dependencies were reported.")
+        else:
+            lines.append("Reverse-dependency check incomplete. Review the check log.")
     return "\n".join(lines) + "\n"
+
+
+# R package names: ASCII letters, digits and dots, starting with a letter, not ending in a dot,
+# at least two characters. Used to validate evidence entries before they count as package names.
+_R_PKG_NAME_RE = re.compile(r"[A-Za-z][A-Za-z0-9.]*[A-Za-z0-9]")
 
 
 # Surfaced when a strict (noSuggests / suggests-only / incoming) flavor errors.
@@ -1199,7 +1229,10 @@ def _run_cran_prep(path: str = ".", *, no_revdep: bool = False,
     if not no_revdep:
         revdep_env = stage("revdep")
         if revdep_env["status"] == "error":
-            blockers.append("reverse dependencies broken")
+            if revdep_env.get("revdep", {}).get("broken"):
+                blockers.append("reverse dependencies broken")
+            else:
+                blockers.append("reverse-dependency check incomplete")
 
     # goodpractice (opt-in, advisory — never blocks)
     if goodpractice:

@@ -39,6 +39,11 @@ modules (pure Python, no R) for the facts and add Claude's synthesis on top. For
 `detect` classifies the layout. Two or more packages is an *ecosystem*; a `kind: hybrid` declaration in
 `.rforge.yaml` opts a mixed layout in. `status` is the dashboard you open at the start of a day.
 
+To report progress, put `progress: 42` in the opening key-value block of a package's
+`.STATUS`. In the emoji format, use `📊 42%` or put `42%` on the line after `📊 PROGRESS`.
+If the file omits progress, the dashboard shows `--` (JSON `null`). Percentages in
+coverage reports and past releases do not set current progress.
+
 ## 2. Look: quick, analyze, thorough
 
 `quick` runs only the fast modules and is the default when you just want to know nothing is on fire. `analyze` picks its

@@ -213,11 +213,55 @@ def test_parse_status_file_empty_returns_default_summary():
     assert summary.last_updated is None
 
 
-def test_status_file_max_progress():
-    """When multiple `\\d+%` appear, the parser keeps the largest."""
-    content = "Random progress: 10%, 75%, then 33% later"
-    summary = parse_status_file(content)
-    assert summary.progress == 75
+@pytest.mark.parametrize(
+    ("content", "expected"),
+    [
+        ("project: rforge\nstatus: Active\n\n# History\nPrevious release 100%", None),
+        ("status: active\n\n📊 100%", None),
+        ("status: active\nprogress: 0\n\nCoverage 100%", 0),
+        ("Random progress: 10%, 75%, then 33% later", None),
+        ("🎯 CURRENT STATUS\nCoverage 100%\n\n📊 PROGRESS\n30%\n📊 95%", 30),
+        ("📊 42%\n\n✅ JUST COMPLETED\nCoverage 100%", 42),
+        # a metric after the percent is not a progress declaration
+        ("📊 98% coverage", None),
+        ("🎯 CURRENT STATUS\nworking\n\n✅ JUST COMPLETED\n📊 98% coverage\n", None),
+        ("📊 98% coverage\n📊 PROGRESS: 40%", 40),
+        # out-of-range values are not a declaration either
+        ("📊 PROGRESS: 120%", None),
+        ("📊 PROGRESS: 120%\n📊 PROGRESS: 40%", 40),
+        ("📊 PROGRESS: 100%", 100),
+        # CRLF files
+        ("📊 PROGRESS: 40%\r\n", 40),
+        # only a bare percent or a progress suffix is a declaration, not metric prose
+        ("📊 98% unit test coverage\n📊 PROGRESS: 40%", 40),
+        ("📊 98% of the tests passed\n📊 PROGRESS: 40%", 40),
+        ("📊 98% unit test coverage\r\n📊 PROGRESS: 40%\r\n", 40),
+        ("📊 98% of the tests passed", None),
+        ("📊 40% complete", 40),
+        ("📊 PROGRESS: 40% done.", 40),
+        # a bare percent whose sentence wraps onto an indented line is metric prose
+        ("📊 98%\n  of tests passed\n📊 PROGRESS: 40%", 40),
+        ("📊 98%\r\n  of tests passed\r\n📊 PROGRESS: 40%\r\n", 40),
+        ("📊 98%\n\tof tests passed", None),
+        # ...but standalone declarations, PROGRESS headings and indented bullets still count
+        ("📊 98%\n\nnext paragraph", 98),
+        ("📊 98%\n  - detail", 98),
+        ("📊 PROGRESS: 40%\n  details here", 40),
+        ("📊 PROGRESS\n30%\n  more", 30),
+        # a wrap may start with a digit, a symbol or a non-ASCII letter
+        ("📊 98%\n  ± 1% test coverage\n📊 PROGRESS: 40%", 40),
+        ("📊 98%\n  30-day uptime\n📊 PROGRESS: 40%", 40),
+        ("📊 98%\n  éxito en las pruebas\n📊 PROGRESS: 40%", 40),
+        # a completion suffix is an explicit declaration, whatever follows it
+        ("📊 40% complete\n  Next steps:", 40),
+        ("📊 40% done.\n\tTests pending", 40),
+        # structural continuations (numbered list, heading, bullet) are not wrapped prose
+        ("📊 98%\n  1. item", 98),
+        ("📊 98%\n  # heading", 98),
+    ],
+)
+def test_progress_uses_only_current_declaration(content, expected):
+    assert parse_status_file(content).progress == expected
 
 
 # ───────────────────────── calculate_health_score ─────────────────────────

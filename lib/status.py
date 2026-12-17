@@ -140,7 +140,19 @@ class EcosystemStatus:
 _FOCUS_RE = re.compile(
     r"🎯 CURRENT STATUS\n(.+?)(?=\n[─━═]|\n\n📊|\n\n✅|$)", re.DOTALL
 )
-_PROGRESS_RE = re.compile(r"(\d+)%")
+_EMOJI_PROGRESS_RE = re.compile(
+    r"^[ \t]*📊[ \t]*(?:(?P<kw>PROGRESS)[ \t]*:?[ \t]*)?(?:\r?\n[ \t]*)?(?P<n>\d{1,3})[ \t]*%",
+    re.MULTILINE | re.IGNORECASE,
+)
+# After the percent, only an end of line or a short progress suffix may follow. Anything else
+# ("98% coverage", "98% of the tests passed") is metric prose, not a progress declaration.
+_PROGRESS_SUFFIX_RE = re.compile(
+    r"[ \t]*(?P<sfx>complete(?:d)?|done)?[ \t]*\.?[ \t]*\r?$", re.IGNORECASE
+)
+# An indented line is wrapped prose unless it opens with a structural marker: a bullet, a
+# heading, a quote, a checklist box or a numbered item. The first character may be a digit,
+# a symbol or any letter ("30-day uptime", "± 1% coverage", "éxito").
+_WRAPPED_PROSE_RE = re.compile(r"[ \t]+(?![-*•#>\[]|\d+[.)][ \t]|\r?$)\S")
 _PHASE_RE = re.compile(r"Phase\s+([^\n:]+):", re.IGNORECASE)
 _COMPLETED_RE = re.compile(
     r"✅ JUST COMPLETED[^\n]*\n([\s\S]*?)(?=\n[─━═]|\n\n📋|\n\n🎯|$)"
@@ -246,10 +258,9 @@ def parse_status_file(content: str) -> StatusFileSummary:
     read from that block; everything else is read from emoji section anchors
     (🎯, 📊, ✅, 📋, ⏰). Order is not significant, and a field the active
     dialect does not supply falls back to the other one rather than staying
-    unset -- hybrid files (frontmatter plus emoji sections) parse fully. The
-    one exception is `phase`: frontmatter files take it only from a `phase:`
-    key, never from a `Phase X:` line in the prose, which in that dialect is
-    history. Missing fields stay None.
+    unset, except for phase and progress. Frontmatter files take those only
+    from their respective keys. Emoji files use the first explicit 📊 percentage
+    (inline or on the following line). Missing fields stay None.
     """
     summary = StatusFileSummary()
     in_frontmatter = _apply_frontmatter(summary, content)
@@ -257,13 +268,22 @@ def parse_status_file(content: str) -> StatusFileSummary:
     if summary.current_focus is None and (m := _FOCUS_RE.search(content)):
         summary.current_focus = m.group(1).strip()
 
-    # Only scan the prose for `N%` when frontmatter gave no `progress:`. Status
-    # prose routinely quotes unrelated percentages (coverage, error rates), and
-    # max() over those is meaningless as a progress figure.
-    if summary.progress is None:
-        percentages = [int(m.group(1)) for m in _PROGRESS_RE.finditer(content)]
-        if percentages:
-            summary.progress = max(percentages)
+    if not in_frontmatter:
+        for m in _EMOJI_PROGRESS_RE.finditer(content):
+            # First valid declaration wins: 0 to 100, with nothing but an end of line or a
+            # progress suffix after the percent.
+            value = int(m.group("n"))
+            lines_after = content[m.end():].split("\n")
+            rest, following = lines_after[0], (lines_after[1] if len(lines_after) > 1 else "")
+            suffix = _PROGRESS_SUFFIX_RE.match(rest)
+            # A bare percent whose sentence wraps onto an indented line ("📊 98%" then
+            # "  of tests passed") is metric prose. A PROGRESS heading or a complete/done
+            # suffix is an explicit declaration, whatever indented text follows.
+            explicit = m.group("kw") is not None or bool(suffix and suffix.group("sfx"))
+            wrapped = not explicit and _WRAPPED_PROSE_RE.match(following)
+            if value <= 100 and suffix and not wrapped:
+                summary.progress = value
+                break
 
     # Frontmatter files take `phase:` only from the block. Their prose is a
     # running history, so the first `Phase X:` in it is an old note (rforge's
