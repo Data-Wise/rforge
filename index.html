@@ -537,10 +537,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#whats-new-in-2291" class="md-nav__link">
+  <a href="#whats-new-in-2300" class="md-nav__link">
     <span class="md-ellipsis">
       
-        🆕 What's new in 2.29.1
+        🆕 What's new in 2.30.0
       
     </span>
   </a>
@@ -3778,10 +3778,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#whats-new-in-2291" class="md-nav__link">
+  <a href="#whats-new-in-2300" class="md-nav__link">
     <span class="md-ellipsis">
       
-        🆕 What's new in 2.29.1
+        🆕 What's new in 2.30.0
       
     </span>
   </a>
@@ -4020,12 +4020,20 @@ wraps the standard R toolchain; it doesn't replace it.</p>
 <p class="admonition-title">Migrating from v1.2.x?</p>
 <p>If <code>~/.claude/settings.json</code> still has an <code>mcpServers.rforge</code> entry, it's no longer needed; remove it. See the <a href="migration/rforge-mcp-deprecation/">migration guide</a>.</p>
 </div>
-<h2 id="whats-new-in-2291">🆕 What's new in 2.29.1<a class="headerlink" href="#whats-new-in-2291" title="Permanent link">&para;</a></h2>
+<h2 id="whats-new-in-2300">🆕 What's new in 2.30.0<a class="headerlink" href="#whats-new-in-2300" title="Permanent link">&para;</a></h2>
+<p><strong>A new R-hub preset for arithmetic checks, no new commands.</strong> <code>/rforge:r:rhub --preset numerics</code>
+runs <code>linux</code>, <code>atlas</code>, <code>nold</code> and <code>mkl</code>: the reference run, an alternate BLAS, R built without
+long double and Intel MKL. Four passes show no crash on those platforms; they do not show a
+result is BLAS-independent, and the command adds an advisory saying so. With both <code>--preset</code> and
+<code>--platforms</code>, your <code>--platforms</code> list now wins. See the <a href="changelog/">changelog</a>.</p>
+<details class="note">
+<summary>From 2.29.1</summary>
 <p><strong>Two safety fixes, no new commands.</strong> <code>/rforge:r:macbuilder</code> now binds your
 approval to the builder flavor, so a preview for <code>release</code> cannot upload to
 <code>devel</code>, and <code>--preview</code> no longer reaches an upload. <code>/rforge:r:cran-status
 --save-baseline</code> skips a <code>PENDING</code> run instead of overwriting the saved
 baseline. See the <a href="changelog/">changelog</a>.</p>
+</details>
 <details class="note">
 <summary>From 2.29.0</summary>
 <p><strong>Check README badges before publishing.</strong> Run <code>/rforge:badges</code> in a package

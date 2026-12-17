@@ -6956,7 +6956,7 @@ feature branch. README code never runs. See the <a href="../guides/badges/">badg
 <tr>
 <td><code>--preset</code></td>
 <td>optional</td>
-<td>Named platform preset: <code>cran-submission</code> (default), <code>cran-submission-strict</code>, <code>sanitizers</code>, <code>all-vm</code></td>
+<td>Named platform preset: <code>cran-submission</code> (default), <code>cran-submission-strict</code>, <code>sanitizers</code>, <code>all-vm</code>, <code>numerics</code> (linux, atlas, nold, mkl)</td>
 </tr>
 <tr>
 <td><code>--rc-mode</code></td>
@@ -6970,17 +6970,19 @@ feature branch. README code never runs. See the <a href="../guides/badges/">badg
 </span><span id="__span-78-2"><a id="__codelineno-78-2" name="__codelineno-78-2" href="#__codelineno-78-2"></a>/rforge:r:rhub
 </span><span id="__span-78-3"><a id="__codelineno-78-3" name="__codelineno-78-3" href="#__codelineno-78-3"></a><span class="c1"># Named preset (adds clang-asan)</span>
 </span><span id="__span-78-4"><a id="__codelineno-78-4" name="__codelineno-78-4" href="#__codelineno-78-4"></a>/rforge:r:rhub<span class="w"> </span>--preset<span class="w"> </span>cran-submission-strict
-</span><span id="__span-78-5"><a id="__codelineno-78-5" name="__codelineno-78-5" href="#__codelineno-78-5"></a><span class="c1"># Explicit platforms</span>
-</span><span id="__span-78-6"><a id="__codelineno-78-6" name="__codelineno-78-6" href="#__codelineno-78-6"></a>/rforge:r:rhub<span class="w"> </span>--platforms<span class="w"> </span>linux,windows,macos-arm64
-</span><span id="__span-78-7"><a id="__codelineno-78-7" name="__codelineno-78-7" href="#__codelineno-78-7"></a><span class="c1"># RC shared runners</span>
-</span><span id="__span-78-8"><a id="__codelineno-78-8" name="__codelineno-78-8" href="#__codelineno-78-8"></a>/rforge:r:rhub<span class="w"> </span>--rc-mode
+</span><span id="__span-78-5"><a id="__codelineno-78-5" name="__codelineno-78-5" href="#__codelineno-78-5"></a><span class="c1"># Arithmetic platforms (reference run, alternate BLAS, no long double, MKL)</span>
+</span><span id="__span-78-6"><a id="__codelineno-78-6" name="__codelineno-78-6" href="#__codelineno-78-6"></a>/rforge:r:rhub<span class="w"> </span>--preset<span class="w"> </span>numerics
+</span><span id="__span-78-7"><a id="__codelineno-78-7" name="__codelineno-78-7" href="#__codelineno-78-7"></a><span class="c1"># Explicit platforms</span>
+</span><span id="__span-78-8"><a id="__codelineno-78-8" name="__codelineno-78-8" href="#__codelineno-78-8"></a>/rforge:r:rhub<span class="w"> </span>--platforms<span class="w"> </span>linux,windows,macos-arm64
+</span><span id="__span-78-9"><a id="__codelineno-78-9" name="__codelineno-78-9" href="#__codelineno-78-9"></a><span class="c1"># RC shared runners</span>
+</span><span id="__span-78-10"><a id="__codelineno-78-10" name="__codelineno-78-10" href="#__codelineno-78-10"></a>/rforge:r:rhub<span class="w"> </span>--rc-mode
 </span></code></pre></div>
 <p><strong>Executes:</strong></p>
 <ul>
 <li>Runs <code>rhub::rhub_check(platforms=...)</code> — triggers GitHub Actions workflows across the selected platforms (always passed explicitly; never <code>NULL</code>, never an interactive menu)</li>
 <li><strong>Async dispatch</strong> — results appear in the repo's Actions tab; the URL is built from your git remote and opened in your browser</li>
 <li><strong>Never</strong> calls <code>rhub::rhub_setup()</code> — <code>.github/workflows/rhub.yaml</code> must already exist and be committed (pre-flight hard-stops with <code>rhub_yaml_missing</code> if absent)</li>
-<li>Pre-flight: hard-blocks broken platforms (e.g. <code>macos</code>); advises on missing <code>pak-version: stable</code> and broken default-config platforms (advisories don't block)</li>
+<li>Pre-flight: hard-blocks broken platforms (e.g. <code>macos</code>); advises on missing <code>pak-version: stable</code>, broken default-config platforms, an <code>mkl</code> platform (weak evidence until the medfit numerical ADR's N-8 protocol is settled) and <code>--rc-mode</code> dropping a chosen <code>--preset</code>/<code>--platforms</code> (advisories don't block)</li>
 <li>A GitHub remote is required</li>
 <li><code>rhub</code> is optional — if missing, reports 🟡 with install hint</li>
 </ul>

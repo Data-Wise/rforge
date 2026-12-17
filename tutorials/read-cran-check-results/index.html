@@ -3957,6 +3957,8 @@ already know about them), <code>1</code> on a regression. Running the same comma
 <p>A poll that always saved would hide a regression after one alarm. Look at it, then run
 <code>--baseline --save-baseline --accept</code> to accept the new state. To run it on a timer, schedule the same command, for
 example with Claude Code's <code>/loop</code>.</p>
+<p>A run that is still <code>PENDING</code> (CRAN has not rechecked some flavors) is never saved either: the command skips
+the save with a note, so rerun it once CRAN finishes.</p>
 <h2 id="step-5-when-it-says-incomplete-or-not-on-cran">Step 5: When it says INCOMPLETE or NOT-ON-CRAN<a class="headerlink" href="#step-5-when-it-says-incomplete-or-not-on-cran" title="Permanent link">&para;</a></h2>
 <p>The command fails closed: it never prints <code>CLEAN</code> from a page it did not understand.</p>
 <ul>

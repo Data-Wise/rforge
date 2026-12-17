@@ -4331,7 +4331,9 @@ directories are reachable by anyone who knows or guesses the name, so it runs in
 a read-only preview (package, version, maintainer, the full member listing and a digest), an
 explicit yes from you, then the submit. The submit re-checks the tarball it is about to upload
 against the digest you approved and refuses on any difference, so a package edited after the
-preview is never sent. The command prints the result URL first and does not poll for the result.</p>
+preview is never sent. The digest is also bound to the builder flavor: a preview made for <code>release</code>
+cannot upload to <code>devel</code>, or the reverse, so run a fresh preview for the other flavor. The command
+prints the result URL first and does not poll for the result.</p>
 <table>
 <thead>
 <tr>
@@ -4360,11 +4362,22 @@ preview is never sent. The command prints the result URL first and does not poll
 <td>off</td>
 <td>R-devel builder</td>
 </tr>
+<tr>
+<td><code>--mac-flavor</code></td>
+<td>string</td>
+<td><code>release</code></td>
+<td>CLI only (<code>lib.rcmd</code>): <code>release</code> or <code>devel</code>; the submit must use the flavor that was previewed</td>
+</tr>
 </tbody>
 </table>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>/rforge:r:macbuilder<span class="w">            </span><span class="c1"># preview, confirm, then R-release</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>/rforge:r:macbuilder<span class="w"> </span>--devel<span class="w">    </span><span class="c1"># preview, confirm, then R-devel</span>
 </span></code></pre></div>
+<div class="admonition note">
+<p class="admonition-title"><code>--preview</code> never uploads</p>
+<p>The submit kind refuses <code>--preview</code> and sends nothing. The preview is its own kind,
+<code>macbuilder-preview</code>, which is read-only.</p>
+</div>
 <div class="admonition warning">
 <p class="admonition-title">A pass here is weak evidence for older macOS</p>
 <p>To see which OS and CPU CRAN's failing flavors use, run <code>r:cran-status</code>, and read the OS the
@@ -4409,7 +4422,7 @@ in R once and commit the file before dispatching.</p>
 <td><code>--preset</code></td>
 <td>string</td>
 <td><code>cran-submission</code></td>
-<td><code>cran-submission</code> / <code>cran-submission-strict</code> / <code>sanitizers</code> / <code>all-vm</code></td>
+<td><code>cran-submission</code> / <code>cran-submission-strict</code> / <code>sanitizers</code> / <code>all-vm</code> / <code>numerics</code></td>
 </tr>
 <tr>
 <td><code>--rc-mode</code></td>
@@ -4421,12 +4434,28 @@ in R once and commit the file before dispatching.</p>
 </table>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>/rforge:r:rhub<span class="w">                                    </span><span class="c1"># cran-submission preset (linux, windows, macos-arm64, atlas)</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>/rforge:r:rhub<span class="w"> </span>--preset<span class="w"> </span>cran-submission-strict<span class="w">    </span><span class="c1"># adds clang-asan [unstable]</span>
-</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>/rforge:r:rhub<span class="w"> </span>--platforms<span class="w"> </span>linux,windows,macos-arm64
-</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>/rforge:r:rhub<span class="w"> </span>--rc-mode<span class="w">                          </span><span class="c1"># RC shared runners</span>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>/rforge:r:rhub<span class="w"> </span>--preset<span class="w"> </span>numerics<span class="w">                  </span><span class="c1"># linux, atlas, nold, mkl</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>/rforge:r:rhub<span class="w"> </span>--platforms<span class="w"> </span>linux,windows,macos-arm64
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>/rforge:r:rhub<span class="w"> </span>--rc-mode<span class="w">                          </span><span class="c1"># RC shared runners</span>
 </span></code></pre></div>
+<p><strong>When to use <code>numerics</code>:</strong> when a package's results depend on floating-point arithmetic
+and you want to see them on the platforms CRAN uses for additional checks: <code>linux</code> is the
+reference run, <code>atlas</code> an alternate BLAS, <code>nold</code> R built without long double and <code>mkl</code>
+Intel MKL. R-hub's own platform descriptions come back <code>NA</code>, so these meanings come from
+the platform names and CRAN's additional-check names. It is not part of the submission
+presets because <code>nold</code> and <code>mkl</code> add run time and queue cost.</p>
+<div class="admonition warning">
+<p class="admonition-title">Four passes are not evidence of BLAS independence</p>
+<p>A green <code>numerics</code> run shows no crash and no check failure on those platforms. It does
+not show a result is BLAS- or long-double-independent; that is the package's own tests'
+job. The command adds an advisory (<code>rhub_mkl_weak_evidence</code>) whenever <code>mkl</code> runs, because
+the platform protocol in the medfit numerical ADR (N-8) is still proposed. <code>--rc-mode</code>
+takes no platform list, so combined with <code>--preset</code> or <code>--platforms</code> it adds
+<code>rhub_rc_mode_ignores_platforms</code> and the chosen platforms do not run.</p>
+</div>
 <p><strong>Pre-flight (before dispatch):</strong> missing rhub.yaml or a broken platform (e.g. <code>macos</code>,
 retired Dec 2025) → hard-stop; missing <code>pak-version: stable</code> or a broken default-config
-platform → advisory (dispatch continues, finding surfaced).</p>
+platform, an <code>mkl</code> platform, or <code>--rc-mode</code> with a chosen platform list → advisory (dispatch continues, finding surfaced).</p>
 <p><strong>Output / status:</strong> <code>🚀 dispatched</code> plus <code>run_url</code> (the Actions tab) and any advisory
 <code>findings</code>.</p>
 <h2 id="rcran-prep-the-full-per-package-gate"><code>r:cran-prep</code> — the full per-package gate<a class="headerlink" href="#rcran-prep-the-full-per-package-gate" title="Permanent link">&para;</a></h2>
@@ -4886,6 +4915,11 @@ times the fastest of the same OS type. Reproduce with <code>r:rhub</code> or <co
 <p class="admonition-title">A baseline never forgets a regression by accident</p>
 <p><code>--save-baseline</code> does not advance past a new or worsened failure. The regression keeps
 exiting 1 until you review it and run <code>--save-baseline --accept</code>.</p>
+</div>
+<div class="admonition note">
+<p class="admonition-title">A PENDING run is never saved</p>
+<p>While CRAN has not rechecked some flavors (<code>PENDING</code>), <code>--save-baseline</code> skips the save and
+prints a note, so stale rows cannot replace the saved OK or WARN ranks. Rerun once CRAN finishes.</p>
 </div>
 <h2 id="next-steps">Next steps<a class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
 <ul>

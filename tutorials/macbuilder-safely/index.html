@@ -3897,7 +3897,8 @@ content, with the build-time <code>Packaged:</code> stamp in <code>DESCRIPTION</
 <h2 id="step-3-say-yes-or-stop">Step 3: Say yes, or stop<a class="headerlink" href="#step-3-say-yes-or-stop" title="Permanent link">&para;</a></h2>
 <p>The command states the exposure notice, then asks you, naming the package, version and maintainer, whether to upload
 to the R-release (or <code>--devel</code>) builder. Anything but a clear yes means stop, and nothing was uploaded. There is no
-<code>--yes</code> flag and no way to skip the question.</p>
+<code>--yes</code> flag and no way to skip the question. The approval is bound to the flavor you previewed: a <code>release</code>
+preview cannot upload to <code>devel</code>, so preview again for the other flavor. The submit step also refuses <code>--preview</code>.</p>
 <h2 id="step-4-submit">Step 4: Submit<a class="headerlink" href="#step-4-submit" title="Permanent link">&para;</a></h2>
 <p>After your yes, the command runs the submit step with the digest from the preview:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>python3 -m lib.rcmd --kind macbuilder --path &lt;package&gt; --mac-flavor release --approved-digest &lt;digest&gt;
