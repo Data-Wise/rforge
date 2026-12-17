@@ -57,6 +57,7 @@ def test_dated_claims_are_listed_not_judged(pkg, capsys):
             "As of _2026-12-03_, five rows on Windows at 0.1.1.\n")
     log = pkg / "00check.log"
     log.touch()
+    os.utime(log, (1796169600, 1796169600))
     code, env = audit(pkg, capsys, text)
     assert code == 0 and env["manual_claims"] == 2
     assert {f["rule"] for f in env["findings"]} == {"manual-claim"}
@@ -254,3 +255,33 @@ def test_clean_comment_audit_stays_ready(pkg, monkeypatch):
     (pkg / "cran-comments.md").write_text("Nothing to check here.\n")
     env = rcmd._run_cran_prep(str(pkg), no_cran_tests=True)
     assert env["status"] == "ready" and not env["blockers"]
+
+
+def test_read_date_before_newest_log_is_stale(pkg, capsys):
+    log = pkg / "00check.log"
+    log.touch()
+    code, env = audit(pkg, capsys, "CRAN checks read 2026-12-03: r-release-windows-x86_64 0.1.1 ERROR.\n")
+    assert code == 1 and "stale-date" in {f["rule"] for f in env["findings"]}
+
+
+@pytest.mark.parametrize("bullet", [
+    "- r-devel-windows-x86_64 still runs 0.1.1.",
+    "- r-devel-windows-x86_64 passed.",
+])
+def test_not_run_bullet_must_be_platform_only(pkg, capsys, bullet):
+    code, env = audit(pkg, capsys, "Not run:\n" + bullet + "\n- macOS Ventura\n")
+    assert code == 1 and "undated" in {f["rule"] for f in env["findings"]}
+    assert "r-devel-windows-x86_64" not in env["not_run"]
+    assert "r-release-macos-x86_64" in env["not_run"]
+
+
+def test_prose_starting_with_not_run_is_not_a_list(pkg, capsys):
+    code, env = audit(pkg, capsys, "Not run on r-devel-windows-x86_64 because it shows ERROR.\n")
+    assert code == 1 and env["manual_claims"] == 1 and env["not_run"] == []
+
+
+def test_check_tag_reports_the_real_path(pkg, capsys):
+    tag_package(pkg)
+    (pkg / "cran-comments.md").write_text("Source commit: x\n")
+    rcmd.main(["--kind", "cran-prep", "--path", str(pkg), "--check", "--tag", "v0.1.2"])
+    assert json.loads(capsys.readouterr().out)["path"] == str(pkg.resolve())

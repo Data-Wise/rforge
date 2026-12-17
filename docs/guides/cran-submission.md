@@ -320,9 +320,12 @@ Not run:
 - r-devel-windows-x86_64
 ```
 
-The audit flags feasibility day counts, missing read dates, a file older than
+The audit flags feasibility day counts, missing or stale read dates (before the
+newest check log, or in the future), a file older than
 the newest check log and a source commit that does not match `--tag`. It maps
-declared gaps to `not_run` flavor names. Unrecognized platforms need manual
+declared gaps to `not_run` flavor names. A `Not run:` bullet counts as a gap only
+when it holds platform names and versions alone; any other bullet is checked as
+a claim. Unrecognized platforms need manual
 review. Omitting a flavor from the list does not prove coverage.
 
 The audit does not read prose claims. Each statement that names a CRAN flavor,

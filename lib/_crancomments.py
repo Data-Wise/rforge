@@ -125,13 +125,15 @@ _NUMBERS = "zero one two three four five six seven eight nine ten eleven twelve"
 _MAC = {"monterey": "12", "ventura": "13", "sonoma": "14", "sequoia": "15", "tahoe": "26"}
 
 
-def _dated(text):
+def _dated(text, floor=None):
+    """True when a read date falls between the newest check log (floor) and today."""
     for raw in _DATE.findall(text):
         try:
-            if date.fromisoformat(raw) <= datetime.now(timezone.utc).date():
-                return True
+            when = date.fromisoformat(raw)
         except ValueError:
-            pass
+            continue
+        if when <= datetime.now(timezone.utc).date() and (floor is None or when >= floor):
+            return True
     return False
 
 
@@ -147,6 +149,25 @@ def _normalize(sentence):
 
 
 _ROW_COUNT = re.compile(r"\b(?:\d{1,4}|" + "|".join(_NUMBERS) + r")\b", re.I)
+
+
+_PLATFORM_WORDS = {
+    "windows", "linux", "macos", "mac", "os", "x", "ubuntu", "debian", "fedora", "solaris",
+    "clang", "gcc", "gfortran", "valgrind", "asan", "ubsan", "atlas", "mkl", "nold", "noremap",
+    "intel", "arm64", "aarch64", "x86", "x86_64", "r", "devel", "release", "patched", "oldrel",
+    "on", "and", "or", "with", "the", "a", *_MAC,
+}
+
+
+def _platform_only(item):
+    """True when a list entry holds nothing but platform names, versions and joiners."""
+    text = _strip_md(item).rstrip(".")
+    if _FLAVOR.fullmatch(text.strip()):
+        return True
+    words = re.findall(r"[A-Za-z_][\w.-]*|\d[\w.-]*", text)
+    return bool(words) and all(
+        w.lower() in _PLATFORM_WORDS or _FLAVOR.fullmatch(w) or re.fullmatch(r"v?\d[\w.-]*", w)
+        for w in words)
 
 
 def _not_run(item, flavors):
@@ -183,9 +204,11 @@ def audit(root, package, *, live=False, logs=(), source=None):
     text = path.read_text(encoding="utf-8")
     candidates = [root / "00check.log", root / f"{package}.Rcheck/00check.log",
                   root.parent / f"{package}.Rcheck/00check.log", *map(Path, logs)]
+    floor = None
     latest = max((p for p in candidates if p.is_file()), key=lambda p: p.stat().st_mtime_ns, default=None)
     if latest:
         result["latest_check"] = str(latest)
+        floor = datetime.fromtimestamp(latest.stat().st_mtime, timezone.utc).date()
         if path.stat().st_mtime_ns < latest.stat().st_mtime_ns:
             warn("older-than-check", f"Comments predate {latest}.")
     if source and re.findall(r"^Source commit: (.+)$", text, re.M) != [source["commit"]]:
@@ -214,19 +237,20 @@ def audit(root, package, *, live=False, logs=(), source=None):
             continue
         if raw.startswith("#"):
             in_section = bool(_PAGE.search(raw))
-            section_dated = in_section and _dated(_strip_md(raw))
+            section_dated = in_section and _dated(_strip_md(raw), floor)
             if _PAGE.search(raw) and not _FLAVOR.search(raw) and not _VERSION.search(_DATE.sub("", raw)) and not _STATUS.search(raw):
                 listing = False
                 continue
         if _DAY.search(raw):
             warn("day-count", "Refresh the feasibility NOTE day count before uploading.")
-        heading = re.match(r"^(?:#+\s*)?(?:platforms? )?not run\b\s*:?\s*(.*)", raw.replace("**", ""), re.I)
+        heading = re.match(r"^(?:#+\s*)?(?:platforms? )?not run\b\s*(?::\s*(.*)|$)", raw.replace("**", ""), re.I)
         bullet = bool(listing and re.match(r"^[-*+]\s", raw))
-        claims_bullet = bullet and bool(_STATUS.search(raw) or re.search(
-            r"\b(?:shows?|reports?|has|have|is|are)\b", raw, re.I))
+        claims_bullet = bullet and not _platform_only(raw[2:]) and bool(
+            _FLAVOR.search(raw) or _STATUS.search(raw)
+            or (_OS.search(raw) and "row" in raw.lower()))
         if heading or (bullet and not claims_bullet):
             listing = True
-            items = heading[1] if heading else raw[2:]
+            items = (heading[1] or "") if heading else raw[2:]
             if live and flavors:
                 for item in re.split(r"[,;]|\s+and\s+", items, flags=re.I):
                     if not item.strip():
@@ -244,8 +268,11 @@ def audit(root, package, *, live=False, logs=(), source=None):
             if not (_FLAVOR.search(norm) or _PAGE.search(norm) or counted or row_count):
                 continue
             plain = _strip_md(claim)
-            if not _dated(plain) and not (section_dated and not _DATE.search(plain)):
-                warn("undated", "Add a YYYY-MM-DD read date to the CRAN claim.")
+            if not _dated(plain, floor) and not (section_dated and not _DATE.search(plain)):
+                if _DATE.search(plain):
+                    warn("stale-date", "The read date predates the newest check log or is in the future.")
+                else:
+                    warn("undated", "Add a YYYY-MM-DD read date to the CRAN claim.")
             result["manual_claims"] += 1
             note("manual-claim", "Compare this CRAN statement with the CRAN check page yourself; "
                                  "the audit does not read prose claims.")

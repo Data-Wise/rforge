@@ -1119,7 +1119,7 @@ def _run_cran_prep(path: str = ".", *, no_revdep: bool = False,
         if check:
             report = _crancomments.audit(root, pkg["package"], live=True,
                                          logs=[check_log] if check_log is not None else [], source=source)
-            return {**report, **selected, "kind": "cran-prep", "mode": "check",
+            return {**report, **selected, "path": str(root), "kind": "cran-prep", "mode": "check",
                     "source": source, "cran_comments_path": str(root / "cran-comments.md")}
         return _prepare_source(str(tree), selected, root, source, no_revdep, goodpractice,
                                multi_platform, strict, incoming, no_cran_tests, submission_holds)
