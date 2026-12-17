@@ -1143,6 +1143,9 @@ def _run_cran_prep(path: str = ".", *, no_revdep: bool = False,
 
 def _prepare_source(path, pkg, root, source, no_revdep, goodpractice,
                     multi_platform, strict, incoming, no_cran_tests, submission_holds):
+    if multi_platform:
+        # Fail before any remote build is submitted, so a retry cannot duplicate one.
+        _crancomments.preflight(root)
     stages, blockers, dispatched, messages = [], [], [], []
     revdep_env = None  # may stay None when no_revdep=True
     logs = []
@@ -1289,16 +1292,22 @@ def _prepare_source(path, pkg, root, source, no_revdep, goodpractice,
             if env["status"] == "dispatched":
                 dispatched.append(kind)
 
-    # write cran-comments.md
-    text = render_cran_comments(pkg["package"], pkg.get("version", ""),
-                                check_env, revdep_env)
-    if source:
-        text = _crancomments.evidence(source, tests) + text
-    if (root / "cran-comments.md").exists():
-        audit = _crancomments.audit(root, pkg["package"], logs=logs, source=source)
-        stages.append(audit)
-        messages.extend(f"[{f['rule']}] {f['message']}" for f in audit["findings"])
-    cc_path = _crancomments.write_draft(root, text, bool(source))
+    # write cran-comments.md; a failure here must not hide completed dispatches
+    try:
+        text = render_cran_comments(pkg["package"], pkg.get("version", ""),
+                                    check_env, revdep_env)
+        if source:
+            text = _crancomments.evidence(source, tests) + text
+        if (root / "cran-comments.md").exists():
+            audit = _crancomments.audit(root, pkg["package"], logs=logs, source=source)
+            stages.append(audit)
+            messages.extend(f"[{f['rule']}] {f['message']}" for f in audit["findings"])
+        cc_path = _crancomments.write_draft(root, text, bool(source))
+    except (ValueError, OSError) as exc:
+        return _cran_prep_envelope(pkg, "blocked", stages,
+                                   blockers + [f"cran-comments.md not written: {exc}"],
+                                   dispatched, messages=messages, source=source,
+                                   check_logs=logs)
     if cc_path.parent != root:
         messages.append(f"Existing comments preserved. Review the draft at {cc_path}.")
 

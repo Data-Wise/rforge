@@ -4,6 +4,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 from datetime import date, datetime, timezone
 from pathlib import Path
+import os
 import re
 import shutil
 import subprocess
@@ -72,6 +73,19 @@ def evidence(source, tests):
     else:
         lines.append("CRAN-mode tests not measured reliably. Review the stage report.")
     return "\n".join(lines) + "\n\n"
+
+
+def preflight(root):
+    """Raise ValueError/OSError if cran-comments.md could not be read and written later."""
+    target = root / "cran-comments.md"
+    if target.is_symlink():
+        raise ValueError("Refusing to write through a symlink to cran-comments.md.")
+    if target.exists():
+        target.read_text(encoding="utf-8")
+        if not os.access(target, os.W_OK):
+            raise ValueError("cran-comments.md is not writable.")
+    elif not os.access(root, os.W_OK):
+        raise ValueError("Package directory is not writable.")
 
 
 def write_draft(root, text, tagged):

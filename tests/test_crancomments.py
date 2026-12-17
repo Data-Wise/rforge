@@ -124,3 +124,35 @@ def test_empty_check_log_never_prepares(pkg, capsys, monkeypatch):
     code = rcmd.main(["--kind", "cran-prep", "--path", str(pkg), "--check-log", ""])
     assert code != 0 and not called
     assert (pkg / "cran-comments.md").read_text() == "keep\n"
+
+
+def _stub_engine(monkeypatch, calls):
+    def engine(kind, path, **kw):
+        calls.append(kind)
+        status = "dispatched" if kind in {"winbuilder", "rhub"} else "ok"
+        return {"status": status, "kind": kind, "check": {}, "revdep": {"broken": []}}
+    monkeypatch.setattr(rcmd, "run", engine)
+
+
+def test_unreadable_comments_block_before_any_dispatch(pkg, monkeypatch):
+    calls = []
+    _stub_engine(monkeypatch, calls)
+    (pkg / "cran-comments.md").write_bytes(b"\xff\xfe bad")
+    env = rcmd._run_cran_prep(str(pkg), multi_platform=True, no_cran_tests=True)
+    assert env["status"] == "blocked" and not calls
+    assert env["dispatched"] == []
+
+
+def test_write_failure_keeps_dispatch_receipts(pkg, monkeypatch):
+    calls = []
+    _stub_engine(monkeypatch, calls)
+
+    def boom(*a, **k):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(rcmd._crancomments, "write_draft", boom)
+    env = rcmd._run_cran_prep(str(pkg), multi_platform=True, no_cran_tests=True)
+    assert env["status"] == "blocked"
+    assert env["dispatched"] == ["winbuilder", "rhub"]
+    assert any(st["kind"] == "winbuilder" for st in env["stages"])
+    assert "disk full" in str(env["blockers"])
