@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -55,7 +55,7 @@
     
       <link rel="stylesheet" href="../stylesheets/extra.css">
     
-    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -6873,7 +6873,7 @@ feature branch. README code never runs. See the <a href="../guides/badges/">badg
 <p><strong>Executes:</strong></p>
 <ul>
 <li>Runs <code>revdepcheck::revdep_check()</code> — a hard CRAN obligation for API-changing updates</li>
-<li>Reports broken downstream packages and new problems</li>
+<li>Reports broken downstream packages and incomplete checks separately. <code>revdep.new_problems</code> is currently always empty because the engine does not measure new problems yet (#242), so a result is never <code>🟡 new problems</code> today</li>
 <li><code>revdepcheck</code> is optional — if missing, reports 🟡 with install hint</li>
 <li>Note: can be slow (builds downstream packages)</li>
 </ul>
@@ -6991,7 +6991,8 @@ feature branch. README code never runs. See the <a href="../guides/badges/">badg
 <h3 id="rforgercran-prep">/rforge:r:cran-prep<a class="headerlink" href="#rforgercran-prep" title="Permanent link">&para;</a></h3>
 <p>Per-package CRAN-readiness gate — runs the full pre-submission sequence and generates <code>cran-comments.md</code>.</p>
 <p><strong>Usage:</strong></p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-79-1"><a id="__codelineno-79-1" name="__codelineno-79-1" href="#__codelineno-79-1"></a>/rforge:r:cran-prep<span class="w"> </span><span class="o">[</span>package<span class="o">]</span><span class="w"> </span><span class="o">[</span>--incoming<span class="o">]</span><span class="w"> </span><span class="o">[</span>--goodpractice<span class="o">]</span><span class="w"> </span><span class="o">[</span>--multi-platform<span class="o">]</span><span class="w"> </span><span class="o">[</span>--no-revdep<span class="o">]</span><span class="w"> </span><span class="o">[</span>--no-cran-tests<span class="o">]</span><span class="w"> </span><span class="o">[</span>--submission-holds<span class="o">]</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-79-1"><a id="__codelineno-79-1" name="__codelineno-79-1" href="#__codelineno-79-1"></a>/rforge:r:cran-prep<span class="w"> </span><span class="o">[</span>package<span class="o">]</span><span class="w"> </span><span class="o">[</span>--tag<span class="w"> </span>TAG<span class="o">]</span><span class="w"> </span><span class="o">[</span>--incoming<span class="o">]</span><span class="w"> </span><span class="o">[</span>--goodpractice<span class="o">]</span><span class="w"> </span><span class="o">[</span>--multi-platform<span class="o">]</span><span class="w"> </span><span class="o">[</span>--no-revdep<span class="o">]</span><span class="w"> </span><span class="o">[</span>--no-cran-tests<span class="o">]</span><span class="w"> </span><span class="o">[</span>--submission-holds<span class="o">]</span>
+</span><span id="__span-79-2"><a id="__codelineno-79-2" name="__codelineno-79-2" href="#__codelineno-79-2"></a>/rforge:r:cran-prep<span class="w"> </span><span class="o">[</span>package<span class="o">]</span><span class="w"> </span>--check<span class="w"> </span><span class="o">[</span>--tag<span class="w"> </span>TAG<span class="o">]</span><span class="w"> </span><span class="o">[</span>--check-log<span class="w"> </span>FILE<span class="o">]</span>
 </span></code></pre></div>
 <p><strong>Parameters:</strong></p>
 <table>
@@ -7024,9 +7025,24 @@ feature branch. README code never runs. See the <a href="../guides/badges/">badg
 <td>Dispatch win-builder + R-hub async checks (default: false)</td>
 </tr>
 <tr>
+<td><code>--tag TAG</code></td>
+<td>optional</td>
+<td>Prepare from a local tag, or verify the recorded commit with <code>--check</code>. Incompatible with dispatch.</td>
+</tr>
+<tr>
+<td><code>--check</code></td>
+<td>optional</td>
+<td>Read-only audit of existing comments: freshness, source commit, day counts, read dates and declared platform gaps. CRAN statements are listed for manual comparison.</td>
+</tr>
+<tr>
+<td><code>--check-log FILE</code></td>
+<td>optional</td>
+<td>Include a retained check log in the <code>--check</code> freshness comparison.</td>
+</tr>
+<tr>
 <td><code>--no-revdep</code></td>
 <td>optional</td>
-<td>Skip the reverse-dependency check (default: false)</td>
+<td>Record the reverse-dependency check as not run in <code>cran-comments.md</code> (default: false)</td>
 </tr>
 <tr>
 <td><code>--no-cran-tests</code></td>
@@ -7069,7 +7085,7 @@ feature branch. README code never runs. See the <a href="../guides/badges/">badg
 <li><strong>Tier 4 (advisory, NEVER blocks <code>ready</code>)</strong> — stages backed by <code>lib/cranlint.py</code> and <code>lib/sitelint.py</code> (pure Python, no R): <code>description</code> (DESCRIPTION incoming nits), <code>build-hygiene</code> (planning/dev docs and tarball build artifacts that would ship), <code>docs-consistency</code> (lightweight advisory), <code>test_config</code>, <code>site-leaks</code>. Build-hygiene findings still block indirectly via the matching real R CMD check NOTE once R runs.</li>
 <li><strong>CRAN-mode test report</strong> (#163, advisory, NEVER blocks <code>ready</code>): the <code>cran-tests</code> stage runs after <code>locale-emul</code> and before <code>revdep</code>. It builds the tarball, installs it to a temporary library and runs <code>tests/testthat.R</code> with <code>NOT_CRAN</code> and <code>CI</code> removed, then reports files present, run and filtered out, tests skipped and local elapsed time. A filtered-out file, an all-skipped file, no file run, or a <code>tests/testthat.R</code> that never calls <code>test_check()</code> gives <code>warn</code>. A missing engine, install failure, timeout (15 minutes), bad XML or an overridden reporter is <code>incomplete</code>, never a pass. Skip it with <code>--no-cran-tests</code>.</li>
 <li><strong>Submission holds</strong> (advisory, opt-in, network): <code>--submission-holds</code> adds a <code>submission-holds</code> row that reads CRAN's public queue, package and archive pages and warns on a queued tarball, a package published under 48 hours (<code>settling</code>) or 30 days (<code>too_soon</code>) ago, or a version not above CRAN's. The 1-2 month spacing is CRAN's guidance, not a block. It never blocks <code>ready</code>; an unreadable page is <code>incomplete</code>.</li>
-<li>Generates <code>cran-comments.md</code> with a <code>ready</code> / <code>warn</code> / <code>blocked</code> verdict</li>
+<li>Preparation generates <code>cran-comments.md</code> when it reaches the reporting step. A tagged run preserves existing comments and returns a separate draft path. See <a href="../guides/cran-submission/#release-evidence">release evidence</a>.</li>
 <li>Returns a stage-by-stage status table; lists blockers that must be fixed before submission</li>
 <li>Composes with <code>/rforge:release</code> (this = single-package gate; release = cross-package submission ordering)</li>
 </ul>

@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -55,7 +55,7 @@
     
       <link rel="stylesheet" href="../../stylesheets/extra.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -4114,11 +4114,11 @@ one of three verdicts:</p>
 <tbody>
 <tr>
 <td><code>ready</code></td>
-<td>All stages clean — proceed to submission</td>
+<td>No blockers recorded. Review skipped or incomplete checks before submission</td>
 </tr>
 <tr>
 <td><code>warn</code></td>
-<td>Passed but has real NOTEs or new revdep problems — review before submitting</td>
+<td>Review real NOTEs, broken packages or incomplete reverse-dependency checks</td>
 </tr>
 <tr>
 <td><code>blocked</code></td>
@@ -4179,7 +4179,12 @@ detects a <code>Suggests</code> package used unconditionally. This is intended.
 <code>requireNamespace()</code> in code <strong>and</strong> <code>skip_if_not_installed()</code> in tests.</p>
 </div>
 <h3 id="2c-optional-flags">2c. Optional flags<a class="headerlink" href="#2c-optional-flags" title="Permanent link">&para;</a></h3>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>/rforge:r:cran-prep --no-revdep         # skip revdep (first submission, no dependents)
+<p>When the development branch has moved on, run <code>/rforge:r:cran-prep --tag v1.2.3</code>
+with your release tag. Review the returned draft, then run
+<code>/rforge:r:cran-prep --check --tag v1.2.3</code> on the package's existing comments.
+See <a href="../../guides/cran-submission/#release-evidence">release evidence</a> for the
+network check and log options.</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>/rforge:r:cran-prep --no-revdep         # records that the check was not run
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>/rforge:r:cran-prep --goodpractice      # add advisory goodpractice checks
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>/rforge:r:cran-prep --multi-platform    # dispatch win-builder + R-hub async
 </span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>/rforge:r:cran-prep --incoming          # add the opt-in CRAN-incoming check pass

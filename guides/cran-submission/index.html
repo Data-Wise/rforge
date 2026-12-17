@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -55,7 +55,7 @@
     
       <link rel="stylesheet" href="../../stylesheets/extra.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -2268,6 +2268,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#release-evidence" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Release evidence
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#verdicts" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3916,6 +3927,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#release-evidence" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Release evidence
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#verdicts" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4254,9 +4276,12 @@ slow. If <code>revdepcheck</code> is not installed it reports 🟡 plus an insta
 </table>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>/rforge:r:revdep
 </span></code></pre></div>
-<p><strong>Output / status:</strong> <code>🟢 none broken</code> / <code>🟡 new problems</code> / <code>🔴 broken downstream</code>, with
-<code>revdep.broken</code> and <code>revdep.new_problems</code> counts; broken packages point you at
-<code>revdep/problems.md</code>. Inside <code>cran-prep</code>, broken downstream is a <strong>blocker</strong>.</p>
+<p><strong>Output / status:</strong> <code>🟢 none broken</code> / <code>🔴 broken downstream</code>, with the <code>revdep.broken</code> count;
+broken packages point you at
+<code>revdep/problems.md</code>. The <code>revdep.failures</code> list identifies packages whose checks
+could not finish. Broken packages and execution errors prevent a <code>ready</code> verdict.
+<code>revdep.new_problems</code> is always empty for now, so the <code>🟡 new problems</code> status does not occur; the
+engine does not measure new problems yet (#242).</p>
 <h2 id="rgoodpractice-advisory-best-practice-bundle"><code>r:goodpractice</code> — advisory best-practice bundle<a class="headerlink" href="#rgoodpractice-advisory-best-practice-bundle" title="Permanent link">&para;</a></h2>
 <p>Runs <code>goodpractice::gp()</code> — an <strong>opt-in, advisory</strong> bundle that re-runs <code>R CMD check</code>,
 <code>lintr</code>, and <code>covr</code> under the hood, plus extra checks (cyclomatic complexity, TODO/FIXME
@@ -4516,6 +4541,24 @@ proceed to submit — no link is actually broken.</p>
 <td>Dispatch win-builder + R-hub (async)</td>
 </tr>
 <tr>
+<td><code>--tag</code></td>
+<td>string</td>
+<td>unset</td>
+<td>Use a local release tag or check the recorded commit</td>
+</tr>
+<tr>
+<td><code>--check</code></td>
+<td>boolean</td>
+<td><code>false</code></td>
+<td>Audit existing comments without writing</td>
+</tr>
+<tr>
+<td><code>--check-log</code></td>
+<td>path</td>
+<td>unset</td>
+<td>Include another log in the audit</td>
+</tr>
+<tr>
 <td><code>--no-revdep</code></td>
 <td>boolean</td>
 <td><code>false</code></td>
@@ -4547,6 +4590,57 @@ proceed to submit — no link is actually broken.</p>
 </span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>/rforge:r:cran-prep<span class="w"> </span>--incoming<span class="w">         </span><span class="c1"># add the CRAN-incoming check pass</span>
 </span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>/rforge:r:cran-prep<span class="w"> </span>--no-cran-tests<span class="w">    </span><span class="c1"># skip the CRAN-mode test report</span>
 </span></code></pre></div>
+<h3 id="release-evidence">Release evidence<a class="headerlink" href="#release-evidence" title="Permanent link">&para;</a></h3>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>/rforge:r:cran-prep<span class="w"> </span>--tag<span class="w"> </span>v1.2.3
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>/rforge:r:cran-prep<span class="w"> </span>--check<span class="w"> </span>--tag<span class="w"> </span>v1.2.3<span class="w"> </span>--check-log<span class="w"> </span>/path/to/00check.log
+</span></code></pre></div>
+<p><strong>Prepare from a tag.</strong> Run at the package repository root. Rforge resolves the
+exact local tag to a commit and uses <code>git archive</code> in a temporary directory.
+Missing tags, links, submodules and package name mismatches stop the run.
+Use trusted source only. The checks execute package code. Rforge skips
+<code>document</code> to keep the tagged documentation intact and refuses <code>--multi-platform</code>.</p>
+<p>The CRAN-mode stage builds its own tarball from that archive before other checks.
+The draft identifies the tag and commit. Test cases count reported expectations
+and skips, including failures, rather than <code>test_that()</code> blocks. Check the filtered
+file count and warnings before quoting numbers. Skipped or unavailable measurements
+supply no counts. These are local measurements. They say nothing about which tests
+CRAN actually ran.</p>
+<p><strong>Review the draft.</strong> The tagged run writes <code>cran-comments.md</code> in the package root
+if absent. If present, it preserves that file and returns a temporary draft in
+<code>cran_comments_path</code>. Review and merge the evidence before the temporary directory
+is cleaned up by the system. Untagged preparation retains its usual overwrite behavior.
+Preparation reports local warnings about the previous file before writing.</p>
+<p><strong>Audit the existing file.</strong> <code>--check</code> skips builds and submissions. It reads the
+package's CRAN check page and the flavor page. It compares the file modification
+time with the newest available <code>00check.log</code> in the package root or a
+<code>&lt;package&gt;.Rcheck</code> directory there or beside it. For logs retained elsewhere,
+pass <code>--check-log FILE</code> using the relevant path from <code>check_logs</code>. A timestamp
+is a review hint. It cannot establish source identity. Adding <code>--tag</code> checks
+the recorded commit. Without a log, freshness remains unknown.</p>
+<p>Keep one claim per sentence with an ISO read date. For example, the following
+is illustrative text for a hypothetical release.</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>CRAN checks read 2026-12-03: r-release-windows-x86_64 0.1.1 ERROR.
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>As of 2026-12-03, four Windows and Linux rows still show 0.1.1.
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>Not run:
+</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>- macOS Ventura
+</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>- r-devel-windows-x86_64
+</span></code></pre></div>
+<p>The audit flags feasibility day counts, missing, stale or ambiguous read dates (before
+the newest check log, in the future, or several unlabeled dates in one statement), a file older than
+the newest check log and a source commit that does not match <code>--tag</code>. It maps
+declared gaps to <code>not_run</code> flavor names. A <code>Not run:</code> bullet counts as a gap only
+when it holds platform names and versions alone; any other bullet is checked as
+a claim. Unrecognized platforms need manual
+review. Omitting a flavor from the list does not prove coverage.</p>
+<p>The audit does not read prose claims. Each statement that names a CRAN flavor,
+the CRAN check page or a platform row count appears as a <code>manual-claim</code> finding
+and in <code>manual_claims</code>; compare those with the CRAN check page yourself. These
+findings do not change the exit code. Exit 0 means no problems detected, 1
+indicates findings and 2 indicates incomplete evidence or invalid input. The
+audit never grants submission approval.</p>
+<p>During preparation, the same audit runs on an existing <code>cran-comments.md</code>. Any
+warning or incomplete result adds a blocker, so the verdict is <code>warn</code>, not
+<code>ready</code>, until you review the comments.</p>
 <h3 id="verdicts">Verdicts<a class="headerlink" href="#verdicts" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -4573,6 +4667,12 @@ proceed to submit — no link is actually broken.</p>
 <p>The result table is one row per stage with its status dot; <code>🔴 blocked</code> lists the blockers,
 <code>--multi-platform</code> adds a "Dispatched (async)" section, and the footer reports
 <code>cran-comments.md</code>'s path.</p>
+<p>Read the reverse-dependency section of <code>cran-comments.md</code> before submission.
+With <code>--no-revdep</code>, it says the checks were not run. A missing engine, a failed
+check or an unavailable summary leaves results incomplete, even if an optional
+engine warning allows <code>ready</code>. Resolve the problem and rerun the check.
+If the report names broken packages, contact their maintainers separately.
+Rforge does not send notifications.</p>
 <h3 id="strict-passes-and-tier-4">Strict passes and Tier 4<a class="headerlink" href="#strict-passes-and-tier-4" title="Permanent link">&para;</a></h3>
 <div class="admonition note">
 <p class="admonition-title">Strict passes run by default; a strict ERROR blocks <code>ready</code></p>
@@ -4746,10 +4846,10 @@ that line and stops. The two channels — passive GitHub pre-release vs. active 
 </tr>
 </tbody>
 </table>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>/rforge:r:submit<span class="w">                 </span><span class="c1"># gate → build → GitHub pre-release → print CRAN checklist</span>
-</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>/rforge:r:submit<span class="w"> </span>--dry-run<span class="w">       </span><span class="c1"># show tag/assets/checklist; touch nothing</span>
-</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>/rforge:r:submit<span class="w"> </span>--universe<span class="w">      </span><span class="c1"># also report the R-universe early-access build status</span>
-</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>/rforge:r:submit<span class="w"> </span>--promote<span class="w">       </span><span class="c1"># after CRAN accepts: flip pre-release → full release</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>/rforge:r:submit<span class="w">                 </span><span class="c1"># gate → build → GitHub pre-release → print CRAN checklist</span>
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>/rforge:r:submit<span class="w"> </span>--dry-run<span class="w">       </span><span class="c1"># show tag/assets/checklist; touch nothing</span>
+</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>/rforge:r:submit<span class="w"> </span>--universe<span class="w">      </span><span class="c1"># also report the R-universe early-access build status</span>
+</span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>/rforge:r:submit<span class="w"> </span>--promote<span class="w">       </span><span class="c1"># after CRAN accepts: flip pre-release → full release</span>
 </span></code></pre></div>
 <p><strong>Output / status:</strong> Phase 1 prints the "Ready to submit" checklist (pre-release cut, the
 CRAN submit line, confirm-via-email, and the <code>--promote</code> reminder). Phase 2 (<code>--promote</code>)

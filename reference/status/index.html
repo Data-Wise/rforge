@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -55,7 +55,7 @@
     
       <link rel="stylesheet" href="../../stylesheets/extra.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -4156,10 +4156,9 @@ the orchestrator chose the saner default for B.2.</p>
 read from that block; everything else is read from emoji section anchors
 (🎯, 📊, ✅, 📋, ⏰). Order is not significant, and a field the active
 dialect does not supply falls back to the other one rather than staying
-unset -- hybrid files (frontmatter plus emoji sections) parse fully. The
-one exception is <code>phase</code>: frontmatter files take it only from a <code>phase:</code>
-key, never from a <code>Phase X:</code> line in the prose, which in that dialect is
-history. Missing fields stay None.</p>
+unset, except for phase and progress. Frontmatter files take those only
+from their respective keys. Emoji files use the first explicit 📊 percentage
+(inline or on the following line). Missing fields stay None.</p>
 
 
 

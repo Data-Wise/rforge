@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -55,7 +55,7 @@
     
       <link rel="stylesheet" href="../../stylesheets/extra.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -3930,6 +3930,10 @@ modules (pure Python, no R) for the facts and add Claude's synthesis on top. For
 </span></code></pre></div>
 <p><code>detect</code> classifies the layout. Two or more packages is an <em>ecosystem</em>; a <code>kind: hybrid</code> declaration in
 <code>.rforge.yaml</code> opts a mixed layout in. <code>status</code> is the dashboard you open at the start of a day.</p>
+<p>To report progress, put <code>progress: 42</code> in the opening key-value block of a package's
+<code>.STATUS</code>. In the emoji format, use <code>📊 42%</code> or put <code>42%</code> on the line after <code>📊 PROGRESS</code>.
+If the file omits progress, the dashboard shows <code>--</code> (JSON <code>null</code>). Percentages in
+coverage reports and past releases do not set current progress.</p>
 <h2 id="2-look-quick-analyze-thorough">2. Look: quick, analyze, thorough<a class="headerlink" href="#2-look-quick-analyze-thorough" title="Permanent link">&para;</a></h2>
 <p><code>quick</code> runs only the fast modules and is the default when you just want to know nothing is on fire. <code>analyze</code> picks its
 depth from the layout (one package is shallow, five or more is full); see

@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -53,7 +53,7 @@
     
       <link rel="stylesheet" href="stylesheets/extra.css">
     
-    <script>__md_scope=new URL(".",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL(".",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -537,10 +537,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#whats-new-in-2300" class="md-nav__link">
+  <a href="#whats-new-in-2310" class="md-nav__link">
     <span class="md-ellipsis">
       
-        🆕 What's new in 2.30.0
+        🆕 What's new in 2.31.0
       
     </span>
   </a>
@@ -3778,10 +3778,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#whats-new-in-2300" class="md-nav__link">
+  <a href="#whats-new-in-2310" class="md-nav__link">
     <span class="md-ellipsis">
       
-        🆕 What's new in 2.30.0
+        🆕 What's new in 2.31.0
       
     </span>
   </a>
@@ -4020,12 +4020,20 @@ wraps the standard R toolchain; it doesn't replace it.</p>
 <p class="admonition-title">Migrating from v1.2.x?</p>
 <p>If <code>~/.claude/settings.json</code> still has an <code>mcpServers.rforge</code> entry, it's no longer needed; remove it. See the <a href="migration/rforge-mcp-deprecation/">migration guide</a>.</p>
 </div>
-<h2 id="whats-new-in-2300">🆕 What's new in 2.30.0<a class="headerlink" href="#whats-new-in-2300" title="Permanent link">&para;</a></h2>
+<h2 id="whats-new-in-2310">🆕 What's new in 2.31.0<a class="headerlink" href="#whats-new-in-2310" title="Permanent link">&para;</a></h2>
+<p><strong>Release-tag preparation and a comments audit, no new commands.</strong> <code>/rforge:r:cran-prep --tag TAG</code>
+prepares from an exact local tag, and <code>--check</code> audits an existing <code>cran-comments.md</code> for log
+freshness, source commit, day counts, read dates and declared platform gaps. CRAN statements are
+listed for you to compare; the audit does not judge them. A failed audit or a build that did not
+dispatch now keeps the verdict at <code>warn</code>. See the <a href="changelog/">changelog</a>.</p>
+<details class="note">
+<summary>From 2.30.0</summary>
 <p><strong>A new R-hub preset for arithmetic checks, no new commands.</strong> <code>/rforge:r:rhub --preset numerics</code>
 runs <code>linux</code>, <code>atlas</code>, <code>nold</code> and <code>mkl</code>: the reference run, an alternate BLAS, R built without
 long double and Intel MKL. Four passes show no crash on those platforms; they do not show a
 result is BLAS-independent, and the command adds an advisory saying so. With both <code>--preset</code> and
 <code>--platforms</code>, your <code>--platforms</code> list now wins. See the <a href="changelog/">changelog</a>.</p>
+</details>
 <details class="note">
 <summary>From 2.29.1</summary>
 <p><strong>Two safety fixes, no new commands.</strong> <code>/rforge:r:macbuilder</code> now binds your
