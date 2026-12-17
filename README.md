@@ -25,6 +25,13 @@ adapter release or a port of the Claude command catalog and hooks.
 Start with the [Codex installation and checks guide](docs/guides/codex-checks.md). Claude
 marketplace and Homebrew installation below do not install these Codex skills.
 
+## What's new in v2.29.1
+
+A patch release with two safety fixes and no new commands. `/rforge:r:macbuilder`
+now binds your approval to the builder flavor, so a preview for `release` cannot
+upload to `devel`, and `--preview` no longer reaches an upload. `/rforge:r:cran-status
+--save-baseline` skips a `PENDING` run instead of overwriting the saved baseline.
+
 ## What's new in v2.29.0
 
 Run `/rforge:badges` to find stale workflow links and duplicate badges.
@@ -467,7 +474,7 @@ Plugin settings in `plugin.json`:
 ```
 ~/.claude/plugins/rforge/
 ├── .claude-plugin/
-│   ├── plugin.json          # Plugin manifest (v2.29.0)
+│   ├── plugin.json          # Plugin manifest (v2.29.1)
 │   ├── marketplace.json     # Marketplace install metadata
 │   ├── config.json          # User-tunable options (CRAN mirror, etc.)
 │   ├── hooks/
@@ -511,6 +518,6 @@ MIT
 
 ---
 
-**Version:** 2.29.0
+**Version:** 2.29.1
 **Status:** Active development
 **Compatibility:** Claude Code 0.1.0+
