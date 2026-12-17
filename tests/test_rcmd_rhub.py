@@ -172,6 +172,18 @@ def test_preset_cran_submission_strict_includes_clang_asan():
     assert "atlas" in preset
 
 
+def test_preset_numerics_platforms():
+    """numerics = the reference run plus the arithmetic platforms (atlas, noLD, MKL)."""
+    assert rhub._RHUB_PRESETS["numerics"] == ["linux", "atlas", "nold", "mkl"]
+
+
+def test_preset_numerics_is_not_default():
+    """nold and mkl cost run time and queue; keep them out of the submission presets."""
+    for name in ("cran-submission", "cran-submission-strict"):
+        assert "nold" not in rhub._RHUB_PRESETS[name]
+        assert "mkl" not in rhub._RHUB_PRESETS[name]
+
+
 def test_broken_platform_in_broken_dict():
     """'macos' is in _RHUB_BROKEN_PLATFORMS; 'macos-arm64' is not."""
     assert "macos" in rhub._RHUB_BROKEN_PLATFORMS
@@ -250,6 +262,10 @@ def test_run_unknown_preset_errors(tmp_path):
     env = rcmd.run("rhub", str(tmp_path), preset="bogus")
     assert env["status"] == "error"
     assert "Unknown preset" in env["messages"][0]
+    # the error must list every preset, including numerics
+    for name in rhub._RHUB_PRESETS:
+        assert name in env["messages"][0]
+    assert "numerics" in env["messages"][0]
 
 
 def test_run_advisory_rides_along_into_findings(tmp_path, monkeypatch):

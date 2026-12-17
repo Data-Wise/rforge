@@ -33,6 +33,12 @@ _RHUB_PRESETS = {
     "cran-submission-strict": ["linux", "windows", "macos-arm64", "atlas", "clang-asan"],
     "sanitizers":             ["clang-asan", "atlas"],
     "all-vm":                 ["linux", "windows", "macos-arm64"],
+    # Arithmetic platforms: `linux` is the reference run; `atlas` is an alternate
+    # BLAS; `nold` is R built without long double (CRAN's noLD check); `mkl` is
+    # Intel MKL. Meanings come from the platform names and CRAN's additional-check
+    # names: rhub::rhub_platforms() returns NA descriptions. Not in the submission
+    # presets (run time and queue cost).
+    "numerics":               ["linux", "atlas", "nold", "mkl"],
 }
 
 # Authoritative R-hub v2 platform tokens — the full `rhub::rhub_platforms()$name`
