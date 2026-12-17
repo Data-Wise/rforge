@@ -23,11 +23,13 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
 from pathlib import Path
 
 from . import changed
 from . import cranlint
 from . import _crantests
+from . import _crancomments
 from . import _cransubmit
 from . import _locale
 from . import sitelint
@@ -1101,22 +1103,62 @@ def _run_cran_prep(path: str = ".", *, no_revdep: bool = False,
                    goodpractice: bool = False, multi_platform: bool = False,
                    strict: bool = True, incoming: bool = False,
                    no_cran_tests: bool = False,
-                   submission_holds: bool = False) -> dict:
+                   submission_holds: bool = False, tag: str | None = None,
+                   check: bool = False, check_log: str | None = None) -> dict:
+    root = Path(path).resolve()
     pkg = find_package(path)
-    if pkg is None:
+    if not pkg:
         return {"kind": "cran-prep", "status": "blocked", "engine_missing": [],
                 "blockers": ["No DESCRIPTION — try /rforge:detect"], "stages": [],
                 "messages": []}
+
+    def prepare(tree, source):
+        selected = find_package(str(tree))
+        if not selected or selected["package"] != pkg["package"]:
+            raise ValueError("Tagged DESCRIPTION missing or package name differs.")
+        if check:
+            report = _crancomments.audit(root, pkg["package"], live=True,
+                                         logs=[check_log] if check_log else [], source=source)
+            return {**report, **selected, "kind": "cran-prep", "mode": "check",
+                    "source": source, "cran_comments_path": str(root / "cran-comments.md")}
+        return _prepare_source(str(tree), selected, root, source, no_revdep, goodpractice,
+                               multi_platform, strict, incoming, no_cran_tests, submission_holds)
+
+    try:
+        if check_log and (not check or not Path(check_log).is_file()):
+            raise ValueError("--check-log requires --check and an existing file.")
+        if check and (goodpractice or multi_platform or incoming or no_revdep
+                      or no_cran_tests or submission_holds):
+            raise ValueError("--check only reads comments. Omit preparation flags.")
+        if tag is None:
+            return prepare(path, None)
+        if multi_platform:
+            raise ValueError("Tagged preparation cannot dispatch remote builds.")
+        with _crancomments.release_tree(root, tag) as (tree, source):
+            return prepare(tree, source)
+    except (ValueError, OSError, subprocess.SubprocessError, tarfile.TarError) as exc:
+        return _cran_prep_envelope(pkg, "blocked", [], [str(exc)], [])
+
+
+def _prepare_source(path, pkg, root, source, no_revdep, goodpractice,
+                    multi_platform, strict, incoming, no_cran_tests, submission_holds):
     stages, blockers, dispatched, messages = [], [], [], []
     revdep_env = None  # may stay None when no_revdep=True
+    logs = []
+    # Measure an unmodified archive before other engines create build products.
+    tagged_tests = _crantests.run(path) if source and not no_cran_tests else None
 
     def stage(kind, *, label=None, **kw):
         env = run(kind, path, **kw)
+        if kind == "check":
+            logs.extend(env.get("check", {}).get("log_paths", []))
         stages.append({"kind": label or kind, "status": env["status"]})
         return env
 
     # 1-6: hard sequence (stop at first ERROR)
     for kind in ("document", "lint", "spell", "urlcheck", "test", "coverage"):
+        if source and kind == "document":
+            continue
         env = stage(kind)
         if env["status"] == "error":
             blockers.append(f"{kind} failed")
@@ -1214,7 +1256,8 @@ def _run_cran_prep(path: str = ".", *, no_revdep: bool = False,
                             "files run on CRAN."],
                "engine_missing": []}
     else:
-        env = _crantests.run(path)
+        env = tagged_tests or _crantests.run(path)
+    tests = env
     stages.append(env)
     messages.extend(f"[cran-tests] {msg}" for msg in env["messages"])
 
@@ -1248,12 +1291,20 @@ def _run_cran_prep(path: str = ".", *, no_revdep: bool = False,
     # write cran-comments.md
     text = render_cran_comments(pkg["package"], pkg.get("version", ""),
                                 check_env, revdep_env)
-    cc_path = Path(path) / "cran-comments.md"
-    cc_path.write_text(text)
+    if source:
+        text = _crancomments.evidence(source, tests) + text
+    if (root / "cran-comments.md").exists():
+        audit = _crancomments.audit(root, pkg["package"], logs=logs, source=source)
+        stages.append(audit)
+        messages.extend(f"[{f['rule']}] {f['message']}" for f in audit["findings"])
+    cc_path = _crancomments.write_draft(root, text, bool(source))
+    if cc_path.parent != root:
+        messages.append(f"Existing comments preserved. Review the draft at {cc_path}.")
 
     status = "ready" if not blockers else "warn"
     return _cran_prep_envelope(pkg, status, stages, blockers, dispatched,
-                               cran_comments_path=str(cc_path), messages=messages)
+                               cran_comments_path=str(cc_path), messages=messages,
+                               source=source, check_logs=logs)
 
 
 def _cran_prep_envelope(pkg, status, stages, blockers, dispatched, **extra):
@@ -1365,6 +1416,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--goodpractice", action="store_true")
     ap.add_argument("--multi-platform", action="store_true")
     ap.add_argument("--no-revdep", action="store_true")
+    ap.add_argument("--tag", help="cran-prep: use an exact local release tag")
+    ap.add_argument("--check", action="store_true",
+                    help="cran-prep: audit existing comments against CRAN (network, read-only)")
+    ap.add_argument("--check-log", help="cran-prep --check: additional 00check.log path")
     ap.add_argument("--no-cran-tests", action="store_true",
                     help="cran-prep: skip the CRAN-mode test report (it runs "
                          "the package's tests once more)")
@@ -1433,6 +1488,8 @@ def main(argv: list[str] | None = None) -> int:
     if ns.kind == "macbuilder" and ns.preview:
         ap.error("--preview does not apply to --kind macbuilder, which uploads; "
                  "use --kind macbuilder-preview to preview")
+    if ns.kind != "cran-prep" and (ns.tag is not None or ns.check or ns.check_log):
+        ap.error("--tag, --check and --check-log apply only to cran-prep")
     if ns.kind == "macbuilder" and not ns.approved_digest:
         ap.error("--kind macbuilder requires --approved-digest "
                  "(run --kind macbuilder-preview first)")
@@ -1451,7 +1508,8 @@ def main(argv: list[str] | None = None) -> int:
                              multi_platform=ns.multi_platform,
                              incoming=ns.incoming,
                              no_cran_tests=ns.no_cran_tests,
-                             submission_holds=ns.submission_holds)
+                             submission_holds=ns.submission_holds, tag=ns.tag,
+                             check=ns.check, check_log=ns.check_log)
     elif ns.kind == "lint" and ns.set_lintr:
         env = write_lintr_file(ns.path)
     elif ns.changed:
@@ -1471,6 +1529,8 @@ def main(argv: list[str] | None = None) -> int:
                   mac_flavor=ns.mac_flavor or "release",
                   approved_digest=ns.approved_digest)
     print(json.dumps(env, indent=2))
+    if ns.check:
+        return {"ok": 0, "warn": 1}.get(env.get("status"), 2)
     if ns.kind == "macbuilder":
         # An upload command exits 0 only on a confirmed upload; a warn
         # (engine_missing) means nothing was sent and must not read as success.
