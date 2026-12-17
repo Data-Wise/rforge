@@ -223,16 +223,17 @@ def _run_rhub(path: str, pkg: dict, *, platforms: list | None = None,
     # rc-mode advisory below.
     platforms_chosen = preset is not None or bool(platforms)
 
-    # Resolve platforms: preset → explicit list → default preset.
-    if preset is not None:
-        if preset not in _RHUB_PRESETS:
-            return {"kind": "rhub", "status": "error", "engine_missing": [],
-                    "messages": [f"Unknown preset '{preset}'. "
-                                 f"Valid presets: {', '.join(_RHUB_PRESETS)}"]}
-        platforms = _RHUB_PRESETS[preset]
-    elif not platforms:
-        # Never pass NULL (or an empty vector) headlessly — fall back to the default preset.
-        platforms = _RHUB_PRESETS["cran-submission"]
+    # Resolve platforms: explicit list → preset → default preset. An explicit
+    # `--platforms` overrides `--preset` (as documented); a preset name is still
+    # validated when both are given so a typo is not silently ignored.
+    if preset is not None and preset not in _RHUB_PRESETS:
+        return {"kind": "rhub", "status": "error", "engine_missing": [],
+                "messages": [f"Unknown preset '{preset}'. "
+                             f"Valid presets: {', '.join(_RHUB_PRESETS)}"]}
+    if not platforms:
+        # Never pass NULL (or an empty vector) headlessly: use the preset, or fall
+        # back to the default preset.
+        platforms = _RHUB_PRESETS[preset or "cran-submission"]
 
     bad = [p for p in platforms if p not in ALLOWED_RHUB_PLATFORMS]
     if bad:
