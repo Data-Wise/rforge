@@ -19,7 +19,7 @@ def release_tree(root: Path, tag: str):
     """Export an exact local tag by immutable commit, never a branch or revision expression."""
     def git(*args):
         return subprocess.run(
-            ["git", "-C", str(root), *args], check=True, capture_output=True,
+            ["git", "--no-replace-objects", "-C", str(root), *args], check=True, capture_output=True,
             timeout=120, text=True,
         ).stdout.strip()
 
@@ -251,11 +251,17 @@ def audit(root, package, *, live=False, logs=(), source=None):
             continue
         if raw.startswith("#"):
             in_section = bool(_PAGE.search(raw))
-            section_dated = in_section and _dated(_strip_md(raw), floor)
+            head_state = _date_state(_strip_md(raw), floor) if in_section else "missing"
+            section_dated = head_state == "ok"
+            if head_state == "ambiguous":
+                warn("ambiguous-date", "Several dates in one heading; mark the read date "
+                                       "with 'read', 'as of' or 'checked'.")
+            elif head_state == "stale":
+                warn("stale-date", "The read date predates the newest check log or is in the future.")
             if _PAGE.search(raw) and not _FLAVOR.search(raw) and not _VERSION.search(_DATE.sub("", raw)) and not _STATUS.search(raw):
                 listing = False
                 continue
-        if _DAY.search(raw):
+        if _DAY.search(_strip_md(raw)):
             warn("day-count", "Refresh the feasibility NOTE day count before uploading.")
         heading = re.match(r"^(?:#+\s*)?(?:platforms? )?not run\b\s*(?::\s*(.*)|$)", raw.replace("**", ""), re.I)
         bullet = bool(listing and re.match(r"^[-*+]\s", raw))

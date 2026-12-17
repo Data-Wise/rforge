@@ -348,3 +348,50 @@ def test_raised_engine_error_keeps_evidence(pkg, monkeypatch, failing):
     assert "[cran-tests] 1 file all-skipped" in env["messages"]
     if failing == "check":
         assert any(st["kind"] == "lint" for st in env["stages"])
+
+
+def test_replacement_refs_cannot_change_the_exported_source(pkg):
+    sha = tag_package(pkg)
+    (pkg / "DESCRIPTION").write_text("Package: medfit\nVersion: 9.9.9\n")
+    git(pkg, "commit", "-qam", "other")
+    other = git(pkg, "rev-parse", "HEAD")
+    git(pkg, "replace", sha, other)
+    from lib import _crancomments as cc
+    with cc.release_tree(pkg, "v0.1.2") as (tree, source):
+        assert source["commit"] == sha
+        assert "Version: 0.1.2" in (tree / "DESCRIPTION").read_text()
+
+
+def test_tagged_r_engines_start_in_the_extracted_tree(pkg, monkeypatch):
+    tag_package(pkg)
+    (pkg / ".Rprofile").write_text("stop('uncommitted startup code')\n")
+    seen = []
+    monkeypatch.setattr(rcmd.shutil, "which", lambda name: "/fake/Rscript")
+
+    class Proc:
+        stdout, stderr, returncode = "{}", "", 0
+
+    real_run = subprocess.run
+
+    def fake_run(cmd, **kw):
+        if cmd[0] == "git":
+            return real_run(cmd, **kw)
+        seen.append(kw.get("cwd"))
+        return Proc()
+
+    monkeypatch.setattr(rcmd.subprocess, "run", fake_run)
+    monkeypatch.setattr(rcmd, "run", lambda kind, path, **kw: (rcmd._invoke_r("1"), {
+        "status": "ok", "kind": kind, "check": {}, "revdep": {"broken": []}})[1])
+    rcmd._run_cran_prep(str(pkg), tag="v0.1.2", no_cran_tests=True)
+    assert seen and all(c and Path(c) != pkg for c in seen)
+    assert rcmd._R_CWD.get() is None
+
+
+@pytest.mark.parametrize("text,rule", [
+    ("**Days since last update:** 3\n", "day-count"),
+    ("## CRAN checks read 2099-01-01\n- All clear.\n", "stale-date"),
+    ("## CRAN checks 2026-12-01 and 2026-12-02\nFine.\n", "ambiguous-date"),
+])
+def test_emphasized_day_count_and_bad_heading_dates(pkg, capsys, text, rule):
+    code, env = audit(pkg, capsys, text)
+    assert code == 1 and rule in {f["rule"] for f in env["findings"]}

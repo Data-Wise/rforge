@@ -17,6 +17,7 @@ Usage: python3 -m lib.rcmd --kind <kind> [--path .] [--as-cran]
 """
 from __future__ import annotations
 
+from contextvars import ContextVar
 import argparse
 import json
 import re
@@ -492,6 +493,11 @@ def console_fallback(kind: str, text: str) -> dict:
     return {"messages": [ln for ln in text.splitlines() if ln.strip()][-10:]}
 
 
+# Set while a tagged release tree is checked: R then starts inside that tree, so an
+# uncommitted .Rprofile in the working checkout cannot run before the engines.
+_R_CWD: ContextVar[str | None] = ContextVar("rforge_r_cwd", default=None)
+
+
 def _invoke_r(snippet: str, *, timeout: float | None = None) -> tuple[str, int]:
     """Run an R snippet via Rscript; return (stdout, exit_code). Mocked in tests.
 
@@ -508,7 +514,7 @@ def _invoke_r(snippet: str, *, timeout: float | None = None) -> tuple[str, int]:
     if rscript is None:
         return ('{"engine_missing":["R"]}', 127)
     try:
-        proc = subprocess.run([rscript, "-e", snippet],
+        proc = subprocess.run([rscript, "-e", snippet], cwd=_R_CWD.get(),
                               capture_output=True, text=True, timeout=timeout)
     except subprocess.TimeoutExpired:
         return ('{"timed_out": true}', 124)
@@ -1147,6 +1153,7 @@ def _prepare_source(path, pkg, root, source, no_revdep, goodpractice,
         # Fail before any remote build is submitted, so a retry cannot duplicate one.
         _crancomments.preflight(root)
     state = {"stages": [], "blockers": [], "dispatched": [], "messages": [], "logs": []}
+    token = _R_CWD.set(str(path)) if source else None
     try:
         return _prepare_steps(path, pkg, root, source, no_revdep, goodpractice, multi_platform,
                               strict, incoming, no_cran_tests, submission_holds, state)
@@ -1156,6 +1163,9 @@ def _prepare_source(path, pkg, root, source, no_revdep, goodpractice,
             pkg, "blocked", state["stages"],
             state["blockers"] + [f"cran-prep stopped: {exc}"], state["dispatched"],
             messages=state["messages"], source=source, check_logs=state["logs"])
+    finally:
+        if token is not None:
+            _R_CWD.reset(token)
 
 
 def _prepare_steps(path, pkg, root, source, no_revdep, goodpractice, multi_platform,
