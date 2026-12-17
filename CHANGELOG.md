@@ -19,16 +19,16 @@ No new commands (50) and no command-surface change.
 - `/rforge:r:macbuilder`: the approval digest now covers the builder flavor.
   A digest previewed for `release` can no longer upload to `devel`, or the
   reverse; the submit refuses and names the flavor. The preview takes
-  `--mac-flavor` and reports `flavor` in its envelope.
+  `--mac-flavor` and reports `flavor` in its envelope (#214).
 - `--kind macbuilder --preview` no longer proceeds to an upload. The submit
   kind refuses `--preview` (API, `rcmd.run` and CLI) before R starts; the
   preview is the separate `macbuilder-preview` kind. Found by a Codex
-  adversarial review of the v2.29.0 branch.
+  adversarial review of the v2.29.0 branch (#214).
 - `/rforge:r:cran-status --save-baseline` no longer saves a `PENDING` run.
   Rows CRAN had not rechecked replaced the saved OK or WARN ranks, so a later
   WARN or NOTE was reported as `version-changed` instead of `worsened`. The
   save is skipped with a note; rerun once CRAN finishes. Found by a Codex
-  adversarial review and reproduced before the fix.
+  adversarial review and reproduced before the fix (#215).
 - Test only: `test_urlcheck_403_non_doi_not_classified` no longer sends live
   requests to `example.com` through `rcmd._probe_status`, which made it fail
   on one `dev` push. The probe is stubbed and an autouse guard fails any other
