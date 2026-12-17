@@ -103,6 +103,9 @@ A poll that always saved would hide a regression after one alarm. Look at it, th
 `--baseline --save-baseline --accept` to accept the new state. To run it on a timer, schedule the same command, for
 example with Claude Code's `/loop`.
 
+A run that is still `PENDING` (CRAN has not rechecked some flavors) is never saved either: the command skips
+the save with a note, so rerun it once CRAN finishes.
+
 ## Step 5: When it says INCOMPLETE or NOT-ON-CRAN
 
 The command fails closed: it never prints `CLEAN` from a page it did not understand.

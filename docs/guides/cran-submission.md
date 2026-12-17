@@ -143,18 +143,25 @@ directories are reachable by anyone who knows or guesses the name, so it runs in
 a read-only preview (package, version, maintainer, the full member listing and a digest), an
 explicit yes from you, then the submit. The submit re-checks the tarball it is about to upload
 against the digest you approved and refuses on any difference, so a package edited after the
-preview is never sent. The command prints the result URL first and does not poll for the result.
+preview is never sent. The digest is also bound to the builder flavor: a preview made for `release`
+cannot upload to `devel`, or the reverse, so run a fresh preview for the other flavor. The command
+prints the result URL first and does not poll for the result.
 
 | Flag | Type | Default | Effect |
 |------|------|---------|--------|
 | `package` | string | current dir | Package path to submit |
 | `--release` | boolean | on | R-release builder; mutually exclusive with `--devel` |
 | `--devel` | boolean | off | R-devel builder |
+| `--mac-flavor` | string | `release` | CLI only (`lib.rcmd`): `release` or `devel`; the submit must use the flavor that was previewed |
 
 ```bash
 /rforge:r:macbuilder            # preview, confirm, then R-release
 /rforge:r:macbuilder --devel    # preview, confirm, then R-devel
 ```
+
+!!! note "`--preview` never uploads"
+    The submit kind refuses `--preview` and sends nothing. The preview is its own kind,
+    `macbuilder-preview`, which is read-only.
 
 !!! warning "A pass here is weak evidence for older macOS"
     To see which OS and CPU CRAN's failing flavors use, run `r:cran-status`, and read the OS the
@@ -487,6 +494,10 @@ times the fastest of the same OS type. Reproduce with `r:rhub` or `r:winbuilder`
 !!! warning "A baseline never forgets a regression by accident"
     `--save-baseline` does not advance past a new or worsened failure. The regression keeps
     exiting 1 until you review it and run `--save-baseline --accept`.
+
+!!! note "A PENDING run is never saved"
+    While CRAN has not rechecked some flavors (`PENDING`), `--save-baseline` skips the save and
+    prints a note, so stale rows cannot replace the saved OK or WARN ranks. Rerun once CRAN finishes.
 
 ## Next steps
 
