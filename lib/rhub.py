@@ -42,7 +42,7 @@ _RHUB_PRESETS = {
 }
 
 # Authoritative R-hub v2 platform tokens — the full `rhub::rhub_platforms()$name`
-# set (reconciled live against rhub 2.x on 2026-06-21; superset of
+# set (reconciled live against rhub 2.0.1 on 2026-12-16; superset of
 # _RHUB_PRESETS values). Regenerate when rhub adds platforms:
 #   Rscript -e 'cat(paste(sort(rhub::rhub_platforms()$name), collapse="\n"))'
 # Validation only rejects tokens NOT in this set (a typo / injection), so the
@@ -54,7 +54,7 @@ ALLOWED_RHUB_PLATFORMS = frozenset({
     # sanitizers / instrumented
     "clang-asan", "gcc-asan", "clang-ubsan", "valgrind", "m1-san", "rchk",
     # compilers
-    "clang16", "clang17", "clang18", "clang19", "clang20", "clang21", "clang22",
+    "clang16", "clang17", "clang18", "clang19", "clang20", "clang21", "clang22", "clang23",
     "gcc13", "gcc14", "gcc15", "gcc16", "intel",
     # special flavours
     "c23", "donttest", "nosuggests", "lto", "mkl", "nold", "noremap", "vnu",

@@ -441,3 +441,12 @@ def test_empty_platforms_list_means_no_choice(tmp_path, monkeypatch):
     for plat in rhub._RHUB_PRESETS["cran-submission"]:
         assert f'"{plat}"' in calls[-1]
 
+
+def test_clang23_is_not_rejected_as_unknown_platform(tmp_path, monkeypatch):
+    """clang23 is a live R-hub platform (rhub 2.0.1); validation must let it through."""
+    _clean_rhub_pkg(tmp_path)
+    _mock_dispatch(monkeypatch)
+    env = rcmd.run("rhub", str(tmp_path), platforms=["clang23"])
+    assert env["status"] == "dispatched"
+    assert not any("Unknown platform" in m for m in env.get("messages", []))
+

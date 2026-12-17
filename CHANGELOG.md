@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `/rforge:r:rhub --platforms clang23` is no longer rejected as an unknown platform. R-hub lists `clang23` (rhub 2.0.1) but the allow-list stopped at `clang22`; the list was re-checked against the live platform set on 2026-12-16 and `clang23` was the only missing token.
 - `/rforge:r:rhub --rc-mode` no longer drops `--preset` or `--platforms` silently: `rc_submit()` takes no platform list, so the run now adds the advisory `rhub_rc_mode_ignores_platforms` naming the platforms that did not run. This also covers the existing presets.
 
 - The test suite no longer leaves its temp trees behind. A new root `pytest.ini` sets `tmp_path_retention_count = 1` and `tmp_path_retention_policy = failed`, so only failed tests keep their folders. One full run used to leave about 126,000 entries (337 MB) under the user's temp folder and pytest kept the last three runs; macOS deletes that folder's contents at boot, before login, so the backlog slowed startup. A run now leaves about 600 entries. The file sits at the repo root so `rootdir`, and with it the pinned A2 node IDs, does not change.
