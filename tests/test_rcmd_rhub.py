@@ -380,3 +380,51 @@ def test_mkl_dispatch_makes_no_real_calls(tmp_path, monkeypatch):
     rcmd.run("rhub", str(tmp_path), preset="numerics")
     assert len(calls) == 1
     assert opened == []
+
+
+# ── rc-mode ignores platforms ───────────────────────────────────────────────
+
+def test_rc_mode_ignores_preset_with_advisory(tmp_path, monkeypatch):
+    """--rc-mode --preset numerics: advisory says it was ignored; no mkl advisory."""
+    _clean_rhub_pkg(tmp_path)
+    calls = _mock_dispatch(monkeypatch)
+    env = rcmd.run("rhub", str(tmp_path), preset="numerics", rc_mode=True)
+    assert env["status"] == "dispatched"
+    codes = _codes(env)
+    assert "rhub_rc_mode_ignores_platforms" in codes
+    assert "rhub_mkl_weak_evidence" not in codes
+    assert len(calls) == 1
+    assert "rc_submit" in calls[0]
+    assert "platforms" not in calls[0]
+    adv = [f for f in env["findings"] if f["code"] == "rhub_rc_mode_ignores_platforms"][0]
+    assert adv["severity"] == "advisory"
+    assert "nold" in adv["message"] and "mkl" in adv["message"]
+    assert "did not run" in adv["message"]
+
+
+def test_rc_mode_ignores_explicit_platforms_with_advisory(tmp_path, monkeypatch):
+    """The same silent drop for explicit --platforms and for the existing presets."""
+    _clean_rhub_pkg(tmp_path)
+    _mock_dispatch(monkeypatch)
+    for kwargs in ({"platforms": ["linux", "windows"]}, {"preset": "cran-submission"}):
+        env = rcmd.run("rhub", str(tmp_path), rc_mode=True, **kwargs)
+        assert env["status"] == "dispatched"
+        assert "rhub_rc_mode_ignores_platforms" in _codes(env)
+
+
+def test_rc_mode_without_platform_choice_has_no_advisory(tmp_path, monkeypatch):
+    """Bare --rc-mode never chose platforms, so there is nothing to warn about."""
+    _clean_rhub_pkg(tmp_path)
+    _mock_dispatch(monkeypatch)
+    env = rcmd.run("rhub", str(tmp_path), rc_mode=True)
+    assert env["status"] == "dispatched"
+    assert "rhub_rc_mode_ignores_platforms" not in _codes(env)
+
+
+def test_non_rc_mode_never_gets_rc_advisory(tmp_path, monkeypatch):
+    """The ignored-platforms advisory is specific to --rc-mode."""
+    _clean_rhub_pkg(tmp_path)
+    _mock_dispatch(monkeypatch)
+    env = rcmd.run("rhub", str(tmp_path), preset="numerics")
+    assert "rhub_rc_mode_ignores_platforms" not in _codes(env)
+

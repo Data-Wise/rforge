@@ -219,6 +219,10 @@ def _run_rhub(path: str, pkg: dict, *, platforms: list | None = None,
     from lib.rcmd import (_parse_json, _invoke_r, console_fallback, normalize,
                           INSTALL_HINT, OPTIONAL_ENGINES)
 
+    # Did the caller choose platforms (before the default fills in)? Used by the
+    # rc-mode advisory below.
+    platforms_chosen = preset is not None or platforms is not None
+
     # Resolve platforms: preset → explicit list → default preset.
     if preset is not None:
         if preset not in _RHUB_PRESETS:
@@ -245,10 +249,23 @@ def _run_rhub(path: str, pkg: dict, *, platforms: list | None = None,
                 "findings": errors}
     advisories = [f for f in preflight if f.get("severity") == "advisory"]
 
-    # mkl advisory: appended after the pre-flight list is built, never blocks.
-    # `--rc-mode` submits through rc_submit() with no platforms, so mkl does not
-    # run there and the advisory would be wrong.
-    if "mkl" in platforms and not rc_mode:
+    # Advisories appended after the pre-flight list is built; neither blocks.
+    # `--rc-mode` submits through rc_submit() with no platforms, so a chosen
+    # platform list is dropped there (and mkl does not run, so no mkl advisory).
+    if rc_mode:
+        if platforms_chosen:
+            advisories.append({
+                "code": "rhub_rc_mode_ignores_platforms",
+                "severity": "advisory",
+                "platforms": list(platforms),
+                "message": (
+                    "--rc-mode submits through rc_submit() on R-hub's shared "
+                    "runners and takes no platform list, so the requested "
+                    f"platforms ({', '.join(platforms)}) did not run. Drop "
+                    "--rc-mode to run them."
+                ),
+            })
+    elif "mkl" in platforms:
         advisories.append(_MKL_ADVISORY)
 
     # Dispatch through the normal R pipeline.
