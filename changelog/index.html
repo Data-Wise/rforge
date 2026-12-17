@@ -3516,6 +3516,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#2291-2026-12-16" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.29.1 — 2026-12-16
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#2290-2026-12-13" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3903,6 +3914,17 @@
       Table of contents
     </label>
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#2291-2026-12-16" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.29.1 — 2026-12-16
+      
+    </span>
+  </a>
+  
+</li>
       
         <li class="md-nav__item">
   <a href="#2290-2026-12-13" class="md-nav__link">
@@ -4309,6 +4331,12 @@
 <p>Release history for the RForge plugin.</p>
 <p>The full changelog lives in the repository:
 <a href="https://github.com/Data-Wise/rforge/blob/main/CHANGELOG.md"><code>CHANGELOG.md</code></a>.</p>
+<hr />
+<h2 id="2291-2026-12-16">2.29.1 — 2026-12-16<a class="headerlink" href="#2291-2026-12-16" title="Permanent link">&para;</a></h2>
+<p>Two safety fixes in the CRAN tooling. <code>/rforge:r:macbuilder</code> now binds your
+approval to the builder flavor and refuses <code>--preview</code> on a submit, and
+<code>/rforge:r:cran-status --save-baseline</code> no longer saves a <code>PENDING</code> run over
+the saved baseline. CI also runs the real-R tests in parallel. 50 commands.</p>
 <hr />
 <h2 id="2290-2026-12-13">2.29.0 — 2026-12-13<a class="headerlink" href="#2290-2026-12-13" title="Permanent link">&para;</a></h2>
 <p>The 50th command, <a href="../guides/badges/"><code>/rforge:badges</code></a>, checks README badges

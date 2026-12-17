@@ -537,10 +537,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#whats-new-in-2290" class="md-nav__link">
+  <a href="#whats-new-in-2291" class="md-nav__link">
     <span class="md-ellipsis">
       
-        🆕 What's new in 2.29.0
+        🆕 What's new in 2.29.1
       
     </span>
   </a>
@@ -3778,10 +3778,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#whats-new-in-2290" class="md-nav__link">
+  <a href="#whats-new-in-2291" class="md-nav__link">
     <span class="md-ellipsis">
       
-        🆕 What's new in 2.29.0
+        🆕 What's new in 2.29.1
       
     </span>
   </a>
@@ -4020,7 +4020,14 @@ wraps the standard R toolchain; it doesn't replace it.</p>
 <p class="admonition-title">Migrating from v1.2.x?</p>
 <p>If <code>~/.claude/settings.json</code> still has an <code>mcpServers.rforge</code> entry, it's no longer needed; remove it. See the <a href="migration/rforge-mcp-deprecation/">migration guide</a>.</p>
 </div>
-<h2 id="whats-new-in-2290">🆕 What's new in 2.29.0<a class="headerlink" href="#whats-new-in-2290" title="Permanent link">&para;</a></h2>
+<h2 id="whats-new-in-2291">🆕 What's new in 2.29.1<a class="headerlink" href="#whats-new-in-2291" title="Permanent link">&para;</a></h2>
+<p><strong>Two safety fixes, no new commands.</strong> <code>/rforge:r:macbuilder</code> now binds your
+approval to the builder flavor, so a preview for <code>release</code> cannot upload to
+<code>devel</code>, and <code>--preview</code> no longer reaches an upload. <code>/rforge:r:cran-status
+--save-baseline</code> skips a <code>PENDING</code> run instead of overwriting the saved
+baseline. See the <a href="changelog/">changelog</a>.</p>
+<details class="note">
+<summary>From 2.29.0</summary>
 <p><strong>Check README badges before publishing.</strong> Run <code>/rforge:badges</code> in a package
 to find duplicates, missing workflows and build badges that follow the wrong
 branch. The default audit runs offline.</p>
@@ -4048,6 +4055,7 @@ branch. The default audit runs offline.</p>
 </table>
 <p>All three commands leave files unchanged. The <a href="guides/badges/">badge guide</a>
 explains how to review and apply a preview.</p>
+</details>
 <details class="note">
 <summary>From 2.28.0</summary>
 <ul>

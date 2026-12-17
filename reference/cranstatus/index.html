@@ -3886,8 +3886,8 @@ a baseline flavor that vanished without CRAN retiring it ends the report
 understand.</p>
 <p>Baseline: <code>--baseline [FILE]</code> diffs against a saved snapshot (bare
 <code>--baseline</code> uses <code>~/.rforge/cran-status/&lt;package&gt;.json</code>). <code>--save-baseline</code>
-writes the current snapshot, but never after <code>INCOMPLETE</code> or <code>NOT-ON-CRAN</code>,
-and never past a regression unless <code>--accept</code> is also given.</p>
+writes the current snapshot, but never after <code>INCOMPLETE</code>, <code>NOT-ON-CRAN</code> or
+<code>PENDING</code> (rank-less rows would erase the ranks a later diff needs), and never past a regression unless <code>--accept</code> is also given.</p>
 <p>Usage (CLI, from an R package root or with <code>--package</code>):
     python3 -m lib.cranstatus                          # package from ./DESCRIPTION
     python3 -m lib.cranstatus --package medfit --format json

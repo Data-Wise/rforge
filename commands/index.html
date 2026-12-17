@@ -7266,9 +7266,9 @@ the package source to a public service, so it never runs without your yes.</p>
 </span></code></pre></div>
 <p><strong>Executes:</strong></p>
 <ul>
-<li>Preview: <code>python3 -m lib.rcmd --kind macbuilder-preview --path &lt;P&gt;</code> builds the tarball once and prints the package, version, maintainer, member listing and a manifest digest (read-only except a temporary tarball)</li>
+<li>Preview: <code>python3 -m lib.rcmd --kind macbuilder-preview --path &lt;P&gt; --mac-flavor &lt;release|devel&gt;</code> (same flavor as the submit; the digest is bound to it, so the other flavor needs a fresh preview) builds the tarball once and prints the package, version, maintainer, member listing and a manifest digest (read-only except a temporary tarball)</li>
 <li>Confirmation: Claude shows the preview and the public-exposure notice, then asks for an explicit yes naming package, version and maintainer; there is no bypass flag</li>
-<li>Submit: <code>python3 -m lib.rcmd --kind macbuilder --path &lt;P&gt; --mac-flavor &lt;release|devel&gt; --approved-digest &lt;D&gt;</code> re-checks the tarball about to be uploaded against the previewed digest at the moment of upload and refuses on any difference; nothing is sent in that case</li>
+<li>Submit: <code>python3 -m lib.rcmd --kind macbuilder --path &lt;P&gt; --mac-flavor &lt;release|devel&gt; --approved-digest &lt;D&gt;</code> re-checks the tarball about to be uploaded against the previewed digest at the moment of upload and refuses on any difference, including a different flavor; nothing is sent in that case. Never pass <code>--preview</code> to the submit kind: it refuses the flag and sends nothing</li>
 <li>Result: status <code>dispatched</code> only when the upload happened and a <code>https://mac.r-project.org/</code> URL came back; the URL is printed first, never hidden</li>
 <li>The builder exposes uploaded files to anyone who knows or guesses the job directory; the manual is built too, so LaTeX is required</li>
 <li>Needs <code>devtools</code>, <code>httr2</code> and <code>jsonlite</code>; a missing one reports a warning with the install hint</li>
