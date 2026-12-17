@@ -326,3 +326,25 @@ def test_early_failure_keeps_tagged_test_evidence(pkg, monkeypatch, failing):
     env = rcmd._run_cran_prep(str(pkg), tag="v0.1.2")
     assert env["status"] == "blocked" and measured in env["stages"]
     assert "[cran-tests] 1 file all-skipped" in env["messages"]
+
+
+@pytest.mark.parametrize("failing", ["lint", "check"])
+def test_raised_engine_error_keeps_evidence(pkg, monkeypatch, failing):
+    sha = tag_package(pkg)
+    measured = {"kind": "cran-tests", "status": "warn", "outcome": "measured",
+                "messages": ["1 file all-skipped"], "findings": [], "counts": {}}
+    monkeypatch.setattr(rcmd._crantests, "run", lambda path: measured)
+
+    def engine(kind, path, **kw):
+        if kind == failing:
+            raise OSError("engine crashed")
+        return {"status": "ok", "kind": kind, "check": {"log_paths": ["/kept/00check.log"]},
+                "revdep": {"broken": []}}
+
+    monkeypatch.setattr(rcmd, "run", engine)
+    env = rcmd._run_cran_prep(str(pkg), tag="v0.1.2")
+    assert env["status"] == "blocked" and "engine crashed" in str(env["blockers"])
+    assert measured in env["stages"] and env["source"]["commit"] == sha
+    assert "[cran-tests] 1 file all-skipped" in env["messages"]
+    if failing == "check":
+        assert any(st["kind"] == "lint" for st in env["stages"])

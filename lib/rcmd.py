@@ -1146,9 +1146,24 @@ def _prepare_source(path, pkg, root, source, no_revdep, goodpractice,
     if multi_platform:
         # Fail before any remote build is submitted, so a retry cannot duplicate one.
         _crancomments.preflight(root)
-    stages, blockers, dispatched, messages = [], [], [], []
+    state = {"stages": [], "blockers": [], "dispatched": [], "messages": [], "logs": []}
+    try:
+        return _prepare_steps(path, pkg, root, source, no_revdep, goodpractice, multi_platform,
+                              strict, incoming, no_cran_tests, submission_holds, state)
+    except (ValueError, OSError, subprocess.SubprocessError, tarfile.TarError) as exc:
+        # An engine raised: keep every stage, message, receipt and log gathered so far.
+        return _cran_prep_envelope(
+            pkg, "blocked", state["stages"],
+            state["blockers"] + [f"cran-prep stopped: {exc}"], state["dispatched"],
+            messages=state["messages"], source=source, check_logs=state["logs"])
+
+
+def _prepare_steps(path, pkg, root, source, no_revdep, goodpractice, multi_platform,
+                   strict, incoming, no_cran_tests, submission_holds, state):
+    stages, blockers, dispatched, messages = (state["stages"], state["blockers"],
+                                              state["dispatched"], state["messages"])
     revdep_env = None  # may stay None when no_revdep=True
-    logs = []
+    logs = state["logs"]
     # Measure an unmodified archive before other engines create build products.
     tagged_tests = _crantests.run(path) if source and not no_cran_tests else None
     if tagged_tests is not None:
