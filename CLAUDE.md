@@ -22,7 +22,7 @@ Do not expand this adapter into website generation or a full Claude command port
 
 ## Current state (2026-12-16)
 
-**v2.29.1 (local release preparation, patch, 50 commands, no command-surface change):** macbuilder approval binds to the builder flavor and `--preview` is refused on a submit (#214); `r:cran-status --save-baseline` skips a `PENDING` run (#215); the real-R CI job runs in parallel (#218) and one unit test no longer probes the network (#219). Records: `.STATUS`, CHANGELOG `[2.29.1]`.
+**v2.29.1 (2026-12-16, released, patch, 50 commands, no command-surface change):** macbuilder approval binds to the builder flavor and `--preview` is refused on a submit (#214); `r:cran-status --save-baseline` skips a `PENDING` run (#215); the real-R CI job runs in parallel (#218) and one unit test no longer probes the network (#219). Records: `.STATUS`, CHANGELOG `[2.29.1]`.
 
 **v2.29.0 (2026-12-13, released, minor, 50 commands)** adds `/rforge:badges` for offline README audits, optional live checks and reviewed dashboard sync. See `docs/guides/badges.md`.
 
