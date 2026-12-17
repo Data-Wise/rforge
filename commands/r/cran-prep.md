@@ -12,7 +12,7 @@ arguments:
     required: false
     type: string
   - name: check
-    description: Read existing comments and compare claims with CRAN over the network
+    description: Audit existing comments (freshness, source, day counts, declared platform gaps) using CRAN flavor data over the network
     required: false
     type: boolean
     default: false

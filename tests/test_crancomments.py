@@ -34,7 +34,7 @@ def audit(pkg, capsys, text, *extra):
     return code, json.loads(capsys.readouterr().out)
 
 
-def test_flavor_versions_dates_days_and_coverage(pkg, capsys):
+def test_days_dates_coverage_and_manual_claims(pkg, capsys):
     code, env = audit(pkg, capsys, """Days since last update: 3
 CRAN checks: r-release-windows-x86_64 still shows 0.1.2 OK.
 As of 2026-12-03, five Windows and Linux rows still show 0.1.1.
@@ -42,25 +42,27 @@ Not run:
 - macOS Ventura
 - r-devel-windows-x86_64
 """)
+    rules = [f["rule"] for f in env["findings"]]
     assert code == 1
-    assert {"day-count", "undated", "version-mismatch", "status-mismatch",
-            "count-mismatch"} <= {f["rule"] for f in env["findings"]}
-    assert "0.1.1" in str(env["findings"])
+    assert "day-count" in rules and "undated" in rules
+    assert rules.count("manual-claim") == 2 and env["manual_claims"] == 2
+    assert not {"version-mismatch", "status-mismatch", "count-mismatch"} & set(rules)
     assert "r-release-macos-x86_64" in env["not_run"]
     assert "r-release-macos-arm64" not in env["not_run"]
     assert "r-devel-windows-x86_64" in env["not_run"]
 
 
-def test_current_dated_claims_and_older_file(pkg, capsys):
-    text = ("CRAN checks read 2026-12-03: r-release-windows-x86_64 0.1.1 ERROR.\n"
-            "As of 2026-12-03, four Windows and Linux rows still show 0.1.1.\n")
+def test_dated_claims_are_listed_not_judged(pkg, capsys):
+    text = ("CRAN checks read 2026-12-03: r-release-windows-x86_64 0.1.2 OK.\n"
+            "As of _2026-12-03_, five rows on Windows at 0.1.1.\n")
     log = pkg / "00check.log"
     log.touch()
     code, env = audit(pkg, capsys, text)
-    assert code == 0 and not env["findings"]
+    assert code == 0 and env["manual_claims"] == 2
+    assert {f["rule"] for f in env["findings"]} == {"manual-claim"}
     os.utime(log, (2000000000, 2000000000))
     code, env = audit(pkg, capsys, text)
-    assert code == 1 and [f["rule"] for f in env["findings"]] == ["older-than-check"]
+    assert code == 1 and "older-than-check" in {f["rule"] for f in env["findings"]}
 
 
 def test_offline_cannot_clear_claims(pkg, capsys, monkeypatch):
@@ -115,21 +117,6 @@ def test_tag_guard_and_no_overwrite(pkg, monkeypatch):
     assert sha in draft and "not measured" in draft and "0 tests" not in draft
 
 
-def test_negated_claim_is_not_verified(pkg, capsys):
-    code, env = audit(pkg, capsys, "CRAN checks read 2026-12-03: "
-                      "r-release-windows-x86_64 0.1.1 is no longer ERROR.\n")
-    assert code == 1
-    assert "unverified-claim" in {f["rule"] for f in env["findings"]}
-
-
-def test_dated_section_row_count_is_compared(pkg, capsys):
-    code, env = audit(pkg, capsys, "## CRAN checks read 2026-12-03\n"
-                      "Five Windows and Linux rows at 0.1.1.\n")
-    assert code == 1
-    assert env["claims_reviewed"] == 1
-    assert "count-mismatch" in {f["rule"] for f in env["findings"]}
-
-
 def test_empty_check_log_never_prepares(pkg, capsys, monkeypatch):
     called = []
     monkeypatch.setattr(rcmd, "_prepare_source", lambda *a, **k: called.append(1))
@@ -137,86 +124,3 @@ def test_empty_check_log_never_prepares(pkg, capsys, monkeypatch):
     code = rcmd.main(["--kind", "cran-prep", "--path", str(pkg), "--check-log", ""])
     assert code != 0 and not called
     assert (pkg / "cran-comments.md").read_text() == "keep\n"
-
-
-@pytest.mark.parametrize("claim", [
-    "CRAN checks read 2026-12-03: r-release-windows-x86_64 0.1.1 has no ERROR.",
-    "CRAN checks read 2026-12-03: r-release-windows-x86_64 0.1.1 doesn\u2019t show ERROR.",
-    "## CRAN checks read 2026-12-03\nFour Windows and two Linux rows at 0.1.1.",
-])
-def test_ambiguous_claims_are_unverified(pkg, capsys, claim):
-    code, env = audit(pkg, capsys, claim + "\n")
-    assert code == 1
-    assert "unverified-claim" in {f["rule"] for f in env["findings"]}
-
-
-@pytest.mark.parametrize("claim", [
-    "CRAN checks read 2026-12-03: r-release-windows-x86_64 0.1.1 has 0 ERROR.",
-    "CRAN checks read 2026-12-03: r-release-windows-x86_64 0.1.1 has 0 ERRORs.",
-    "CRAN checks read 2026-12-03: r-release-windows-x86_64 0.1.1 has zero errors.",
-    "## CRAN checks read 2026-12-03\nFour Windows and **two** Linux rows at 0.1.1.",
-    "## CRAN checks read 2026-12-03\nFive Windows rows at 0.1.1 including r-release-windows-x86_64.",
-])
-def test_round3_false_clean_claims_are_unverified(pkg, capsys, claim):
-    code, env = audit(pkg, capsys, claim + "\n")
-    assert code == 1
-    assert "unverified-claim" in {f["rule"] for f in env["findings"]}
-
-
-@pytest.mark.parametrize("claim", [
-    "r-release-windows-x86_64 0.1.1 (ERROR: 0).",
-    "Five rows on Windows at 0.1.1 including r-release-windows-x86_64.",
-    "Four Windows and __two__ Linux rows at 0.1.1.",
-    "r-release-windows-x86_64 0.1.1 has no ERROR.",
-])
-def test_only_strict_forms_are_verified(pkg, capsys, claim):
-    code, env = audit(pkg, capsys, "## CRAN checks read 2026-12-03\n" + claim + "\n")
-    assert code == 1
-    assert "unverified-claim" in {f["rule"] for f in env["findings"]}
-
-
-def test_emphasis_is_stripped_before_comparison(pkg, capsys):
-    code, env = audit(pkg, capsys, "## CRAN checks read 2026-12-03\n"
-                      "r-release-windows-x86_64 0.1.1 _OK_.\n")
-    assert code == 1
-    assert "status-mismatch" in {f["rule"] for f in env["findings"]}
-
-
-@pytest.mark.parametrize("claim,rule", [
-    ("As of 2026-12-03, five Windows and Linux rows at 0.1.1.", "count-mismatch"),
-    ("As of 2026-12-03, five Windows and Linux rows have 0.1.1.", "count-mismatch"),
-    ("## CRAN checks read 2026-12-03\n_r-release-windows-x86_64_ 0.1.2 OK.", "version-mismatch"),
-    ("## CRAN checks read 2026-12-03\n__r-release-windows-x86_64__ 0.1.2 OK.", "version-mismatch"),
-    ("## CRAN checks read 2026-12-03\n* r-release-windows-x86_64 0.1.2 OK.", "version-mismatch"),
-    ("## CRAN checks read 2026-12-03\n+ r-release-windows-x86_64 0.1.2 OK.", "version-mismatch"),
-])
-def test_candidates_follow_the_normalized_whitelist(pkg, capsys, claim, rule):
-    code, env = audit(pkg, capsys, claim + "\n")
-    assert code == 1 and env["claims_reviewed"] == 1
-    assert rule in {f["rule"] for f in env["findings"]}
-
-
-def test_matching_list_item_is_clean(pkg, capsys):
-    code, env = audit(pkg, capsys, "## CRAN checks read 2026-12-03\n"
-                      "- r-release-windows-x86_64 0.1.1 ERROR.\n")
-    assert code == 0 and not env["findings"] and env["claims_reviewed"] == 1
-
-
-@pytest.mark.parametrize("text,rules", [
-    ("As of 2026-12-03, four Windows and two Linux rows at 0.1.1.", {"unverified-claim"}),
-    ("Not run:\n- macOS Ventura\n\n- CRAN checks read 2026-12-03: r-release-windows-x86_64 0.1.2 OK.",
-     {"version-mismatch"}),
-])
-def test_round6_candidates_reach_comparison(pkg, capsys, text, rules):
-    code, env = audit(pkg, capsys, text + "\n")
-    assert code == 1 and env["claims_reviewed"] == 1
-    assert rules <= {f["rule"] for f in env["findings"]}
-    assert "r-release-windows-x86_64" not in env["not_run"]
-
-
-def test_emphasized_read_date_is_a_date(pkg, capsys):
-    code, env = audit(pkg, capsys, "As of _2026-12-03_, four Windows and Linux rows at 0.1.1.\n")
-    assert code == 0 and not env["findings"]
-    code, env = audit(pkg, capsys, "## CRAN checks read _2026-12-03_\n"
-                      "- r-release-windows-x86_64 0.1.1 ERROR.\n")
-    assert code == 0 and not env["findings"]

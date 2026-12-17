@@ -1662,7 +1662,7 @@ Per-package CRAN-readiness gate — runs the full pre-submission sequence and ge
 | `--goodpractice` | optional | Also run the advisory goodpractice bundle (default: false) |
 | `--multi-platform` | optional | Dispatch win-builder + R-hub async checks (default: false) |
 | `--tag TAG` | optional | Prepare from a local tag, or verify the recorded commit with `--check`. Incompatible with dispatch. |
-| `--check` | optional | Read-only review of existing comments against CRAN check and flavor pages. |
+| `--check` | optional | Read-only audit of existing comments: freshness, source commit, day counts, read dates and declared platform gaps. CRAN statements are listed for manual comparison. |
 | `--check-log FILE` | optional | Include a retained check log in the `--check` freshness comparison. |
 | `--no-revdep` | optional | Record the reverse-dependency check as not run in `cran-comments.md` (default: false) |
 | `--no-cran-tests` | optional | Skip the advisory CRAN-mode test report, which runs the package tests once more (default: false) |

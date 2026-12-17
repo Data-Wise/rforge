@@ -260,7 +260,7 @@ LaTeX is available.
 | `--goodpractice` | boolean | `false` | Also run the advisory `goodpractice` bundle |
 | `--multi-platform` | boolean | `false` | Dispatch win-builder + R-hub (async) |
 | `--tag` | string | unset | Use a local release tag or check the recorded commit |
-| `--check` | boolean | `false` | Audit existing comments against CRAN without writing |
+| `--check` | boolean | `false` | Audit existing comments without writing |
 | `--check-log` | path | unset | Include another log in the audit |
 | `--no-revdep` | boolean | `false` | Skip the reverse-dependency check |
 | `--no-cran-tests` | boolean | `false` | Skip the advisory CRAN-mode test report (it runs the package tests once more) |
@@ -320,13 +320,17 @@ Not run:
 - r-devel-windows-x86_64
 ```
 
-The audit flags feasibility day counts, missing read dates and contradictions
-in recognized flavor versions, statuses and row counts. It maps declared
-gaps to `not_run` flavor names. Unrecognized platforms need manual review.
-Omitting a flavor from the list does not prove coverage. Arbitrary prose,
-tables and wrapped claims require manual review. Exit 0 means no findings
-detected, 1 indicates findings and 2 indicates incomplete evidence or invalid
-input. The audit never grants submission approval.
+The audit flags feasibility day counts, missing read dates, a file older than
+the newest check log and a source commit that does not match `--tag`. It maps
+declared gaps to `not_run` flavor names. Unrecognized platforms need manual
+review. Omitting a flavor from the list does not prove coverage.
+
+The audit does not read prose claims. Each statement that names a CRAN flavor,
+the CRAN check page or a platform row count appears as a `manual-claim` finding
+and in `manual_claims`; compare those with the CRAN check page yourself. These
+findings do not change the exit code. Exit 0 means no problems detected, 1
+indicates findings and 2 indicates incomplete evidence or invalid input. The
+audit never grants submission approval.
 
 ### Verdicts
 

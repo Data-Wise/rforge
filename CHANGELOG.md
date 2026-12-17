@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `/rforge:r:cran-prep --tag TAG` measures release evidence from an isolated Git archive. `--check` reviews existing comments against CRAN and checks log freshness, day counts, dates and declared platform gaps. `--check-log FILE` includes an external log (#165).
+- `/rforge:r:cran-prep --tag TAG` measures release evidence from an isolated Git archive. `--check` audits existing comments for log freshness, source commit, day counts, read dates and declared platform gaps against CRAN flavor data, and lists CRAN statements for manual comparison without judging them. `--check-log FILE` includes an external log (#165).
 
 ### Fixed
 
