@@ -20,9 +20,11 @@ variadic-signature limits and an unexplained restricted-session check terminatio
 remain; see the spec for evidence and unexercised edge cases.
 Do not expand this adapter into website generation or a full Claude command port.
 
-## Current state (2026-12-13)
+## Current state (2026-12-16)
 
-**v2.29.0 (local release preparation, minor, 50 commands)** adds `/rforge:badges` for offline README audits, optional live checks and reviewed dashboard sync. See `docs/guides/badges.md`.
+**v2.29.1 (local release preparation, patch, 50 commands, no command-surface change):** macbuilder approval binds to the builder flavor and `--preview` is refused on a submit (#214); `r:cran-status --save-baseline` skips a `PENDING` run (#215); the real-R CI job runs in parallel (#218) and one unit test no longer probes the network (#219). Records: `.STATUS`, CHANGELOG `[2.29.1]`.
+
+**v2.29.0 (2026-12-13, released, minor, 50 commands)** adds `/rforge:badges` for offline README audits, optional live checks and reviewed dashboard sync. See `docs/guides/badges.md`.
 
 **v2.28.0 (2026-12-11, released, minor, 49 commands; two new commands):** `/rforge:harness:review` (PR A, merged) and `/rforge:harness:setup` (PR B, #206) over public module `lib/harness.py`: audit, then plan or write an R package's agent harness (dry run by default, never overwrites an edited file, git calls hardened). Records: `.STATUS`, CHANGELOG `[2.28.0]`.
 

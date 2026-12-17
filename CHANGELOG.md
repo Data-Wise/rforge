@@ -9,21 +9,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.29.1] - 2026-12-16
+
+A patch release: two safety fixes in the CRAN tooling and faster, steadier CI.
+No new commands (50) and no command-surface change.
+
 ### Fixed
 
 - `/rforge:r:macbuilder`: the approval digest now covers the builder flavor.
   A digest previewed for `release` can no longer upload to `devel`, or the
   reverse; the submit refuses and names the flavor. The preview takes
-  `--mac-flavor` and reports `flavor` in its envelope.
+  `--mac-flavor` and reports `flavor` in its envelope (#214).
 - `--kind macbuilder --preview` no longer proceeds to an upload. The submit
   kind refuses `--preview` (API, `rcmd.run` and CLI) before R starts; the
   preview is the separate `macbuilder-preview` kind. Found by a Codex
-  adversarial review of the v2.29.0 branch.
+  adversarial review of the v2.29.0 branch (#214).
 - `/rforge:r:cran-status --save-baseline` no longer saves a `PENDING` run.
   Rows CRAN had not rechecked replaced the saved OK or WARN ranks, so a later
   WARN or NOTE was reported as `version-changed` instead of `worsened`. The
   save is skipped with a note; rerun once CRAN finishes. Found by a Codex
-  adversarial review and reproduced before the fix.
+  adversarial review and reproduced before the fix (#215).
+- Test only: `test_urlcheck_403_non_doi_not_classified` no longer sends live
+  requests to `example.com` through `rcmd._probe_status`, which made it fail
+  on one `dev` push. The probe is stubbed and an autouse guard fails any other
+  test in that file that reaches it (#219).
+
+### Changed
+
+- CI prints the 25 slowest tests in the main pytest step and in the real-R
+  step (`--durations=25`, #213).
+- The real-R CI job runs its tests in parallel with pytest-xdist. Over two
+  runs the pytest step went from about 114 s to 43 to 49 s and the job from a
+  204 s median to 120 to 136 s, with the same 65 tests passing (#218).
 
 ## [2.29.0] - 2026-12-13
 
