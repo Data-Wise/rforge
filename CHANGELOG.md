@@ -9,7 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `/rforge:r:rhub --preset numerics` runs `linux`, `atlas`, `nold` and `mkl`: the reference run, an alternate BLAS, R built without long double (CRAN's noLD check) and Intel MKL. It is not in the submission presets because `nold` and `mkl` add run time and queue cost. R-hub's own platform descriptions come back `NA`, so the meanings come from the platform names. A run with an `mkl` platform adds the advisory `rhub_mkl_weak_evidence` (a green run does not certify BLAS-independence; the medfit ADR's N-8 protocol is still proposed). No new command (50).
+
 ### Fixed
+
+- `/rforge:r:rhub --rc-mode` no longer drops `--preset` or `--platforms` silently: `rc_submit()` takes no platform list, so the run now adds the advisory `rhub_rc_mode_ignores_platforms` naming the platforms that did not run. This also covers the existing presets.
 
 - The test suite no longer leaves its temp trees behind. A new root `pytest.ini` sets `tmp_path_retention_count = 1` and `tmp_path_retention_policy = failed`, so only failed tests keep their folders. One full run used to leave about 126,000 entries (337 MB) under the user's temp folder and pytest kept the last three runs; macOS deletes that folder's contents at boot, before login, so the backlog slowed startup. A run now leaves about 600 entries. The file sits at the repo root so `rootdir`, and with it the pinned A2 node IDs, does not change.
 

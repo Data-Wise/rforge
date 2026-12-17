@@ -1611,7 +1611,7 @@ Multi-platform checks via R-hub v2 (`rhub::rhub_check`) — async dispatch via G
 |---|---|---|
 | `package` | optional | Package path (defaults to current directory) |
 | `--platforms` | optional | Comma-separated platform list (e.g. `linux,windows,macos-arm64,atlas`); overrides preset |
-| `--preset` | optional | Named platform preset: `cran-submission` (default), `cran-submission-strict`, `sanitizers`, `all-vm` |
+| `--preset` | optional | Named platform preset: `cran-submission` (default), `cran-submission-strict`, `sanitizers`, `all-vm`, `numerics` (linux, atlas, nold, mkl) |
 | `--rc-mode` | optional | Use RC shared runners via `rc_submit()` instead of your own GitHub account |
 
 **Examples:**
@@ -1621,6 +1621,8 @@ Multi-platform checks via R-hub v2 (`rhub::rhub_check`) — async dispatch via G
 /rforge:r:rhub
 # Named preset (adds clang-asan)
 /rforge:r:rhub --preset cran-submission-strict
+# Arithmetic platforms (reference run, alternate BLAS, no long double, MKL)
+/rforge:r:rhub --preset numerics
 # Explicit platforms
 /rforge:r:rhub --platforms linux,windows,macos-arm64
 # RC shared runners
@@ -1632,7 +1634,7 @@ Multi-platform checks via R-hub v2 (`rhub::rhub_check`) — async dispatch via G
 - Runs `rhub::rhub_check(platforms=...)` — triggers GitHub Actions workflows across the selected platforms (always passed explicitly; never `NULL`, never an interactive menu)
 - **Async dispatch** — results appear in the repo's Actions tab; the URL is built from your git remote and opened in your browser
 - **Never** calls `rhub::rhub_setup()` — `.github/workflows/rhub.yaml` must already exist and be committed (pre-flight hard-stops with `rhub_yaml_missing` if absent)
-- Pre-flight: hard-blocks broken platforms (e.g. `macos`); advises on missing `pak-version: stable` and broken default-config platforms (advisories don't block)
+- Pre-flight: hard-blocks broken platforms (e.g. `macos`); advises on missing `pak-version: stable`, broken default-config platforms, an `mkl` platform (weak evidence until the medfit numerical ADR's N-8 protocol is settled) and `--rc-mode` dropping a chosen `--preset`/`--platforms` (advisories don't block)
 - A GitHub remote is required
 - `rhub` is optional — if missing, reports 🟡 with install hint
 
