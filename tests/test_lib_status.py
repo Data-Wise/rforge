@@ -232,6 +232,13 @@ def test_parse_status_file_empty_returns_default_summary():
         ("📊 PROGRESS: 100%", 100),
         # CRLF files
         ("📊 PROGRESS: 40%\r\n", 40),
+        # only a bare percent or a progress suffix is a declaration, not metric prose
+        ("📊 98% unit test coverage\n📊 PROGRESS: 40%", 40),
+        ("📊 98% of the tests passed\n📊 PROGRESS: 40%", 40),
+        ("📊 98% unit test coverage\r\n📊 PROGRESS: 40%\r\n", 40),
+        ("📊 98% of the tests passed", None),
+        ("📊 40% complete", 40),
+        ("📊 PROGRESS: 40% done.", 40),
     ],
 )
 def test_progress_uses_only_current_declaration(content, expected):

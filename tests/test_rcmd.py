@@ -1609,3 +1609,33 @@ def test_complete_revdep_result_still_passes_and_warns():
     warn = {"broken": [], "failures": [], "new_problems": ["pkgN"]}
     assert rcmd.normalize("revdep", warn, 0, None)["status"] == "warn"
 
+
+@pytest.mark.parametrize("bad", [None, {}, False, "", 7, ["x"]])
+def test_malformed_new_problems_entry_is_never_ok_or_warn(bad):
+    """Every new_problems entry must be a non-empty package-name string."""
+    raw = {"broken": [], "failures": [], "new_problems": [bad]}
+    assert rcmd.normalize("revdep", raw, 0, None)["status"] == "error"
+
+
+@pytest.mark.parametrize(
+    "revdep",
+    [
+        {"broken": []},
+        {"broken": [], "failures": None, "new_problems": []},
+        {"broken": [], "failures": [], "new_problems": None},
+        {"broken": [], "failures": [], "new_problems": ["pkgN"]},
+    ],
+)
+def test_cran_comments_never_says_clean_for_an_incomplete_envelope(revdep):
+    """The public renderer must not trust a hand-built envelope the normalizer would reject."""
+    env = {"kind": "revdep", "status": "ok", "revdep": revdep}
+    text = rcmd.render_cran_comments("foo", "1.0", {}, env)
+    assert "No broken reverse dependencies" not in text
+    assert "incomplete" in text.lower()
+
+
+def test_cran_comments_clean_statement_needs_all_three_empty_lists():
+    env = {"kind": "revdep", "status": "ok",
+           "revdep": {"broken": [], "failures": [], "new_problems": []}}
+    assert "No broken reverse dependencies" in rcmd.render_cran_comments("foo", "1.0", {}, env)
+
