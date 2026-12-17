@@ -1610,7 +1610,11 @@ def test_complete_revdep_result_still_passes_and_warns():
     assert rcmd.normalize("revdep", warn, 0, None)["status"] == "warn"
 
 
-@pytest.mark.parametrize("bad", [None, {}, False, "", " ", "   ", "\t", " \n", 7, ["x"]])
+@pytest.mark.parametrize(
+    "bad",
+    [None, {}, False, "", " ", "   ", "\t", " \n", 7, ["x"],
+     "\u200b", "\ufeff", "pkg A", "pkg\nB", "9pkg", "pkg.", ".pkg", "p", "pkg-name"],
+)
 def test_malformed_new_problems_entry_is_never_ok_or_warn(bad):
     """Every new_problems entry must be a non-empty package-name string."""
     raw = {"broken": [], "failures": [], "new_problems": [bad]}
@@ -1639,3 +1643,10 @@ def test_cran_comments_clean_statement_needs_all_three_empty_lists():
            "revdep": {"broken": [], "failures": [], "new_problems": []}}
     assert "No broken reverse dependencies" in rcmd.render_cran_comments("foo", "1.0", {}, env)
 
+
+
+
+@pytest.mark.parametrize("name", ["pkgN", "data.table", "R6", "ab"])
+def test_valid_r_package_names_in_new_problems_still_warn(name):
+    raw = {"broken": [], "failures": [], "new_problems": [name]}
+    assert rcmd.normalize("revdep", raw, 0, None)["status"] == "warn"

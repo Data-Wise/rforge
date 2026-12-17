@@ -146,8 +146,13 @@ _EMOJI_PROGRESS_RE = re.compile(
 )
 # After the percent, only an end of line or a short progress suffix may follow. Anything else
 # ("98% coverage", "98% of the tests passed") is metric prose, not a progress declaration.
-_PROGRESS_SUFFIX_RE = re.compile(r"[ \t]*(?:complete(?:d)?|done)?[ \t]*\.?[ \t]*\r?$", re.IGNORECASE)
-_WRAPPED_PROSE_RE = re.compile(r"[ \t]+[A-Za-z]")
+_PROGRESS_SUFFIX_RE = re.compile(
+    r"[ \t]*(?P<sfx>complete(?:d)?|done)?[ \t]*\.?[ \t]*\r?$", re.IGNORECASE
+)
+# An indented line is wrapped prose unless it opens with a structural marker: a bullet, a
+# heading, a quote, a checklist box or a numbered item. The first character may be a digit,
+# a symbol or any letter ("30-day uptime", "± 1% coverage", "éxito").
+_WRAPPED_PROSE_RE = re.compile(r"[ \t]+(?![-*•#>\[]|\d+[.)][ \t]|\r?$)\S")
 _PHASE_RE = re.compile(r"Phase\s+([^\n:]+):", re.IGNORECASE)
 _COMPLETED_RE = re.compile(
     r"✅ JUST COMPLETED[^\n]*\n([\s\S]*?)(?=\n[─━═]|\n\n📋|\n\n🎯|$)"
@@ -270,10 +275,13 @@ def parse_status_file(content: str) -> StatusFileSummary:
             value = int(m.group("n"))
             lines_after = content[m.end():].split("\n")
             rest, following = lines_after[0], (lines_after[1] if len(lines_after) > 1 else "")
+            suffix = _PROGRESS_SUFFIX_RE.match(rest)
             # A bare percent whose sentence wraps onto an indented line ("📊 98%" then
-            # "  of tests passed") is metric prose; a PROGRESS heading is never wrapped prose.
-            wrapped = m.group("kw") is None and _WRAPPED_PROSE_RE.match(following)
-            if value <= 100 and _PROGRESS_SUFFIX_RE.match(rest) and not wrapped:
+            # "  of tests passed") is metric prose. A PROGRESS heading or a complete/done
+            # suffix is an explicit declaration, whatever indented text follows.
+            explicit = m.group("kw") is not None or bool(suffix and suffix.group("sfx"))
+            wrapped = not explicit and _WRAPPED_PROSE_RE.match(following)
+            if value <= 100 and suffix and not wrapped:
                 summary.progress = value
                 break
 

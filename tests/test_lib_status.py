@@ -248,6 +248,16 @@ def test_parse_status_file_empty_returns_default_summary():
         ("📊 98%\n  - detail", 98),
         ("📊 PROGRESS: 40%\n  details here", 40),
         ("📊 PROGRESS\n30%\n  more", 30),
+        # a wrap may start with a digit, a symbol or a non-ASCII letter
+        ("📊 98%\n  ± 1% test coverage\n📊 PROGRESS: 40%", 40),
+        ("📊 98%\n  30-day uptime\n📊 PROGRESS: 40%", 40),
+        ("📊 98%\n  éxito en las pruebas\n📊 PROGRESS: 40%", 40),
+        # a completion suffix is an explicit declaration, whatever follows it
+        ("📊 40% complete\n  Next steps:", 40),
+        ("📊 40% done.\n\tTests pending", 40),
+        # structural continuations (numbered list, heading, bullet) are not wrapped prose
+        ("📊 98%\n  1. item", 98),
+        ("📊 98%\n  # heading", 98),
     ],
 )
 def test_progress_uses_only_current_declaration(content, expected):

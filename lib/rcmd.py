@@ -272,7 +272,7 @@ def _status_for(kind: str, raw: dict, exit_code: int) -> str:
             return "error"
         # Every entry is a package name: a null, blank or non-string entry is malformed evidence.
         if (not isinstance(new_problems, list)
-                or not all(isinstance(x, str) and x.strip() for x in new_problems)):
+                or not all(isinstance(x, str) and _R_PKG_NAME_RE.fullmatch(x) for x in new_problems)):
             return "error"
         return "warn" if new_problems else "ok"
     if kind == "goodpractice":
@@ -1084,6 +1084,11 @@ def render_cran_comments(package: str, version: str,
         else:
             lines.append("Reverse-dependency check incomplete. Review the check log.")
     return "\n".join(lines) + "\n"
+
+
+# R package names: ASCII letters, digits and dots, starting with a letter, not ending in a dot,
+# at least two characters. Used to validate evidence entries before they count as package names.
+_R_PKG_NAME_RE = re.compile(r"[A-Za-z][A-Za-z0-9.]*[A-Za-z0-9]")
 
 
 # Surfaced when a strict (noSuggests / suggests-only / incoming) flavor errors.
