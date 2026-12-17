@@ -314,4 +314,5 @@ This replaces the per-PR "ask before merging" step for this repo only; a user in
 | Date | Change | Target | Reason |
 |---|---|---|---|
 | 2026-10-24 | Initial narrow harness | `.claude/agents/`, `.claude/skills/review-fix-loop/` | Codify the per-phase adversarial review, triage, fix and verify loop. |
+| 2026-12-17 | Coverage table and a CLEAN, FINDINGS or INCOMPLETE verdict; INCOMPLETE stops the loop; no more "proceed without it" | `.claude/agents/adversarial-reviewer.md`, `.claude/skills/review-fix-loop/SKILL.md` | An Opus review of the harness found nothing stopped a "no defects" report on a diff the reviewer could not fully read (a 32-file release review reported truncation and would have passed). |
 | 2026-12-16 | PR loop: review, fix, merge on green | `CLAUDE.md`, `AGENTS.md` | The review, fix and merge request was typed again for PRs #218 to #220; the stop conditions keep it from being disruptive. |
