@@ -428,3 +428,16 @@ def test_non_rc_mode_never_gets_rc_advisory(tmp_path, monkeypatch):
     env = rcmd.run("rhub", str(tmp_path), preset="numerics")
     assert "rhub_rc_mode_ignores_platforms" not in _codes(env)
 
+
+def test_empty_platforms_list_means_no_choice(tmp_path, monkeypatch):
+    """platforms=[] is no choice: no rc-mode advisory, and the default preset runs."""
+    _clean_rhub_pkg(tmp_path)
+    calls = _mock_dispatch(monkeypatch)
+    rc = rcmd.run("rhub", str(tmp_path), platforms=[], rc_mode=True)
+    assert rc["status"] == "dispatched"
+    assert "rhub_rc_mode_ignores_platforms" not in _codes(rc)
+    plain = rcmd.run("rhub", str(tmp_path), platforms=[])
+    assert plain["status"] == "dispatched"
+    for plat in rhub._RHUB_PRESETS["cran-submission"]:
+        assert f'"{plat}"' in calls[-1]
+

@@ -221,7 +221,7 @@ def _run_rhub(path: str, pkg: dict, *, platforms: list | None = None,
 
     # Did the caller choose platforms (before the default fills in)? Used by the
     # rc-mode advisory below.
-    platforms_chosen = preset is not None or platforms is not None
+    platforms_chosen = preset is not None or bool(platforms)
 
     # Resolve platforms: preset → explicit list → default preset.
     if preset is not None:
@@ -230,8 +230,8 @@ def _run_rhub(path: str, pkg: dict, *, platforms: list | None = None,
                     "messages": [f"Unknown preset '{preset}'. "
                                  f"Valid presets: {', '.join(_RHUB_PRESETS)}"]}
         platforms = _RHUB_PRESETS[preset]
-    elif platforms is None:
-        # Never pass NULL headlessly — fall back to the default preset.
+    elif not platforms:
+        # Never pass NULL (or an empty vector) headlessly — fall back to the default preset.
         platforms = _RHUB_PRESETS["cran-submission"]
 
     bad = [p for p in platforms if p not in ALLOWED_RHUB_PLATFORMS]
