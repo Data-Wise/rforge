@@ -148,3 +148,16 @@ def test_ambiguous_claims_are_unverified(pkg, capsys, claim):
     code, env = audit(pkg, capsys, claim + "\n")
     assert code == 1
     assert "unverified-claim" in {f["rule"] for f in env["findings"]}
+
+
+@pytest.mark.parametrize("claim", [
+    "CRAN checks read 2026-12-03: r-release-windows-x86_64 0.1.1 has 0 ERROR.",
+    "CRAN checks read 2026-12-03: r-release-windows-x86_64 0.1.1 has 0 ERRORs.",
+    "CRAN checks read 2026-12-03: r-release-windows-x86_64 0.1.1 has zero errors.",
+    "## CRAN checks read 2026-12-03\nFour Windows and **two** Linux rows at 0.1.1.",
+    "## CRAN checks read 2026-12-03\nFive Windows rows at 0.1.1 including r-release-windows-x86_64.",
+])
+def test_round3_false_clean_claims_are_unverified(pkg, capsys, claim):
+    code, env = audit(pkg, capsys, claim + "\n")
+    assert code == 1
+    assert "unverified-claim" in {f["rule"] for f in env["findings"]}

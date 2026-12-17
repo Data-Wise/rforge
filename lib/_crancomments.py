@@ -97,7 +97,8 @@ _STATUS = re.compile(r"\b(OK|ERROR|WARN(?:ING)?|NOTE|FAIL)\b", re.I)
 _PAGE = re.compile(r"\bCRAN(?:'s|’s)? (?:check(?:s| results)?|page|status|results|flavors?|rows?)\b|\b(?:rows?|flavors?) (?:still )?(?:show|report|have)", re.I)
 _OS = re.compile(r"\b(?:windows|linux|macos)\b", re.I)
 _NEGATED = re.compile(r"\b(?:no longer|not|never|formerly|previously|used to|was|were|"
-                      r"resolved|fixed|cleared|no|without|neither|nor)\b|n['’]t", re.I)
+                      r"resolved|fixed|cleared|no|without|neither|nor)\b|n['’]t"
+                      r"|\b(?:0|zero)\s+(?:errors?|warn(?:ing)?s?|notes?|fails?)\b", re.I)
 _NUMBERS = "zero one two three four five six seven eight nine ten eleven twelve".split()
 _MAC = {"monterey": "12", "ventura": "13", "sonoma": "14", "sequoia": "15", "tahoe": "26"}
 
@@ -118,7 +119,12 @@ def _compare(sentence, rows, warn):
         warn("unverified-claim", "Negated or historical claim; compare it manually with CRAN.")
         return
     text = _DATE.sub("", sentence)
+    quantified = [m for m in re.finditer(r"\b(\w+)\s+(?:Windows|Linux|macOS)\b", text, re.I)
+                  if m[1].lower() in _NUMBERS or m[1].isdecimal()]
     names = list(_FLAVOR.finditer(text))
+    if len(quantified) > 1 or (quantified and names):
+        warn("unverified-claim", "Mixed or several platform counts in one statement; compare each manually.")
+        return
     if names:
         for i, name in enumerate(names):
             key = name.group().lower()
@@ -138,11 +144,6 @@ def _compare(sentence, rows, warn):
     systems = {s.lower() for s in _OS.findall(text)}
     versions = _VERSION.findall(text)
     count = re.search(r"\b(\w+)\s+(?:Windows|Linux|macOS)\b", text, re.I)
-    quantified = [m for m in re.finditer(r"\b(\w+)\s+(?:Windows|Linux|macOS)\b", text, re.I)
-                  if m[1].lower() in _NUMBERS or m[1].isdecimal()]
-    if len(quantified) > 1:
-        warn("unverified-claim", "Several platform counts in one statement; compare each manually.")
-        return
     if systems and count and len(versions) == 1 and "row" in text.lower():
         word = count[1].lower()
         expected = _NUMBERS.index(word) if word in _NUMBERS else int(word) if word.isdecimal() and len(word)<5 else None
@@ -241,6 +242,7 @@ def audit(root, package, *, live=False, logs=(), source=None):
             continue
         listing = False
         for claim in re.split(r"(?<=[.!?])\s+", raw):
+            claim = claim.replace("*", "")
             counted = in_section and _OS.search(claim) and "row" in claim.lower()
             if not (_FLAVOR.search(claim) or _PAGE.search(claim) or counted):
                 continue
