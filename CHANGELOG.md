@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `/rforge:badges` follows the 2026-12-18 standard badge set. It reads the two labeled README rows (**Install and cite**, **Health**) and a trailing `<br>`, which it rejected as ambiguous inline badges, so the merged rmediation, medrobust and medsim READMEs failed the audit. It recognizes the Shields r-universe and cranlogs dynamic badges, GitHub release, commits since release, license, paper and CRAN checks. Repository status now stays in the README; R-hub badges are reported as `rhub` and removed by sync (behavior change: the `hub` rule is gone). New findings: `standard` (row or order), `missing` (applicable badge absent; sync never adds one), `sidebar` (the `_pkgdown.yml` sidebar differs from the README rows) and `layout` (info, a README without the rows).
+- Dashboard sync writes one table, Package, Install and cite, Health and a hub-only dev column, in place of the Package status and Development tables, and drops R-hub history links from Quick Links (behavior change). The earlier layouts still migrate.
+
 ### Fixed
 
 - Test only: `tests/test_crancomments.py` keeps temp drafts and release trees inside pytest's own temp tree. Each run used to leave three `rforge-draft-*` directories in the system temp directory. The guide now says rforge never deletes the temporary draft directory (#252).

@@ -1,13 +1,13 @@
 # Package badges and the mediationverse dashboard
 
-Approved design · 2026-12-13, amended 2026-12-18 · Phases 1 and 2 implemented locally; Phase 3 open. The seven-package live audit classified all observed signals. The dashboard and guidance merged into mediationverse dev in PR #56 (a4f0b58). All four post-merge checks passed. The rforge command remains unreleased.
+Approved design · 2026-12-13, amended 2026-12-18 · Phases 1 to 3 implemented. The seven-package live audit classified all observed signals. The dashboard and guidance merged into mediationverse dev in PR #56 (a4f0b58). All four post-merge checks passed. The rforge command remains unreleased.
 
 **Amended 2026-12-18:** the maintainer adopted one identical badge set for the
 README, the site sidebar and the hub (see "Standard badge set" below). That
 set supersedes the earlier "repo status and R-hub on the hub only" rule.
-`lib/badges.py`, its tests and `docs/guides/badges.md` still implement the
-2026-12-13 rule; bringing them into line is open work, listed at the end of
-this file.
+Phase 3 brings `lib/badges.py`, its tests and `docs/guides/badges.md` into
+line with it. The hub keeps one extra column, the dev-branch check (decided
+2026-12-18).
 
 Help maintainers see which claims a README can support and preview safe
 corrections. Accuracy comes first: a badge in the standard set appears only
@@ -51,7 +51,8 @@ Use existing declarations and conventions. Add no new configuration schema.
   changes are uncovered, or unknown when evidence is insufficient. Show manual
   runs with dates. Report disagreements without updating the manifest.
 - In one marked region of mediationverse/STATUS.md, show each package's
-  standard set in the same two rows as its README. Distinguish absent
+  standard set in the same two rows as its README, plus a hub-only
+  dev-branch check column. Distinguish absent
   branches from unavailable results. Refresh recognized Site build links
   under Quick Links and drop R-hub history links. Preserve handwritten
   prose and keep transient observations out of generated diffs.
@@ -136,14 +137,16 @@ mixed platform results, branch drift and dashboard parity. Verify all seven
 packages with zero errors and justified warnings. Run both repository gates
 and independent review before integration.
 
-**Phase 3 — Standard set (open, 2026-12-18).** Bring `lib/badges.py`, its
-fixtures and `tests/test_badges*.py` into line with the standard set: stop
-flagging repo status in READMEs (`_HUB` and the `hub` findings), flag R-hub
-badges as removable, check the two-row order, the sidebar `package`
-component and README parity, and render the dashboard as the two rows, and
-update `docs/guides/badges.md` to match.
-Already applied by hand: RMediation (PR #209, merged), medrobust (#63) and
-medsim (#75).
+**Phase 3 — Standard set (done, 2026-12-18).** `lib/badges.py` reads the two
+labeled rows and a trailing `<br>`, recognizes the Shields r-universe,
+cranlogs, release, commits-since, license and paper badges and CRAN checks,
+keeps repo status in the README, flags R-hub badges (`rhub`) and drops them on
+sync, checks row placement and order (`standard`), missing applicable badges
+(`missing`) and parity with the `_pkgdown.yml` sidebar (`sidebar`), and notes
+a README without the rows (`layout`). The dashboard is one table: Package,
+Install and cite, Health, and a hub-only dev column. Earlier layouts still
+migrate. The standard was first applied by hand to RMediation (#209),
+medrobust (#63) and medsim (#75), all merged.
 
 Defer package creation, registration proposals, new workflows, OpenSSF and
 other command integrations. No background monitor, migration command,
