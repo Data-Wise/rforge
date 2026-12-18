@@ -1,9 +1,17 @@
 # Package badges and the mediationverse dashboard
 
-Approved design · 2026-12-13 · Both phases implemented locally. The seven-package live audit classified all observed signals. The dashboard and guidance merged into mediationverse dev in PR #56 (a4f0b58). All four post-merge checks passed. The rforge command remains unreleased.
+Approved design · 2026-12-13, amended 2026-12-18 · Phases 1 and 2 implemented locally; Phase 3 open. The seven-package live audit classified all observed signals. The dashboard and guidance merged into mediationverse dev in PR #56 (a4f0b58). All four post-merge checks passed. The rforge command remains unreleased.
+
+**Amended 2026-12-18:** the maintainer adopted one identical badge set for the
+README, the site sidebar and the hub (see "Standard badge set" below). That
+set supersedes the earlier "repo status and R-hub on the hub only" rule.
+`lib/badges.py`, its tests and `docs/guides/badges.md` still implement the
+2026-12-13 rule; bringing them into line is open work, listed at the end of
+this file.
 
 Help maintainers see which claims a README can support and preview safe
-corrections. Accuracy takes priority over badge count or uniform styling.
+corrections. Accuracy comes first: a badge in the standard set appears only
+where its evidence applies (for example, CRAN badges only for CRAN packages).
 
 ## One command
 
@@ -13,7 +21,7 @@ corrections. Accuracy takes priority over badge count or uniform styling.
 | `/rforge:badges --eco` | Audit manifest members and the dashboard. |
 | `/rforge:badges --live` | Also verify external evidence for the selected scope. |
 | `/rforge:badges --sync` | Show a proposed README diff. |
-| `/rforge:badges --eco --sync` | Preview both dashboard tables and workflow links. |
+| `/rforge:badges --eco --sync` | Preview the dashboard rows and workflow links. |
 
 Append `--write` to a reviewed sync to apply it. Reject `--write` alone.
 Ecosystem sync edits only the dashboard. Run package sync in each selected
@@ -35,18 +43,55 @@ Use existing declarations and conventions. Add no new configuration schema.
   Registration alone cannot establish binary availability.
 - Discover the actual check workflow and production branch. Pin README build
   badges to that branch. Prefer Shields.io, accept native endpoints and check
-  meaningful alternative text and matching destinations. Preserve optional
-  website badges. Keep repo status and manual R-hub history on the hub.
+  meaningful alternative text and matching destinations. Show repo status in
+  every place the standard set appears. Drop R-hub badges everywhere: manual
+  runs go stale and showed "failing" or "no status" in the 2026-12-18 audit.
 - With `--live`, report the source and observation time. Compare applicable
   runs with branch HEAD. Report passing, failing, pending, stale when relevant
   changes are uncovered, or unknown when evidence is insufficient. Show manual
   runs with dates. Report disagreements without updating the manifest.
-- Generate two tables in one marked region of mediationverse/STATUS.md.
-  Package status covers lifecycle, CRAN version and checks, and R-universe.
-  Development covers production and dev checks and coverage. Distinguish
-  absent branches from unavailable results. Refresh recognized Site build
-  and R-hub history links under Quick Links. Preserve handwritten prose
-  and keep transient observations out of generated diffs.
+- In one marked region of mediationverse/STATUS.md, show each package's
+  standard set in the same two rows as its README. Distinguish absent
+  branches from unavailable results. Refresh recognized Site build links
+  under Quick Links and drop R-hub history links. Preserve handwritten
+  prose and keep transient observations out of generated diffs.
+
+## Standard badge set (decided 2026-12-18)
+
+One identical set, in the same order, in the README badge block, the pkgdown
+sidebar `package` component and the hub dashboard. Two labeled rows. In the
+README the rows are one paragraph joined by `<br>`, so a release-mode pkgdown
+site hides the whole block and the sidebar carries the badges instead.
+
+**Install and cite** (Yazd colors: `color=0b5d5e&labelColor=49465f`)
+
+| Badge | Applies to | Source |
+| --- | --- | --- |
+| CRAN version | CRAN packages | `img.shields.io/cran/v/<Pkg>?label=CRAN` |
+| r-universe version | registered packages | Shields dynamic JSON, `data-wise.r-universe.dev/api/packages/<Pkg>`, `$.Version` |
+| GitHub release | all | `img.shields.io/github/v/release/<owner>/<repo>?label=GitHub` |
+| Paper | packages with their own paper | static badge linking to the DOI |
+| License | all | static short form from DESCRIPTION (`GPL (>= 3)` → GPL-3, `MIT + file LICENSE` → MIT); links to LICENSE, else DESCRIPTION |
+| Downloads | CRAN packages | Shields dynamic JSON, `cranlogs.r-pkg.org/downloads/total/last-month/<Pkg>`, `$[0].downloads`, label `downloads/month`; links to `www.r-pkg.org/pkg/<Pkg>` |
+
+**Health** (each service's own status colors)
+
+| Badge | Applies to | Source |
+| --- | --- | --- |
+| Lifecycle | all | author-declared; never promoted |
+| Repo status | all | repostatus.org |
+| CRAN checks | CRAN packages | `badges.cranchecks.info/worst/<Pkg>.svg` |
+| R-CMD-check | all | Shields workflow status, production branch |
+| Codecov | packages where Codecov reports | `codecov.io/gh/<owner>/<repo>/branch/<production branch>/graph/badge.svg`; omit until coverage runs in CI |
+| Website | packages with a pkgdown workflow | Shields workflow status, production branch |
+| Commits since release | all | `img.shields.io/github/commits-since/<owner>/<repo>/latest/dev` |
+
+Not in the set: R-hub (stale manual runs), the r-universe `:registry` badge
+(universe-wide, stays green when one package fails), Shields `cran/r` and
+`cran/dm` (both return 404), the GitHub license badge (fails on four repos),
+OpenSSF Scorecard (repos not scored). Decision record:
+`Engineering/50_packages/medfit/DECISIONS-mediationverse-badges-2026-12-18.md`
+in the maintainer's vault.
 
 Report file, line where applicable, severity, evidence and suggested action.
 Incorrect identities, nonexistent targets and false claims are errors.
@@ -90,6 +135,15 @@ and read-only diagnostics in `/rforge:harness:review`. Exercise outages,
 mixed platform results, branch drift and dashboard parity. Verify all seven
 packages with zero errors and justified warnings. Run both repository gates
 and independent review before integration.
+
+**Phase 3 — Standard set (open, 2026-12-18).** Bring `lib/badges.py`, its
+fixtures and `tests/test_badges*.py` into line with the standard set: stop
+flagging repo status in READMEs (`_HUB` and the `hub` findings), flag R-hub
+badges as removable, check the two-row order, the sidebar `package`
+component and README parity, and render the dashboard as the two rows, and
+update `docs/guides/badges.md` to match.
+Already applied by hand: RMediation (PR #209, merged), medrobust (#63) and
+medsim (#75).
 
 Defer package creation, registration proposals, new workflows, OpenSSF and
 other command integrations. No background monitor, migration command,
