@@ -6,12 +6,39 @@
     Run `/rforge:badges` at the package root. Add `--sync` to inspect
     the diff. Only `--sync --write` asks to apply it.
 
-!!! warning "Standard changed on 2026-12-18"
-    The badge standard is now one identical two-row set in the README,
-    the site sidebar and the dashboard, with repository status everywhere
-    and no R-hub badges. This guide and the command still follow the
-    earlier rule that moves repository status and R-hub to the dashboard.
-    See Phase 3 in `SPEC-badges-2026-12-13.md`.
+## The standard badge set
+
+Since 2026-12-18 every package shows one identical set in two labeled rows,
+in the README, the pkgdown sidebar and the hub dashboard:
+
+```markdown
+<!-- badges: start -->
+**Install and cite:**
+[![CRAN version](...)](...)
+...
+[![Downloads](...)](...)<br>
+**Health:**
+[![Lifecycle](...)](...)
+...
+<!-- badges: end -->
+```
+
+**Install and cite** holds CRAN version, r-universe version, GitHub release,
+paper, license and monthly downloads. **Health** holds lifecycle, repository
+status, CRAN checks, R-CMD-check, Codecov, website and commits since release.
+A badge appears only where it applies: CRAN badges for CRAN packages, Codecov
+once coverage runs in CI. The `<br>` keeps both rows in one paragraph, so a
+release-mode pkgdown site hides the whole block and the sidebar shows it.
+
+For a README in this layout, the audit reports:
+
+- `standard` when a badge sits in the wrong row or out of order;
+- `missing` when an applicable badge is absent (sync never adds one);
+- `sidebar` when the `package-badges` paragraphs in `_pkgdown.yml` differ
+  from the README rows, or are missing;
+- `rhub` for any R-hub badge, which sync removes.
+
+A README without the labeled rows gets one `layout` note instead.
 
 ## Pin a build badge
 
@@ -37,9 +64,9 @@ A branch pin cannot establish that a build passed. Publication, registration
 and coverage remain unverified offline.
 
 Sync collects adjacent recognized badges into the managed block, preserves
-custom badges and removes repository status and manual R-hub badges from
-the package header. Before removing a repository status you want to keep,
-verify it appears in the managed dashboard. Resolve duplicate or conflicting
+custom badges and repository status, and removes R-hub badges. In the
+labeled layout it reports a missing R-CMD-check badge instead of inserting
+one. Resolve duplicate or conflicting
 badges before applying changes. Put notes and links on separate lines from badges.
 Balanced parentheses in URLs such as `pmed()` are fine. Keep the badge block
 above the first section heading, including headings underlined with dashes.
@@ -73,9 +100,11 @@ manifest. Member paths are relative to the manifest file.
 ```
 
 Review the diff before adding `--write` to the preview. In mediationverse/STATUS.md,
-sync converts the legacy overview or a managed single table into two tables.
-**Package status** shows lifecycle, CRAN and R-universe. **Development**
-shows branch checks and coverage. Both repeat the package names.
+sync converts the legacy overview or the earlier two tables into one table:
+**Install and cite** and **Health** repeat each package's README rows, and
+**dev** shows the dev-branch check, which only the hub carries. A package
+whose README predates the labeled rows gets the same set built from its
+evidence.
 
 Migration stops for an unfamiliar table header, handwritten notes in a
 legacy row, or dashboard markers and tables in fenced examples. Move notes
@@ -89,7 +118,7 @@ Quick Links and GitHub Actions headings.
 Keep notes outside `<!-- rforge:badges start -->` and `<!-- rforge:badges end -->`.
 Sync also updates the package workflow bullets under **Quick Links → GitHub
 Actions** in their existing order. Keep notes separate from these bullets.
-If both headings are absent, sync adds the links after the tables. Sync leaves all member
+If both headings are absent, sync adds the links after the table. Sync leaves all member
 READMEs alone. Space-separated badges can be audited together. Give each
 badge its own line before requesting a package edit.
 
@@ -98,8 +127,8 @@ carry over. Review any status that appears only in the old table before
 accepting its removal. On later syncs, the README takes precedence and the
 marked table supplies the status if the README has none.
 
-**Site build** opens the pkgdown workflow. **R-hub history** opens the manual
-workflow. A dash means no eligible badge was found.
+**Site build** opens the pkgdown workflow. Sync removes earlier **R-hub
+history** links. A dash means no eligible badge was found.
 
 Coverage needs a Codecov badge in the README or existing dashboard and a
 local workflow that lists the production branch under `push.branches` and
@@ -124,8 +153,9 @@ includes UTC observation times and source URLs.
   cannot establish current success. Manual R-hub runs have separate dates.
   A confirmed empty run history is `no-runs`.
 - The dashboard reads the local check workflow for each branch. For example,
-  probmed allows manual runs and pull requests targeting main. Its main cell
-  shows **PR/manual** (`pr-manual`) and dev shows **Manual only** (`manual-only`).
+  probmed allows manual runs and pull requests targeting main. Its Health
+  row shows **main: PR/manual** (`pr-manual`) and the dev column shows
+  **Manual only** (`manual-only`).
   Neither label claims that a commit passed. The parser recognizes literal
   branch lists in standard block-style triggers. Unsupported PR filters such
   as `branches-ignore` cannot establish PR eligibility.
