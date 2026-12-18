@@ -169,3 +169,120 @@ def test_dashboard_copies_readme_rows(tmp_path):
     assert health == " ".join(report["rows"]["Health"]) and REPO_STATUS in health
     assert len(report["rows"]["Install and cite"]) == 3 and len(report["rows"]["Health"]) == 6
     assert dev == "No push"
+
+
+# Review findings on the first draft (2026-12-18).
+DOCS = "[![Docs](https://img.shields.io/badge/docs-site-blue)](https://example.org/docs)"
+
+
+def test_custom_badge_in_labeled_row(tmp_path):
+    src = standard(tmp_path)
+    src.write_text(src.read_text().replace("<!-- badges: end -->", DOCS + "\n<!-- badges: end -->"))
+    report = badges.audit(tmp_path, sync=True)
+    assert DOCS in report["rows"]["Health"] and not report["diff"]
+
+
+def test_pipe_in_badge_url_is_refused_for_the_dashboard(tmp_path):
+    src = standard(tmp_path)
+    src.write_text(src.read_text().replace("https://example", "https://example").replace(
+        "<!-- badges: end -->", DOCS.replace("docs-site", "a%7Cb").replace("/docs)", "/a|b)") + "\n<!-- badges: end -->"
+    ))
+    with pytest.raises(ValueError, match=r"\|"):
+        badges._dashboard_row(badges.audit(tmp_path), {})
+
+
+def test_row_break_survives_dropping_its_badge(tmp_path):
+    src = standard(tmp_path)
+    text = src.read_text()
+    last = next(l for l in text.splitlines() if l.endswith("<br>"))
+    src.write_text(text.replace(last, last.removesuffix("<br>") + "\n" + RHUB + "<br>"))
+    proposed = badges.audit(tmp_path, sync=True)["proposed"]
+    assert last + "\n**Health:**" in proposed and RHUB not in proposed
+
+
+def test_missing_row_break_is_reported(tmp_path):
+    src = standard(tmp_path)
+    src.write_text(src.read_text().replace("<br>\n", "\n"))
+    assert any(f["rule"] == "standard" and "<br>" in f["message"] for f in findings(tmp_path))
+
+
+def test_outside_badge_is_not_relocated_into_labeled_block(tmp_path):
+    src = standard(tmp_path)
+    checks = "[![CRAN checks](https://badges.cranchecks.info/worst/medsim.svg)](https://cran.r-project.org/web/checks/check_results_medsim.html)"
+    src.write_text(src.read_text().replace("<!-- badges: start -->", checks + "\n\n<!-- badges: start -->"))
+    assert "outside" in rules(tmp_path)
+    with pytest.raises(ValueError, match="labeled"):
+        badges.audit(tmp_path, sync=True)
+
+
+@pytest.mark.parametrize(
+    "old,new",
+    [
+        ("releases/latest", "releases/other"),  # release link
+        ("github.com/Data-Wise/medsim/compare", "github.com/Data-Wise/other/compare"),  # commits link
+        ("license-GPL--3", "license-MIT"),  # license disagrees with DESCRIPTION
+    ],
+)
+def test_identity_of_new_badges(tmp_path, old, new):
+    src = standard(tmp_path)
+    src.write_text(src.read_text().replace(old, new))
+    assert "identity" in rules(tmp_path)
+
+
+def test_paper_must_link_a_doi(tmp_path):
+    src = standard(tmp_path)
+    paper = "[![Paper](https://img.shields.io/badge/paper-BRM%202011-0b5d5e)](https://example.org/paper)"
+    lic = next(l for l in src.read_text().splitlines() if l.startswith("[![License]"))
+    src.write_text(src.read_text().replace(lic, paper + "\n" + lic))
+    assert "identity" in rules(tmp_path)
+    src.write_text(src.read_text().replace("https://example.org/paper", "https://doi.org/10.1/x"))
+    assert "identity" not in rules(tmp_path)
+
+
+def test_grand_total_downloads_badge_is_recognized(tmp_path):
+    src = standard(tmp_path)
+    total = "[![Downloads](https://cranlogs.r-pkg.org/badges/grand-total/medsim)](https://cran.r-project.org/package=medsim)"
+    lic = next(l for l in src.read_text().splitlines() if l.startswith("[![License]"))
+    src.write_text(src.read_text().replace(lic, lic.removesuffix("<br>") + "\n" + total + "<br>"))
+    report = badges.audit(tmp_path)
+    assert not any(f["rule"] in ("identity", "standard") for f in report["findings"])
+    assert any(b.startswith("[![Downloads]") for b in report["rows"]["Install and cite"])
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda t: t.replace("**Health:**\n", "**Health:**\n**Health:**\n"),
+        lambda t: t.replace("**Install and cite:**\n", "").replace("**Health:**\n", "**Health:**\n**Install and cite:**\n", 1),
+        lambda t: t.replace("<!-- badges: start -->\n", "<!-- badges: start -->\n" + DOCS + "\n"),
+        lambda t: t.replace("**Install and cite:**\n", ""),
+    ],
+    ids=["duplicate", "reversed", "before-first-label", "one-label"],
+)
+def test_ambiguous_rows_are_refused(tmp_path, change):
+    src = standard(tmp_path)
+    src.write_text(change(src.read_text()))
+    with pytest.raises(ValueError, match="rows"):
+        badges.audit(tmp_path)
+
+
+def test_dashboard_keeps_production_label(tmp_path):
+    standard(tmp_path)
+    (tmp_path / ".github/workflows/R-CMD-check.yaml").write_text("name: R-CMD-check\non:\n  workflow_dispatch:\n")
+    report = badges.audit(tmp_path)
+    health = badges._dashboard_row(report, {})[2]
+    assert health.endswith("main: Manual only")
+
+
+def test_sidebar_attributes_and_comments(tmp_path):
+    standard(tmp_path)
+    yml = tmp_path / "_pkgdown.yml"
+    text = yml.read_text().replace('<a href="', '<a target="_blank" href="')
+    yml.write_text("# <p class=\"package-badges\"><a href=\"x\"><img src=\"y\"></a></p>\n" + text)
+    assert "sidebar" not in rules(tmp_path)
+
+
+def test_dashboard_keeps_a_heading(tmp_path):
+    standard(tmp_path)
+    text = badges._dashboard("Intro\n\n<!-- rforge:badges start -->\n| Package | Lifecycle |\n| --- | --- |\n<!-- rforge:badges end -->\n", [badges.audit(tmp_path)])
+    assert "## Package status\n\n" + badges._TABLE_HEADER in text
