@@ -1,0 +1,27 @@
+home:
+  sidebar:
+    structure: [package, links, license, citation, authors]
+    components:
+      package:
+        title: Package
+        # Badges live here, not in the README block: pkgdown 2.2 hides README badges on a release-mode site.
+        text: |
+          <ul class="list-unstyled">
+          <li><a href="news/index.html">Release notes</a></li>
+          <li><a href="#installation">Installation</a></li>
+          <li><a href="reference/index.html">Function reference</a></li>
+          </ul>
+          <p class="package-badges"><strong>Install and cite</strong><br>
+          <a href="https://data-wise.r-universe.dev/medsim"><img alt="r-universe version" height="20" src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fdata-wise.r-universe.dev%2Fapi%2Fpackages%2Fmedsim&amp;query=%24.Version&amp;label=r-universe&amp;color=0b5d5e&amp;labelColor=49465f"></a>
+          <a href="https://github.com/Data-Wise/medsim/releases/latest"><img alt="GitHub release" height="20" src="https://img.shields.io/github/v/release/Data-Wise/medsim?label=GitHub&amp;color=0b5d5e&amp;labelColor=49465f"></a>
+          <a href="https://github.com/Data-Wise/medsim/blob/main/DESCRIPTION"><img alt="License" height="20" src="https://img.shields.io/badge/license-GPL--3-0b5d5e?labelColor=49465f"></a>
+          </p>
+          <p class="package-badges"><strong>Health</strong><br>
+          <a href="https://lifecycle.r-lib.org/articles/stages.html"><img alt="Lifecycle" height="20" src="https://img.shields.io/badge/lifecycle-stable-brightgreen"></a>
+          <a href="https://www.repostatus.org/#active"><img alt="Repo status" height="20" src="https://www.repostatus.org/badges/latest/active.svg"></a>
+          <a href="https://github.com/Data-Wise/medsim/actions/workflows/R-CMD-check.yaml"><img alt="R-CMD-check" height="20" src="https://img.shields.io/github/actions/workflow/status/Data-Wise/medsim/R-CMD-check.yaml?branch=main&amp;label=R-CMD-check"></a>
+          <a href="https://app.codecov.io/gh/Data-Wise/medsim"><img alt="Codecov" height="20" src="https://codecov.io/gh/Data-Wise/medsim/branch/main/graph/badge.svg"></a>
+          <a href="https://github.com/Data-Wise/medsim/actions/workflows/pkgdown.yaml"><img alt="website" height="20" src="https://img.shields.io/github/actions/workflow/status/Data-Wise/medsim/pkgdown.yaml?branch=main&amp;label=website"></a>
+          <a href="https://github.com/Data-Wise/medsim/compare/main...dev"><img alt="Commits since release" height="20" src="https://img.shields.io/github/commits-since/Data-Wise/medsim/latest/dev?label=dev%20since%20release"></a>
+          </p>
+

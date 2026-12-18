@@ -2,6 +2,7 @@
 
 import argparse
 import difflib
+import html
 import json
 import re
 import subprocess
@@ -152,7 +153,25 @@ _ACTION = re.compile(
     r"img\.shields\.io/github/actions/workflow/status/([\w.-]+/[\w.-]+)/)"
     r"([^/?#]+)"
 )
-_HUB = re.compile(r"https://(?:www\.)?repostatus\.org/|https://badges\.rhub\.io/")
+_RHUB = re.compile(r"https://badges\.rhub\.io/")
+_REPO_STATUS = re.compile(r"https://(?:www\.)?repostatus\.org/")
+# The badge standard of 2026-12-18: two labeled rows, in this order (SPEC-badges, "Standard badge set").
+_ROWS = {"**Install and cite:**": "Install and cite", "**Health:**": "Health"}
+_STANDARD = {
+    "Install and cite": ["CRAN version", "r-universe version", "GitHub release", "Paper", "License", "Downloads"],
+    "Health": [
+        "Lifecycle",
+        "Repo status",
+        "CRAN checks",
+        "R-CMD-check",
+        "Codecov",
+        "Website",
+        "Commits since release",
+    ],
+}
+_KIND = {"CRAN": "CRAN version", "R-universe": "r-universe version", "coverage": "Codecov"}
+_SIDEBAR = re.compile(r'<p class="package-badges">(.*?)</p>', re.S)
+_SIDEBAR_BADGE = re.compile(r'<a href="([^"]*)"><img alt="([^"]*)"[^>]*?src="([^"]*)"')
 
 
 _FENCE_OPEN = re.compile(r"(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)?(?:(`{3,})[^`]*|(~{3,}).*)")
@@ -210,7 +229,7 @@ def _balanced_url(url):
 
 def _layout(text):
     lines = text.splitlines(True)
-    starts, ends, rows = [], [], {}
+    starts, ends, rows, labels = [], [], {}, set()
     header = True
     for i, (line, stripped, fenced) in _readme_lines(lines):
         if fenced or stripped.startswith((" ", "\t")):
@@ -232,7 +251,11 @@ def _layout(text):
             ends.append(i)
         elif "<!-- badges:" in stripped:
             raise ValueError("Malformed badge markers")
-        elif match := _BADGE.fullmatch(stripped):
+        elif len(starts) > len(ends) and stripped in _ROWS:
+            labels.add(i)
+        elif match := _BADGE.fullmatch(
+            stripped[:-4] if len(starts) > len(ends) and stripped.endswith(")<br>") else stripped
+        ):
             if not (_balanced_url(match[2]) and _balanced_url(match[3])):
                 raise ValueError("ambiguous inline badges")
             rows[i] = match.groups()
@@ -241,7 +264,7 @@ def _layout(text):
     if starts or ends:
         if len(starts) != 1 or len(ends) != 1 or starts[0] >= ends[0]:
             raise ValueError("Malformed badge markers")
-        if any(lines[i].strip() and i not in rows for i in range(starts[0] + 1, ends[0])):
+        if any(lines[i].strip() and i not in rows and i not in labels for i in range(starts[0] + 1, ends[0])):
             raise ValueError("ambiguous badge block")
     return lines, rows, starts[0] if starts else None, ends[0] if ends else None
 
@@ -285,6 +308,28 @@ def _service(image, link, package, repo):
             and url.path in (f"/badges/{package}", f"/{package}/badges/version")
             and link.rstrip("/") == f"https://{url.netloc}/{package}"
         )
+    if url.hostname == "img.shields.io" and url.path == "/badge/dynamic/json":
+        target = urlsplit(dict(parse_qsl(url.query)).get("url", ""))
+        if (target.hostname or "").endswith(".r-universe.dev"):
+            return "R-universe", (
+                bool(repo)
+                and target.hostname == repo.split("/")[0].lower() + ".r-universe.dev"
+                and target.path == f"/api/packages/{package}"
+                and link.rstrip("/") == f"https://{target.netloc}/{package}"
+            )
+        if target.hostname == "cranlogs.r-pkg.org":
+            return "Downloads", target.path.rstrip("/").endswith(f"/{package}")
+    if url.hostname == "img.shields.io":
+        for prefix, kind in (("/github/v/release/", "GitHub release"), ("/github/commits-since/", "Commits since release")):
+            if url.path.startswith(prefix):
+                return kind, not repo or url.path[len(prefix) :].lower().startswith(repo.lower() + "/") or (
+                    url.path[len(prefix) :].lower() == repo.lower()
+                )
+        for prefix, kind in (("/badge/license-", "License"), ("/badge/paper-", "Paper")):
+            if url.path.startswith(prefix):
+                return kind, True
+    if url.hostname == "badges.cranchecks.info":
+        return "CRAN checks", url.path.split("/")[-1].removesuffix(".svg") == package
     if url.hostname == "codecov.io" and url.path.startswith("/gh/"):
         return "coverage", not repo or (
             urlsplit(link).hostname in ("codecov.io", "app.codecov.io")
@@ -332,6 +377,7 @@ def audit(path=".", *, sync=False, local=False):
     new = ""
     stages = set()
     repo_status = ""
+    kinds = {}
 
     def flag(rule, message, i=None, severity="warn"):
         findings.append(
@@ -353,6 +399,7 @@ def audit(path=".", *, sync=False, local=False):
             re.IGNORECASE,
         ):
             stages.add(alt.lower())
+            kinds[i] = "Lifecycle"
             if (
                 image.startswith("https://img.shields.io/")
                 and link.startswith("https://")
@@ -370,6 +417,10 @@ def audit(path=".", *, sync=False, local=False):
         if action:
             owner, name = action[1] or action[2], action[3]
             key = "workflow/" + name
+            if name == workflow:
+                kinds[i] = "R-CMD-check"
+            elif name in ("pkgdown.yaml", "pkgdown.yml"):
+                kinds[i] = "Website"
             if repo and (
                 owner.lower() != repo.lower()
                 or (
@@ -402,7 +453,7 @@ def audit(path=".", *, sync=False, local=False):
                     "error",
                 )
             elif name in ("rhub.yaml", "rhub.yml"):
-                flag("hub", "Move manual R-hub history to the dashboard", i)
+                flag("rhub", "Remove the R-hub badge; the badge standard drops it", i)
                 line = ""
             elif branch := _branch(files[name]):
                 url = urlsplit(image)
@@ -413,15 +464,18 @@ def audit(path=".", *, sync=False, local=False):
                     line = line.replace(image, url._replace(query=query).geturl(), 1)
             elif name != workflow or not policy:
                 flag("unknown", f"Verify {name} branch manually", i, "info")
-        elif _HUB.match(image):
-            if "repostatus.org/" in image:
-                repo_status = line.strip()
-            flag("hub", "Keep repository status and R-hub on the dashboard", i)
+        elif _RHUB.match(image):
+            flag("rhub", "Remove the R-hub badge; the badge standard drops it", i)
             line = ""
+        elif _REPO_STATUS.match(image):
+            repo_status = line.strip().removesuffix("<br>")
+            key = "repo-status"
+            kinds[i] = "Repo status"
         elif "lifecycle-" not in image:
             key, valid = _service(image, link, desc.package, repo)
             if not key:
                 continue  # Preserve custom badges.
+            kinds[i] = _KIND.get(key, key)
             if not valid:
                 flag("identity", f"Check {key} image and link for {desc.package}", i, "error")
         if key in seen:
@@ -430,6 +484,52 @@ def audit(path=".", *, sync=False, local=False):
         if start is None or i < start or i > end:
             flag("outside", "Collect adjacent badges inside the managed block", i)
         edits[i] = line
+
+    row_of, current = {}, None
+    for j in range(start + 1, end) if start is not None else ():
+        if lines[j].strip() in _ROWS:
+            current = _ROWS[lines[j].strip()]
+        elif j in rows:
+            row_of[j] = current
+    labelled = current is not None
+    kept = [i for i in sorted(rows) if edits.get(i) != ""]
+    if labelled:
+        expected = {kind: row for row, names in _STANDARD.items() for kind in names}
+        for i in kept:
+            if i in kinds and row_of.get(i) != expected[kinds[i]]:
+                flag("standard", f"Move {kinds[i]} to the {expected[kinds[i]]} row", i)
+        for row, names in _STANDARD.items():
+            order = [i for i in kept if row_of.get(i) == row and kinds.get(i) in names]
+            for a, b in zip(order, order[1:]):
+                if names.index(kinds[a]) > names.index(kinds[b]):
+                    flag("standard", f"Place {kinds[b]} before {kinds[a]} in the {row} row", b)
+        applicable = ["Repo status"]
+        if repo:
+            applicable += ["GitHub release", "Commits since release"]
+        if desc.license:
+            applicable.append("License")
+        if any(n in files for n in ("pkgdown.yaml", "pkgdown.yml")):
+            applicable.append("Website")
+        if cran == "on-cran":
+            applicable += ["CRAN checks", "Downloads"]
+        present = {kinds[i] for i in kept if i in kinds}
+        for kind in applicable:
+            if kind not in present:
+                flag("missing", f"Add the {kind} badge to the {expected[kind]} row")
+    elif rows:
+        flag("layout", "Arrange the badges in the two labeled rows of the badge standard", severity="info")
+    pkgdown = root / "_pkgdown.yml"
+    if pkgdown.is_file() and not pkgdown.is_symlink():
+        side = []
+        for block in _SIDEBAR.findall(pkgdown.read_text(encoding="utf-8")):
+            label = re.search(r"<strong>(.*?)</strong>", block)
+            side += [(label and label[1], html.unescape(src)) for _, _, src in _SIDEBAR_BADGE.findall(block)]
+        readme = [(row_of.get(i), rows[i][1]) for i in kept]
+        if not side:
+            if labelled:
+                flag("sidebar", "Add the README badge rows to the _pkgdown.yml sidebar package component")
+        elif (side if labelled else [s for _, s in side]) != (readme if labelled else [s for _, s in readme]):
+            flag("sidebar", "Match the badges in the _pkgdown.yml sidebar to the README rows")
 
     if not stages:
         flag("lifecycle", "Declare the lifecycle or qualified component stages")
@@ -453,7 +553,8 @@ def audit(path=".", *, sync=False, local=False):
             flag("missing", f"Add {workflow} for {branch}")
             target = f"https://github.com/{repo}/actions/workflows/{workflow}"
             nl = "\r\n" if "\r\n" in text else "\n"
-            new = (
+            # A labeled layout has no safe insertion point; report only.
+            new = "" if labelled else (
                 f"[![R-CMD-check](https://img.shields.io/github/actions/workflow/status/{repo}/{workflow}?branch={branch}&label=R-CMD-check)]({target})"
                 + nl
             )
