@@ -158,3 +158,14 @@ def test_text_after_br_is_ambiguous(tmp_path):
     src.write_text(src.read_text().replace("<br>\n", "<br> note\n", 1))
     with pytest.raises(ValueError, match="ambiguous"):
         badges.audit(tmp_path)
+
+
+def test_dashboard_copies_readme_rows(tmp_path):
+    standard(tmp_path)
+    report = badges.audit(tmp_path)
+    package, install, health, dev = badges._dashboard_row(report, {})
+    assert package == "[medsim](https://github.com/Data-Wise/medsim)"
+    assert install == " ".join(report["rows"]["Install and cite"]) and "<br>" not in install
+    assert health == " ".join(report["rows"]["Health"]) and REPO_STATUS in health
+    assert len(report["rows"]["Install and cite"]) == 3 and len(report["rows"]["Health"]) == 6
+    assert dev == "No push"

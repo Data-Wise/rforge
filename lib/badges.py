@@ -582,6 +582,12 @@ def audit(path=".", *, sync=False, local=False):
         "badges": len(rows),
         "lifecycle": lifecycle,
         "repo_status": repo_status,
+        "rows": {
+            row: [edits[i].strip().removesuffix("<br>") for i in kept if row_of.get(i) == row]
+            for row in _STANDARD
+        }
+        if labelled
+        else None,
         "services": sorted(seen & {"coverage", "CRAN", "R-universe"}),
         "push": push,
         "pr_targets": pr_targets,
@@ -657,6 +663,27 @@ def _dashboard_cells(report, previous):
     return cells[:4], [name, *cells[4:]]
 
 
+def _dashboard_row(report, previous):
+    """The README's two standard rows (or the same set built from evidence) and a hub-only dev cell."""
+    pkg, base = report["package"], f"https://github.com/{report['repo']}"
+    status, dev = _dashboard_cells(report, previous)
+    rows = report.get("rows")
+    if not rows:
+        found = [m[0] for cell in status[2:4] for m in _BADGE.finditer(cell)]
+        checks = [b for b in found if "badges.cranchecks.info" in b]
+        main = [m[0] for m in _BADGE.finditer(dev[1])] or [f"{_production(report)}: {dev[1]}"]
+        rows = {
+            "Install and cite": [b for b in found if b not in checks],
+            "Health": [m[0] for cell in (status[0], status[1]) for m in _BADGE.finditer(cell)]
+            + checks
+            + main
+            + [m[0] for m in _BADGE.finditer(dev[3])],
+        }
+    return [f"[{pkg}]({base})", *(" ".join(rows[row]) or "—" for row in _STANDARD), dev[2]]
+
+
+# The two standard rows, plus the dev-branch check, which only the hub shows (decided 2026-12-18).
+_TABLE_HEADER = "| Package | Install and cite | Health | dev |"
 _STATUS_HEADER = "| Package | Lifecycle | CRAN | R-universe |"
 _DEV_HEADER = "| Package | {} | dev | Coverage |"
 _SEPARATOR = "| --- | --- | --- | --- |"
@@ -710,6 +737,7 @@ def _previous_rows(block):
         "| Package | Lifecycle |",
         "| Package | Lifecycle | CRAN | R-universe | main | dev | Coverage |",
         "| Package | Lifecycle | CRAN | R-universe | production | dev | Coverage |",
+        _TABLE_HEADER,
     ):
         return _table_rows(block)
     if block[:3] != ["## Package status", "", _STATUS_HEADER] or block.count("## Development") != 1:
@@ -734,7 +762,8 @@ def _quick_links(lines, clean, reports, nl):
         base = f"https://github.com/{report['repo']}/actions"
         title = f"- [{report['package']} workflows]({base.lower()})"
         links = [title]
-        for key, label in (("website", "Site build"), ("rhub", "R-hub history")):
+        # The badge standard drops R-hub; an existing R-hub link is replaced.
+        for key, label in (("website", "Site build"),):
             if report[key]:
                 links.append(f"[{label}]({base}/workflows/{report[key]})")
         bullets[title] = " · ".join(links)
@@ -801,23 +830,13 @@ def _dashboard(text, reports):
                 if "coverage" not in report["services"]:
                     report["services"].append("coverage")
     nl = "\r\n" if lines[first].endswith("\r\n") else "\n"
-    label = "production" if any(_production(r) == "master" for r in reports) else "main"
     # Only managed rows can supply a status missing from the README.
     status_rows = previous if marked else {}
-    cells = [_dashboard_cells(r, status_rows) for r in reports]
     table = [
         _TABLE_START,
-        "## Package status",
-        "",
-        _STATUS_HEADER,
-        _SEPARATOR,
-        *("| " + " | ".join(row) + " |" for row, _ in cells),
-        "",
-        "## Development",
-        "",
-        _DEV_HEADER.format(label),
-        _SEPARATOR,
-        *("| " + " | ".join(row) + " |" for _, row in cells),
+        _TABLE_HEADER,
+        "| --- | --- | --- | --- |",
+        *("| " + " | ".join(_dashboard_row(r, status_rows)) + " |" for r in reports),
         _TABLE_END,
     ]
     if first >= 2 and clean[first - 2 : first] == ["## Package Status Overview", ""]:
