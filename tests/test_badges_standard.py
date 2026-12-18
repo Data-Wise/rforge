@@ -286,3 +286,12 @@ def test_dashboard_keeps_a_heading(tmp_path):
     standard(tmp_path)
     text = badges._dashboard("Intro\n\n<!-- rforge:badges start -->\n| Package | Lifecycle |\n| --- | --- |\n<!-- rforge:badges end -->\n", [badges.audit(tmp_path)])
     assert "## Package status\n\n" + badges._TABLE_HEADER in text
+
+
+def test_release_tag_link_and_file_license(tmp_path):
+    src = standard(tmp_path)
+    src.write_text(src.read_text().replace("releases/latest", "releases/tag/v0.7.0"))
+    (tmp_path / "DESCRIPTION").write_text(
+        "Package: medsim\nURL: https://github.com/Data-Wise/medsim\nLicense: file LICENSE\n"
+    )
+    assert "identity" not in rules(tmp_path)

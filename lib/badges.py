@@ -171,7 +171,7 @@ _STANDARD = {
 }
 _KIND = {"CRAN": "CRAN version", "R-universe": "r-universe version", "coverage": "Codecov"}
 _SIDEBAR = re.compile(r'<p class="package-badges">(.*?)</p>', re.S)
-_SIDEBAR_BADGE = re.compile(r'<a\b[^>]*>\s*<img\b[^>]*?\bsrc="([^"]*)"')
+_SIDEBAR_BADGE = re.compile(r'<a\b[^>]*>\s*<img\b[^>]*?(?<![\w-])src="([^"]*)"')
 
 
 _FENCE_OPEN = re.compile(r"(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)?(?:(`{3,})[^`]*|(~{3,}).*)")
@@ -324,7 +324,7 @@ def _service(image, link, package, repo, license=None):
     if url.hostname == "img.shields.io":
         home = f"https://github.com/{repo}".lower() if repo else ""
         for prefix, kind, links in (
-            ("/github/v/release/", "GitHub release", ("/releases/latest", "/releases")),
+            ("/github/v/release/", "GitHub release", ("/releases/latest", "/releases", "/releases/tag/")),
             ("/github/commits-since/", "Commits since release", ("/compare/", "/commits/")),
         ):
             if url.path.startswith(prefix):
@@ -336,7 +336,8 @@ def _service(image, link, package, repo, license=None):
                 )
         if url.path.startswith("/badge/license-"):
             value = url.path[len("/badge/license-") :].rsplit("-", 1)[0].replace("--", "-")
-            family = re.match(r"[A-Za-z]+", license or "")
+            # "file LICENSE" names no family to compare.
+            family = re.match(r"(?!file\b)[A-Za-z]+", license or "")
             return "License", not family or value.upper().startswith(family[0].upper())
         if url.path.startswith("/badge/paper-"):
             return "Paper", urlsplit(link).hostname in ("doi.org", "dx.doi.org")
