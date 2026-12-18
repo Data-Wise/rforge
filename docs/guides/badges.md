@@ -6,6 +6,13 @@
     Run `/rforge:badges` at the package root. Add `--sync` to inspect
     the diff. Only `--sync --write` asks to apply it.
 
+!!! warning "Standard changed on 2026-12-18"
+    The badge standard is now one identical two-row set in the README,
+    the site sidebar and the dashboard, with repository status everywhere
+    and no R-hub badges. This guide and the command still follow the
+    earlier rule that moves repository status and R-hub to the dashboard.
+    See Phase 3 in `SPEC-badges-2026-12-13.md`.
+
 ## Pin a build badge
 
 ```bash

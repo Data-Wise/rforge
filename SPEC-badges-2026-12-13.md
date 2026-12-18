@@ -1,12 +1,13 @@
 # Package badges and the mediationverse dashboard
 
-Approved design · 2026-12-13 · Both phases implemented locally. The seven-package live audit classified all observed signals. The dashboard and guidance merged into mediationverse dev in PR #56 (a4f0b58). All four post-merge checks passed. The rforge command remains unreleased.
+Approved design · 2026-12-13, amended 2026-12-18 · Phases 1 and 2 implemented locally; Phase 3 open. The seven-package live audit classified all observed signals. The dashboard and guidance merged into mediationverse dev in PR #56 (a4f0b58). All four post-merge checks passed. The rforge command remains unreleased.
 
 **Amended 2026-12-18:** the maintainer adopted one identical badge set for the
 README, the site sidebar and the hub (see "Standard badge set" below). That
 set supersedes the earlier "repo status and R-hub on the hub only" rule.
-`lib/badges.py` and its tests still implement the 2026-12-13 rule; bringing
-them into line is open work, listed at the end of this file.
+`lib/badges.py`, its tests and `docs/guides/badges.md` still implement the
+2026-12-13 rule; bringing them into line is open work, listed at the end of
+this file.
 
 Help maintainers see which claims a README can support and preview safe
 corrections. Accuracy comes first: a badge in the standard set appears only
@@ -20,7 +21,7 @@ where its evidence applies (for example, CRAN badges only for CRAN packages).
 | `/rforge:badges --eco` | Audit manifest members and the dashboard. |
 | `/rforge:badges --live` | Also verify external evidence for the selected scope. |
 | `/rforge:badges --sync` | Show a proposed README diff. |
-| `/rforge:badges --eco --sync` | Preview both dashboard tables and workflow links. |
+| `/rforge:badges --eco --sync` | Preview the dashboard rows and workflow links. |
 
 Append `--write` to a reviewed sync to apply it. Reject `--write` alone.
 Ecosystem sync edits only the dashboard. Run package sync in each selected
@@ -81,7 +82,7 @@ site hides the whole block and the sidebar carries the badges instead.
 | Repo status | all | repostatus.org |
 | CRAN checks | CRAN packages | `badges.cranchecks.info/worst/<Pkg>.svg` |
 | R-CMD-check | all | Shields workflow status, production branch |
-| Codecov | packages where Codecov reports | `codecov.io/gh/<owner>/<repo>/branch/main/graph/badge.svg`; omit until coverage runs in CI |
+| Codecov | packages where Codecov reports | `codecov.io/gh/<owner>/<repo>/branch/<production branch>/graph/badge.svg`; omit until coverage runs in CI |
 | Website | packages with a pkgdown workflow | Shields workflow status, production branch |
 | Commits since release | all | `img.shields.io/github/commits-since/<owner>/<repo>/latest/dev` |
 
@@ -139,7 +140,8 @@ and independent review before integration.
 fixtures and `tests/test_badges*.py` into line with the standard set: stop
 flagging repo status in READMEs (`_HUB` and the `hub` findings), flag R-hub
 badges as removable, check the two-row order, the sidebar `package`
-component and README parity, and render the dashboard as the two rows.
+component and README parity, and render the dashboard as the two rows, and
+update `docs/guides/badges.md` to match.
 Already applied by hand: RMediation (PR #209, merged), medrobust (#63) and
 medsim (#75).
 
