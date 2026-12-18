@@ -297,8 +297,9 @@ CRAN actually ran.
 
 **Review the draft.** The tagged run writes `cran-comments.md` in the package root
 if absent. If present, it preserves that file and returns a temporary draft in
-`cran_comments_path`. Review and merge the evidence before the temporary directory
-is cleaned up by the system. Untagged preparation retains its usual overwrite behavior.
+`cran_comments_path`. Review and merge the evidence and copy what you need: rforge never
+deletes that directory, and the operating system clears its temporary directory on its
+own schedule. Untagged preparation retains its usual overwrite behavior.
 Preparation reports local warnings about the previous file before writing.
 
 **Audit the existing file.** `--check` skips builds and submissions. It reads the

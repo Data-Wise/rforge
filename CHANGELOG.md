@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Test only: `tests/test_crancomments.py` keeps temp drafts and release trees inside pytest's own temp tree. Each run used to leave three `rforge-draft-*` directories in the system temp directory. The guide now says rforge never deletes the temporary draft directory (#252).
+
 ## [2.31.0] - 2026-12-17
 
 A minor release: `/rforge:r:cran-prep` can prepare from an exact release tag and audit an
