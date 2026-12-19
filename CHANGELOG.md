@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+---
+
+## [2.32.0] - 2026-12-19
+
 ### Changed
 
 - Docs: the CRAN submission guide, `docs/commands.md`, troubleshooting, the release-prep tutorial and `docs/lib-modules.md` now describe the `blocked` revdep verdict and exit codes, the `rforge-cran` block, the policy-watch command and the internal CRAN modules; fixes the "All three" scaffolding count and a stale `rcmd.py` version in `README.md`.

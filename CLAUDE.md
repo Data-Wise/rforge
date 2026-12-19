@@ -20,7 +20,9 @@ variadic-signature limits and an unexplained restricted-session check terminatio
 remain; see the spec for evidence and unexercised edge cases.
 Do not expand this adapter into website generation or a full Claude command port.
 
-## Current state (2026-12-16)
+## Current state (2026-12-19)
+
+**v2.32.0 (2026-12-19, minor, 50 commands, no command-surface change):** `/rforge:r:cran-prep` returns `blocked` and exits 1 when the reverse-dependency check fails or is incomplete (#243, PR #267; `--no-revdep` does not block). `--check` reads one strict fenced `rforge-cran` block (`read:`, `not-run:`) and no longer parses prose; the draft ends with a `TODO` block that keeps the audit incomplete, and a missing block is the `no-declaration` warning (#252, PR #265; follow-ups #264, #266). `--tag` exports from the tree object, not `git archive` (#257, #258, PR #263). `/rforge:badges` follows the 2026-12-18 standard badge set. Docs gap fixes in PR #268. Records: `.STATUS`, CHANGELOG `[2.32.0]`.
 
 **v2.31.0 (2026-12-17, released, minor, 50 commands, no command-surface change):** `/rforge:r:cran-prep --tag TAG` prepares from an exact local tag (isolated archive, git replacement refs ignored, R started inside the extracted tree) and `--check [--check-log FILE]` audits an existing `cran-comments.md` through the internal module `lib/_crancomments.py` (log freshness, source commit, day counts, read dates, declared `Not run` platforms); CRAN prose statements are listed as `manual-claim` notes, not judged. A failed audit, an R-hub or winbuilder run that returns without dispatching, and a raised engine error each keep stages, receipts, logs and source in the envelope, and the first two stop `ready` (#165, PR #248). Known gaps are in the PR body. Records: `.STATUS`, CHANGELOG `[2.31.0]`.
 
