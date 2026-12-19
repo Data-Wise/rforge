@@ -523,3 +523,44 @@ def test_tag_export_blob_level_git_replace_is_ignored(pkg):
     _tag_spec(pkg, {"DESCRIPTION": DESC, "R": {"a.R": b"original\n"}})
     git(pkg, "replace", _hash(pkg, b"original\n"), _hash(pkg, b"replaced\n"))
     assert _export(pkg)["R/a.R"] == b"original\n"
+
+
+@pytest.mark.parametrize("name", ["C:", "a:b", "C:evil", "D:\\x"])
+def test_tag_export_rejects_drive_and_stream_components(pkg, name):
+    _tag_spec(pkg, {"DESCRIPTION": DESC, name: {"x.R": b"1\n"}})
+    from lib import _crancomments as cc
+    with pytest.raises(ValueError):
+        with cc.release_tree(pkg, "v0.1.2"):
+            pass
+
+
+def test_tag_export_case_variant_directories_block(pkg):
+    _tag_spec(pkg, {"DESCRIPTION": DESC, "Data": {"first.csv": b"1\n"}, "data": {"second.csv": b"2\n"}})
+    from lib import _crancomments as cc
+    with pytest.raises(ValueError):
+        with cc.release_tree(pkg, "v0.1.2"):
+            pass
+
+
+def test_tag_export_streams_large_blobs_in_chunks(pkg, monkeypatch):
+    from lib import _crancomments as cc
+    monkeypatch.setattr(cc, "_CHUNK", 7)
+    raw = bytes(range(256)) * 5 + b"tail\n"
+    _tag_spec(pkg, {"DESCRIPTION": DESC, "big.bin": raw, "empty": b""})
+    out = _export(pkg)
+    assert out["big.bin"] == raw and out["empty"] == b""
+
+
+def test_tag_export_never_holds_every_blob_at_once(pkg, monkeypatch):
+    from lib import _crancomments as cc
+    seen = []
+    real = cc._copy_exact
+
+    def spy(src, dst, size):
+        seen.append(size)
+        return real(src, dst, size)
+
+    monkeypatch.setattr(cc, "_copy_exact", spy)
+    _tag_spec(pkg, {"DESCRIPTION": DESC, "a": b"x" * 10, "b": b"y" * 20})
+    _export(pkg)
+    assert sorted(seen) == sorted([len(DESC), 10, 20])

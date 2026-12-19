@@ -8,6 +8,7 @@ import os
 import re
 import subprocess
 import tempfile
+import threading
 import unicodedata
 
 from . import _cranio, _cranparse
@@ -18,7 +19,7 @@ _IGNORABLE = {"Cf", "Mn"}
 
 def _bad_part(part: str) -> bool:
     """True for a path component that could name, or alias, git's own directory."""
-    if part in {"", ".", ".."} or "\\" in part or "\0" in part:
+    if part in {"", ".", ".."} or "\\" in part or "\0" in part or ":" in part:
         return True
     plain = "".join(c for c in unicodedata.normalize("NFC", part)
                     if unicodedata.category(c) not in _IGNORABLE)
@@ -33,7 +34,7 @@ def _tree_entries(root: Path, commit: str):
     """
     raw = subprocess.run(["git", "--no-replace-objects", "-C", str(root), "ls-tree", "-r", "-z",
                           "--full-tree", commit], check=True, capture_output=True, timeout=120).stdout
-    entries, files, folders = [], set(), set()
+    entries, files, folders, spelled = [], set(), set(), {}
     for record in filter(None, raw.split(b"\0")):
         meta, _, name = record.partition(b"\t")
         mode, kind, sha = meta.decode("ascii").split(" ")
@@ -47,6 +48,9 @@ def _tree_entries(root: Path, commit: str):
         if any(_bad_part(part) for part in parts):
             raise ValueError(f"Unsupported tagged entry: {path}")
         key = [unicodedata.normalize("NFC", p).casefold() for p in parts]
+        for i in range(1, len(key)):
+            if spelled.setdefault("/".join(key[:i]), "/".join(parts[:i])) != "/".join(parts[:i]):
+                raise ValueError(f"Tagged paths collide: {path}")
         folders.update("/".join(key[:i]) for i in range(1, len(key)))
         full = "/".join(key)
         if full in files or full in folders or any(f.startswith(full + "/") for f in files):
@@ -58,23 +62,60 @@ def _tree_entries(root: Path, commit: str):
     return entries
 
 
-def _read_blobs(root: Path, shas):
-    """Raw committed bytes for each blob, in order (no eol, ident or replace-ref conversion)."""
-    if not shas:
-        return []
-    out = subprocess.run(["git", "--no-replace-objects", "-C", str(root), "cat-file", "--batch"],
-                         input="".join(s + "\n" for s in shas).encode("ascii"), check=True,
-                         capture_output=True, timeout=300).stdout
-    blobs, at = [], 0
-    for sha in shas:
-        end = out.index(b"\n", at)
-        head = out[at:end].split(b" ")
-        if len(head) != 3 or head[0].decode() != sha or head[1] != b"blob":
-            raise ValueError(f"Cannot read tagged blob {sha}.")
-        size = int(head[2])
-        blobs.append(out[end + 1:end + 1 + size])
-        at = end + 1 + size + 1
-    return blobs
+_CHUNK = 1 << 20
+
+
+def _copy_exact(src, dst, size: int) -> None:
+    """Copy exactly `size` bytes from a stream in bounded chunks."""
+    left = size
+    while left:
+        chunk = src.read(min(_CHUNK, left))
+        if not chunk:
+            raise ValueError("Tagged blob ended early.")
+        dst.write(chunk)
+        left -= len(chunk)
+
+
+def _write_blobs(root: Path, entries, source: Path) -> None:
+    """Stream each blob's raw committed bytes into `source` (no eol, ident or replace-ref conversion)."""
+    if not entries:
+        return
+    with tempfile.TemporaryFile() as wanted:
+        wanted.write("".join(sha + "\n" for _mode, sha, _path in entries).encode("ascii"))
+        wanted.seek(0)
+        proc = subprocess.Popen(["git", "--no-replace-objects", "-C", str(root), "cat-file", "--batch"],
+                                stdin=wanted, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        timer = threading.Timer(300, proc.kill)
+        timer.start()
+        try:
+            for mode, sha, path in entries:
+                head = proc.stdout.readline().rstrip(b"\n").split(b" ")
+                if len(head) != 3 or head[0].decode("ascii", "replace") != sha or head[1] != b"blob":
+                    raise ValueError(f"Cannot read tagged blob {sha}.")
+                dest = source.joinpath(*path.split("/"))
+                if not dest.is_relative_to(source):
+                    raise ValueError(f"Unsupported tagged entry: {path}")
+                made = dest.parent
+                made.mkdir(parents=True, exist_ok=True)
+                for folder in (made, *made.parents):
+                    if folder == source.parent:
+                        break
+                    if os.path.lexists(folder / ".git"):
+                        raise ValueError(f"Unsupported tagged entry: {path}")
+                try:
+                    with dest.open("xb") as out:
+                        _copy_exact(proc.stdout, out, int(head[2]))
+                except FileExistsError as exc:
+                    raise ValueError(f"Tagged paths collide: {path}") from exc
+                if proc.stdout.read(1) != b"\n":
+                    raise ValueError(f"Cannot read tagged blob {sha}.")
+                if mode == "100755":
+                    dest.chmod(0o755)
+        finally:
+            timer.cancel()
+            proc.kill()
+            proc.stdout.close()
+            proc.wait()
 
 
 @contextmanager
@@ -99,23 +140,7 @@ def release_tree(root: Path, tag: str):
     with tempfile.TemporaryDirectory(prefix="rforge-tag-") as temp:
         source = Path(temp) / "package"
         source.mkdir()
-        blobs = _read_blobs(root, [sha for _mode, sha, _path in entries])
-        for (mode, sha, path), data in zip(entries, blobs):
-            dest = source.joinpath(*path.split("/"))
-            made = dest.parent
-            made.mkdir(parents=True, exist_ok=True)
-            for folder in (made, *made.parents):
-                if folder == source.parent:
-                    break
-                if os.path.lexists(folder / ".git"):
-                    raise ValueError(f"Unsupported tagged entry: {path}")
-            try:
-                with dest.open("xb") as out:
-                    out.write(data)
-            except FileExistsError as exc:
-                raise ValueError(f"Tagged paths collide: {path}") from exc
-            if mode == "100755":
-                dest.chmod(0o755)
+        _write_blobs(root, entries, source)
         yield source, {"tag": tag, "commit": commit}
 
 
