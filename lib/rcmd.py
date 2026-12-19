@@ -1177,6 +1177,7 @@ def _prepare_steps(path, pkg, root, source, no_revdep, goodpractice, multi_platf
     stages, blockers, dispatched, messages = (state["stages"], state["blockers"],
                                               state["dispatched"], state["messages"])
     revdep_env = None  # may stay None when no_revdep=True
+    revdep_failed = False  # a failed or incomplete check blocks the verdict (#243)
     logs = state["logs"]
     # Measure an unmodified archive before other engines create build products.
     tagged_tests = _crantests.run(path) if source and not no_cran_tests else None
@@ -1312,6 +1313,7 @@ def _prepare_steps(path, pkg, root, source, no_revdep, goodpractice, multi_platf
     if not no_revdep:
         revdep_env = stage("revdep")
         if revdep_env["status"] == "error":
+            revdep_failed = True
             if revdep_env.get("revdep", {}).get("broken"):
                 blockers.append("reverse dependencies broken")
             else:
@@ -1360,7 +1362,7 @@ def _prepare_steps(path, pkg, root, source, no_revdep, goodpractice, multi_platf
     if cc_path.parent != root:
         messages.append(f"Existing comments preserved. Review the draft at {cc_path}.")
 
-    status = "ready" if not blockers else "warn"
+    status = "blocked" if revdep_failed else ("ready" if not blockers else "warn")
     return _cran_prep_envelope(pkg, status, stages, blockers, dispatched,
                                cran_comments_path=str(cc_path), messages=messages,
                                source=source, check_logs=logs)

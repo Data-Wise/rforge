@@ -122,7 +122,7 @@ def test_a_real_blocker_elsewhere_still_blocks_with_the_stage_present(prep, monk
         return base
     monkeypatch.setattr(rcmd, "run", fake_run)
     env = prep(_interpreted("measured_filtered"))
-    assert env["status"] == "warn" and env["blockers"] == ["reverse dependencies broken"]
+    assert env["status"] == "blocked" and env["blockers"] == ["reverse dependencies broken"]
 
 
 def test_no_cran_tests_skips_the_stage_and_says_so(prep):
