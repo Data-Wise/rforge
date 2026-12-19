@@ -1091,6 +1091,10 @@ def render_cran_comments(package: str, version: str,
             lines.append("No broken reverse dependencies were reported.")
         else:
             lines.append("Reverse-dependency check incomplete. Review the check log.")
+    lines += ["", "## CRAN check page", "",
+              "Fill in the block below by hand: the date you read the CRAN check page and each",
+              "CRAN flavor that was not run. The audit reports it as incomplete until you do.", "",
+              *_crancomments.BLOCK_TEMPLATE.splitlines()]
     return "\n".join(lines) + "\n"
 
 

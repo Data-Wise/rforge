@@ -153,6 +153,23 @@ def _page_problem(label: str, url: str, resp: dict) -> Optional[str]:
     return None
 
 
+def fetch_flavors_page(fetch: Callable = http_get) -> dict:
+    """Fetch only the flavors page. Never raises. Same shape as `fetch_pages`."""
+    result = {"outcome": "error", "package_html": "", "flavors_html": "", "error": ""}
+    url = flavors_url()
+    try:
+        resp = fetch(url)
+    except Exception as exc:  # noqa: BLE001
+        result["error"] = f"flavors page: request failed ({url}): {type(exc).__name__}: {exc}"
+        return result
+    problem = _page_problem("flavors page", url, resp)
+    if problem:
+        result["error"] = problem
+        return result
+    result.update(outcome="ok", flavors_html=resp["body"])
+    return result
+
+
 def fetch_pages(package: str, fetch: Callable = http_get) -> dict:
     """Fetch the package check page, then the flavors page. Never raises.
 

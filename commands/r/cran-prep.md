@@ -78,7 +78,7 @@ If the file already exists, show the separate draft path and leave merging to th
 
 With `--check`, run only the read-only audit. It contacts CRAN. Report
 `findings` with line numbers, the latest available check log and the `not_run`
-flavors. Exit 0 means no detected findings, 1 means review and 2 means incomplete
+flavors (`null` when no `rforge-cran` block was read). Exit 0 means no detected findings, 1 means review and 2 means incomplete
 or invalid input. Never interpret this audit as a submission verdict. Pass
 `--check-log FILE` for an external check log and `--tag TAG` to verify the recorded
 commit. Do not add preparation or dispatch flags in audit mode.
