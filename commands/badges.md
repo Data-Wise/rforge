@@ -45,9 +45,12 @@ inactive coverage and stale results from unavailable evidence. Never infer a pas
 build from a branch badge or registry membership. Respect PR target branches.
 Show coverage only for declared badges with a local Codecov upload workflow
 on production pushes. Keep live findings separate from preview decisions.
-Review both tables (Package status and Development) and the workflow links
-under Quick Links → GitHub Actions. Point out any legacy repository statuses the migration would remove.
-Check the managed dashboard before removing a status from a package README.
+Review the dashboard table (Install and cite, Health and the hub-only dev
+column) and the workflow links under Quick Links → GitHub Actions. Point out
+any legacy repository statuses the migration would remove. Packages follow
+the 2026-12-18 standard badge set: two labeled rows, identical in the README
+and the `_pkgdown.yml` sidebar, with no R-hub badges. Report `standard`,
+`missing`, `sidebar`, `rhub` and `layout` findings; sync never adds a badge.
 
 Resolve the requested root before changing directories. From the plugin root run
 `python3 -m lib.badges --path "<absolute root>"` with the requested

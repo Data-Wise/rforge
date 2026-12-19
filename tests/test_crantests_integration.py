@@ -59,6 +59,7 @@ def _stage(env):
 
 def test_stage_reports_filtered_files_and_leaves_ready_unchanged(prep):
     base = rcmd._run_cran_prep(str(prep), no_cran_tests=True)
+    (prep / "cran-comments.md").unlink()  # the first draft holds TODO values and would block
     env = rcmd._run_cran_prep(str(prep))
     stage = _stage(env)
     assert stage["status"] == "warn"
