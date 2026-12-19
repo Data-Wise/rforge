@@ -2185,6 +2185,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#the-standard-badge-set" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The standard badge set
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#pin-a-build-badge" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3656,6 +3667,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#the-standard-badge-set" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The standard badge set
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#pin-a-build-badge" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3827,10 +3849,38 @@
 <p>Run <code>/rforge:badges</code> at the package root. Add <code>--sync</code> to inspect
 the diff. Only <code>--sync --write</code> asks to apply it.</p>
 </div>
+<h2 id="the-standard-badge-set">The standard badge set<a class="headerlink" href="#the-standard-badge-set" title="Permanent link">&para;</a></h2>
+<p>Since 2026-12-18 every package shows one identical set in two labeled rows,
+in the README, the pkgdown sidebar and the hub dashboard:</p>
+<div class="language-markdown highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>&lt;!-- badges: start --&gt;
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="gs">**Install and cite:**</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>[<span class="nt">![CRAN version</span>](<span class="na">...</span>)](...)
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>...
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>[<span class="nt">![Downloads</span>](<span class="na">...</span>)](...)&lt;br&gt;
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="gs">**Health:**</span>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>[<span class="nt">![Lifecycle</span>](<span class="na">...</span>)](...)
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>...
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>&lt;!-- badges: end --&gt;
+</span></code></pre></div>
+<p><strong>Install and cite</strong> holds CRAN version, r-universe version, GitHub release,
+paper, license and monthly downloads. <strong>Health</strong> holds lifecycle, repository
+status, CRAN checks, R-CMD-check, Codecov, website and commits since release.
+A badge appears only where it applies: CRAN badges for CRAN packages, Codecov
+once coverage runs in CI. The <code>&lt;br&gt;</code> keeps both rows in one paragraph, so a
+release-mode pkgdown site hides the whole block and the sidebar shows it.</p>
+<p>For a README in this layout, the audit reports:</p>
+<ul>
+<li><code>standard</code> when a badge sits in the wrong row or out of order;</li>
+<li><code>missing</code> when an applicable badge is absent (sync never adds one);</li>
+<li><code>sidebar</code> when the <code>package-badges</code> paragraphs in <code>_pkgdown.yml</code> differ
+  from the README rows, or are missing;</li>
+<li><code>rhub</code> for any R-hub badge, which sync removes.</li>
+</ul>
+<p>A README without the labeled rows gets one <code>layout</code> note instead.</p>
 <h2 id="pin-a-build-badge">Pin a build badge<a class="headerlink" href="#pin-a-build-badge" title="Permanent link">&para;</a></h2>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>/rforge:badges
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>/rforge:badges<span class="w"> </span>--sync
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>/rforge:badges<span class="w"> </span>--sync<span class="w"> </span>--write
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>/rforge:badges
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>/rforge:badges<span class="w"> </span>--sync
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>/rforge:badges<span class="w"> </span>--sync<span class="w"> </span>--write
 </span></code></pre></div>
 <p>For example, missingmed has a workflow named R-CMD-check in <code>check.yml</code>.
 Its push filter includes main. The preview changes the image suffix
@@ -3845,9 +3895,9 @@ push branch lists containing main or master. Review other triggers manually.
 A branch pin cannot establish that a build passed. Publication, registration
 and coverage remain unverified offline.</p>
 <p>Sync collects adjacent recognized badges into the managed block, preserves
-custom badges and removes repository status and manual R-hub badges from
-the package header. Before removing a repository status you want to keep,
-verify it appears in the managed dashboard. Resolve duplicate or conflicting
+custom badges and repository status, and removes R-hub badges. In the
+labeled layout it reports a missing R-CMD-check badge instead of inserting
+one. Resolve duplicate or conflicting
 badges before applying changes. Put notes and links on separate lines from badges.
 Balanced parentheses in URLs such as <code>pmed()</code> are fine. Keep the badge block
 above the first section heading, including headings underlined with dashes.
@@ -3870,14 +3920,16 @@ Matching badges alone cannot verify the rest of the rendered page.</p>
 <h2 id="review-an-ecosystem">Review an ecosystem<a class="headerlink" href="#review-an-ecosystem" title="Permanent link">&para;</a></h2>
 <p>Run these from the directory whose <code>.rforge.yaml</code> points to the ecosystem
 manifest. Member paths are relative to the manifest file.</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>/rforge:badges<span class="w"> </span>--eco
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>/rforge:badges<span class="w"> </span>--eco<span class="w"> </span>--sync
-</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>/rforge:badges<span class="w"> </span>--eco<span class="w"> </span>--live
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>/rforge:badges<span class="w"> </span>--eco
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>/rforge:badges<span class="w"> </span>--eco<span class="w"> </span>--sync
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>/rforge:badges<span class="w"> </span>--eco<span class="w"> </span>--live
 </span></code></pre></div>
 <p>Review the diff before adding <code>--write</code> to the preview. In mediationverse/STATUS.md,
-sync converts the legacy overview or a managed single table into two tables.
-<strong>Package status</strong> shows lifecycle, CRAN and R-universe. <strong>Development</strong>
-shows branch checks and coverage. Both repeat the package names.</p>
+sync converts the legacy overview or the earlier two tables into one table:
+<strong>Install and cite</strong> and <strong>Health</strong> repeat each package's README rows, and
+<strong>dev</strong> shows the dev-branch check, which only the hub carries. A package
+whose README predates the labeled rows gets the same set built from its
+evidence.</p>
 <p>Migration stops for an unfamiliar table header, handwritten notes in a
 legacy row, or dashboard markers and tables in fenced examples. Move notes
 outside the table before retrying, including links next to package names or badges.
@@ -3889,15 +3941,15 @@ Quick Links and GitHub Actions headings.</p>
 <p>Keep notes outside <code>&lt;!-- rforge:badges start --&gt;</code> and <code>&lt;!-- rforge:badges end --&gt;</code>.
 Sync also updates the package workflow bullets under <strong>Quick Links → GitHub
 Actions</strong> in their existing order. Keep notes separate from these bullets.
-If both headings are absent, sync adds the links after the tables. Sync leaves all member
+If both headings are absent, sync adds the links after the table. Sync leaves all member
 READMEs alone. Space-separated badges can be audited together. Give each
 badge its own line before requesting a package edit.</p>
 <p>On the first migration, only repository statuses declared in package READMEs
 carry over. Review any status that appears only in the old table before
 accepting its removal. On later syncs, the README takes precedence and the
 marked table supplies the status if the README has none.</p>
-<p><strong>Site build</strong> opens the pkgdown workflow. <strong>R-hub history</strong> opens the manual
-workflow. A dash means no eligible badge was found.</p>
+<p><strong>Site build</strong> opens the pkgdown workflow. Sync removes earlier <strong>R-hub
+history</strong> links. A dash means no eligible badge was found.</p>
 <p>Coverage needs a Codecov badge in the README or existing dashboard and a
 local workflow that lists the production branch under <code>push.branches</code> and
 uses <code>codecov/codecov-action</code>. The image is pinned to that branch. A manual
@@ -3919,8 +3971,9 @@ includes UTC observation times and source URLs.</p>
   cannot establish current success. Manual R-hub runs have separate dates.
   A confirmed empty run history is <code>no-runs</code>.</li>
 <li>The dashboard reads the local check workflow for each branch. For example,
-  probmed allows manual runs and pull requests targeting main. Its main cell
-  shows <strong>PR/manual</strong> (<code>pr-manual</code>) and dev shows <strong>Manual only</strong> (<code>manual-only</code>).
+  probmed allows manual runs and pull requests targeting main. Its Health
+  row shows <strong>main: PR/manual</strong> (<code>pr-manual</code>) and the dev column shows
+  <strong>Manual only</strong> (<code>manual-only</code>).
   Neither label claims that a commit passed. The parser recognizes literal
   branch lists in standard block-style triggers. Unsupported PR filters such
   as <code>branches-ignore</code> cannot establish PR eligibility.</li>
@@ -3934,7 +3987,7 @@ changing any declarations. Harness review includes only offline badge advice
 and keeps its existing exit thresholds.</p>
 <h2 id="automation">Automation<a class="headerlink" href="#automation" title="Permanent link">&para;</a></h2>
 <p>From the rforge checkout, use the Python CLI for structured diagnostics.</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>python3<span class="w"> </span>-m<span class="w"> </span>lib.badges<span class="w"> </span>--path<span class="w"> </span>/path/to/package<span class="w"> </span>--format<span class="w"> </span>json<span class="w"> </span>--fail-on<span class="w"> </span>error
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>python3<span class="w"> </span>-m<span class="w"> </span>lib.badges<span class="w"> </span>--path<span class="w"> </span>/path/to/package<span class="w"> </span>--format<span class="w"> </span>json<span class="w"> </span>--fail-on<span class="w"> </span>error
 </span></code></pre></div>
 <p>The default threshold is <code>none</code>. Choose <code>error</code> or <code>warn</code> to exit 1 at
 that severity or higher. Exit 2 indicates a blocked or incomplete operation.</p>

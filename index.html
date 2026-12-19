@@ -537,10 +537,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#whats-new-in-2310" class="md-nav__link">
+  <a href="#whats-new-in-2320" class="md-nav__link">
     <span class="md-ellipsis">
       
-        🆕 What's new in 2.31.0
+        🆕 What's new in 2.32.0
       
     </span>
   </a>
@@ -3778,10 +3778,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#whats-new-in-2310" class="md-nav__link">
+  <a href="#whats-new-in-2320" class="md-nav__link">
     <span class="md-ellipsis">
       
-        🆕 What's new in 2.31.0
+        🆕 What's new in 2.32.0
       
     </span>
   </a>
@@ -4020,12 +4020,16 @@ wraps the standard R toolchain; it doesn't replace it.</p>
 <p class="admonition-title">Migrating from v1.2.x?</p>
 <p>If <code>~/.claude/settings.json</code> still has an <code>mcpServers.rforge</code> entry, it's no longer needed; remove it. See the <a href="migration/rforge-mcp-deprecation/">migration guide</a>.</p>
 </div>
-<h2 id="whats-new-in-2310">🆕 What's new in 2.31.0<a class="headerlink" href="#whats-new-in-2310" title="Permanent link">&para;</a></h2>
+<h2 id="whats-new-in-2320">🆕 What's new in 2.32.0<a class="headerlink" href="#whats-new-in-2320" title="Permanent link">&para;</a></h2>
+<p><strong>Stricter CRAN-prep verdicts and a structured comments audit, no new commands.</strong> <code>/rforge:r:cran-prep</code> now returns <code>blocked</code> and exits 1 when the reverse-dependency check fails or is incomplete (a <code>--no-revdep</code> skip does not block). <code>--check</code> reads one fenced <code>rforge-cran</code> block in <code>cran-comments.md</code> instead of parsing prose, and the draft ends with a block of <code>TODO</code> values that keeps the audit incomplete until you fill them in. <code>--tag</code> builds from the commit's tree object, so <code>export-ignore</code> no longer drops files. See the <a href="changelog/">changelog</a>.</p>
+<details class="note">
+<summary>From 2.31.0</summary>
 <p><strong>Release-tag preparation and a comments audit, no new commands.</strong> <code>/rforge:r:cran-prep --tag TAG</code>
 prepares from an exact local tag, and <code>--check</code> audits an existing <code>cran-comments.md</code> for log
 freshness, source commit, day counts, read dates and declared platform gaps. CRAN statements are
 listed for you to compare; the audit does not judge them. A failed audit or a build that did not
 dispatch now keeps the verdict at <code>warn</code>. See the <a href="changelog/">changelog</a>.</p>
+</details>
 <details class="note">
 <summary>From 2.30.0</summary>
 <p><strong>A new R-hub preset for arithmetic checks, no new commands.</strong> <code>/rforge:r:rhub --preset numerics</code>

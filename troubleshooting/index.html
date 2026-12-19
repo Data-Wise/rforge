@@ -2140,6 +2140,56 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#cran-preparation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CRAN preparation
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="CRAN preparation">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#cran-prep-check-exits-2-with-unfilled-block-or-malformed-block" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        cran-prep --check exits 2 with unfilled-block or malformed-block
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cran-prep-check-warns-no-declaration-or-not_run-is-null" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        cran-prep --check warns no-declaration, or not_run is null
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cran-prep-is-blocked-after-upgrading-with-reverse-dependency-blockers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        cran-prep is blocked after upgrading, with reverse-dependency blockers
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#tests-fail-after-a-fresh-install" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4252,6 +4302,56 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#cran-preparation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CRAN preparation
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="CRAN preparation">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#cran-prep-check-exits-2-with-unfilled-block-or-malformed-block" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        cran-prep --check exits 2 with unfilled-block or malformed-block
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cran-prep-check-warns-no-declaration-or-not_run-is-null" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        cran-prep --check warns no-declaration, or not_run is null
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cran-prep-is-blocked-after-upgrading-with-reverse-dependency-blockers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        cran-prep is blocked after upgrading, with reverse-dependency blockers
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#tests-fail-after-a-fresh-install" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4444,6 +4544,7 @@
 <li><a href="#init-context-state-issues"><code>init</code> / context state issues</a></li>
 <li><a href="#leftover-rforge-mcp-signals">Leftover rforge-mcp signals</a></li>
 <li><a href="#hook-unexpectedly-blocks-an-edit">Hook unexpectedly blocks an edit</a></li>
+<li><a href="#cran-preparation">CRAN preparation</a></li>
 <li><a href="#tests-fail-after-a-fresh-install">Tests fail after a fresh install</a></li>
 <li><a href="#still-stuck">Still stuck?</a></li>
 </ul>
@@ -4664,6 +4765,39 @@ One-shot emergency bypass:
 <div class="language-zsh highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>touch<span class="w"> </span>.claude/allow-once<span class="w">    </span><span class="c1"># expires after 5 minutes</span>
 </span></code></pre></div>
 See the global CLAUDE.md "Branch Guard &amp; Git Hooks" section for full rules.</p>
+</div>
+<hr />
+<h2 id="cran-preparation">CRAN preparation<a class="headerlink" href="#cran-preparation" title="Permanent link">&para;</a></h2>
+<h3 id="cran-prep-check-exits-2-with-unfilled-block-or-malformed-block"><code>cran-prep --check</code> exits 2 with <code>unfilled-block</code> or <code>malformed-block</code><a class="headerlink" href="#cran-prep-check-exits-2-with-unfilled-block-or-malformed-block" title="Permanent link">&para;</a></h3>
+<div class="admonition warning">
+<p class="admonition-title">Symptom</p>
+<p>The audit is incomplete. The draft's <code>rforge-cran</code> block still holds <code>TODO</code>,
+or the header, a key or a date is malformed.</p>
+</div>
+<div class="admonition tip">
+<p class="admonition-title">Fix</p>
+<p>Edit the block in <code>cran-comments.md</code>: <code>read:</code> takes one ISO date, <code>not-run:</code> one exact
+CRAN flavor name per line. See <a href="../guides/cran-submission/#release-evidence">release evidence</a>.</p>
+</div>
+<h3 id="cran-prep-check-warns-no-declaration-or-not_run-is-null"><code>cran-prep --check</code> warns <code>no-declaration</code>, or <code>not_run</code> is <code>null</code><a class="headerlink" href="#cran-prep-check-warns-no-declaration-or-not_run-is-null" title="Permanent link">&para;</a></h3>
+<div class="admonition warning">
+<p class="admonition-title">Symptom</p>
+<p>No <code>rforge-cran</code> block was read, or CRAN's pages could not be read.</p>
+</div>
+<div class="admonition tip">
+<p class="admonition-title">Fix</p>
+<p>Add the block (prose is never parsed). If CRAN was unreachable, rerun online.</p>
+</div>
+<h3 id="cran-prep-is-blocked-after-upgrading-with-reverse-dependency-blockers"><code>cran-prep</code> is <code>blocked</code> after upgrading, with reverse-dependency blockers<a class="headerlink" href="#cran-prep-is-blocked-after-upgrading-with-reverse-dependency-blockers" title="Permanent link">&para;</a></h3>
+<div class="admonition warning">
+<p class="admonition-title">Symptom</p>
+<p>The verdict is <code>blocked</code> and exits 1 with "reverse dependencies broken" or
+"reverse-dependency check incomplete". Earlier versions returned <code>warn</code>.</p>
+</div>
+<div class="admonition tip">
+<p class="admonition-title">Fix</p>
+<p>Fix the broken downstream package or the failed check (see <code>revdep/problems.md</code>), or pass
+<code>--no-revdep</code> for a package with no dependents.</p>
 </div>
 <hr />
 <h2 id="tests-fail-after-a-fresh-install">Tests fail after a fresh install<a class="headerlink" href="#tests-fail-after-a-fresh-install" title="Permanent link">&para;</a></h2>

@@ -4182,7 +4182,12 @@ detects a <code>Suggests</code> package used unconditionally. This is intended.
 <p>When the development branch has moved on, run <code>/rforge:r:cran-prep --tag v1.2.3</code>
 with your release tag. Review the returned draft, then run
 <code>/rforge:r:cran-prep --check --tag v1.2.3</code> on the package's existing comments.
-See <a href="../../guides/cran-submission/#release-evidence">release evidence</a> for the
+The returned draft ends with an <code>rforge-cran</code> block whose <code>read:</code> and <code>not-run:</code>
+values are <code>TODO</code>. Replace them with the date you read CRAN's check page and the
+exact flavor names that were not run, and copy the block into the
+<code>cran-comments.md</code> you submit (a tagged run never overwrites existing comments).
+Then rerun <code>--check</code>: the audit stays incomplete (exit 2) until the block is filled in. See
+<a href="../../guides/cran-submission/#release-evidence">release evidence</a> for the
 network check and log options.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>/rforge:r:cran-prep --no-revdep         # records that the check was not run
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>/rforge:r:cran-prep --goodpractice      # add advisory goodpractice checks

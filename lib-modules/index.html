@@ -2720,6 +2720,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#internal-modules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Internal modules
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -4097,6 +4108,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#internal-modules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Internal modules
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -4689,6 +4711,8 @@ stages gate warn/error. No site build/deploy/fetch; example replay is opt-in.</p
 <li><a href="../architecture/#path-b-lib-modules">Architecture</a>: where <code>lib/</code> fits in the plugin.</li>
 <li><a href="../commands/">Commands reference</a>: the commands that call these modules.</li>
 </ul>
+<h2 id="internal-modules">Internal modules<a class="headerlink" href="#internal-modules" title="Permanent link">&para;</a></h2>
+<p>The CRAN stages sit on internal modules with no reference page (<code>_crancomments</code>, <code>_cransubmit</code>, <code>_crantests</code>, <code>_cranio</code>, <code>_cranparse</code>, <code>_cranclassify</code>, <code>_cranstate</code>, <code>_crandiff</code>). They are subject to refactor: call them through <code>lib.rcmd</code> or <code>lib.cranstatus</code>, not directly. The one documented direct call is <code>python3 -m lib._cransubmit policy</code>.</p>
 
 
 

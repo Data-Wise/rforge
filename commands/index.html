@@ -6876,6 +6876,7 @@ feature branch. README code never runs. See the <a href="../guides/badges/">badg
 <li>Reports broken downstream packages and incomplete checks separately. <code>revdep.new_problems</code> is currently always empty because the engine does not measure new problems yet (#242), so a result is never <code>🟡 new problems</code> today</li>
 <li><code>revdepcheck</code> is optional — if missing, reports 🟡 with install hint</li>
 <li>Note: can be slow (builds downstream packages)</li>
+<li><strong>Exit code:</strong> 1 when a downstream package is broken or the check errors, otherwise 0. Inside <code>/rforge:r:cran-prep</code> the same failure makes the verdict <code>blocked</code> (exit 1).</li>
 </ul>
 <p><strong>Related commands:</strong> <code>/rforge:r:cran-prep</code> (runs revdep as part of the submission gate), <code>/rforge:deps</code> / <code>/rforge:impact</code> (internal ecosystem deps, not CRAN downstream)</p>
 <hr />
@@ -7032,7 +7033,7 @@ feature branch. README code never runs. See the <a href="../guides/badges/">badg
 <tr>
 <td><code>--check</code></td>
 <td>optional</td>
-<td>Read-only audit of existing comments: freshness, source commit, day counts, read dates and declared platform gaps. CRAN statements are listed for manual comparison.</td>
+<td>Read-only audit of existing comments: freshness, source commit, day counts, read dates and declared platform gaps. Prose is not parsed; a single <code>manual-review</code> note reminds you to compare CRAN statements yourself.</td>
 </tr>
 <tr>
 <td><code>--check-log FILE</code></td>
@@ -7042,7 +7043,7 @@ feature branch. README code never runs. See the <a href="../guides/badges/">badg
 <tr>
 <td><code>--no-revdep</code></td>
 <td>optional</td>
-<td>Record the reverse-dependency check as not run in <code>cran-comments.md</code> (default: false)</td>
+<td>Skip the reverse-dependency check and record it as not run in <code>cran-comments.md</code> (default: false)</td>
 </tr>
 <tr>
 <td><code>--no-cran-tests</code></td>
@@ -7087,6 +7088,8 @@ feature branch. README code never runs. See the <a href="../guides/badges/">badg
 <li><strong>Submission holds</strong> (advisory, opt-in, network): <code>--submission-holds</code> adds a <code>submission-holds</code> row that reads CRAN's public queue, package and archive pages and warns on a queued tarball, a package published under 48 hours (<code>settling</code>) or 30 days (<code>too_soon</code>) ago, or a version not above CRAN's. The 1-2 month spacing is CRAN's guidance, not a block. It never blocks <code>ready</code>; an unreadable page is <code>incomplete</code>.</li>
 <li>Preparation generates <code>cran-comments.md</code> when it reaches the reporting step. A tagged run preserves existing comments and returns a separate draft path. See <a href="../guides/cran-submission/#release-evidence">release evidence</a>.</li>
 <li>Returns a stage-by-stage status table; lists blockers that must be fixed before submission</li>
+<li><strong>Verdict and exit code:</strong> <code>ready</code> and <code>warn</code> exit 0; <code>blocked</code> exits 1. A failed or incomplete reverse-dependency check makes the verdict <code>blocked</code>; a <code>--no-revdep</code> skip does not block.</li>
+<li><strong><code>--check</code> exit codes:</strong> 0 clean, 1 findings, 2 incomplete. Declare read dates and platforms that were not run in one fenced <code>rforge-cran</code> block in <code>cran-comments.md</code>; see <a href="../guides/cran-submission/#release-evidence">release evidence</a>.</li>
 <li>Composes with <code>/rforge:release</code> (this = single-package gate; release = cross-package submission ordering)</li>
 </ul>
 <div class="admonition warning">
@@ -7300,7 +7303,7 @@ the package source to a public service, so it never runs without your yes.</p>
 <p class="admonition-title">TL;DR</p>
 <p>Scaffold tests, dependencies, vignettes, datasets and citations in an existing package. Dry-run by default; nothing is written until you pass <code>--write</code>.</p>
 </div>
-<p>Scaffolding commands for <strong>existing</strong> packages. All three are <strong>dry-run by default</strong> — they print the plan and write nothing; pass <code>--write</code> to apply and <code>--force</code> to overwrite. They never invent expected values or docs prose; generated bodies are left as <code># TODO</code> for you to fill.</p>
+<p>Scaffolding commands for <strong>existing</strong> packages. All five are <strong>dry-run by default</strong> — they print the plan and write nothing; pass <code>--write</code> to apply and <code>--force</code> to overwrite. They never invent expected values or docs prose; generated bodies are left as <code># TODO</code> for you to fill.</p>
 <h3 id="rforgeruse-test">/rforge:r:use-test<a class="headerlink" href="#rforgeruse-test" title="Permanent link">&para;</a></h3>
 <p>Scaffold <code>tests/testthat/test-&lt;function&gt;.R</code> for an existing function and draft a <code>test_that()</code> block per branch — happy path, one per <code>stop()</code>, one per constrained <code>@param</code>. <strong>No oracle:</strong> assertions are emitted as <code># TODO</code> (the engine never invents expected values).</p>
 <p><strong>Usage:</strong></p>
