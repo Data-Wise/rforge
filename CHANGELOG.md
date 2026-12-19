@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `r:cran-prep --tag` builds the tagged source from the commit's tree object instead of `git archive`, so `export-ignore` no longer drops files and `export-subst` no longer rewrites them (#258). Paths that name or alias `.git` (`.GIT`, `.git.`, `.\u200cgit`, `GIT~1`, NTFS short names), Windows device or illegal names, drive-like or trailing-dot components, and paths that collide by case or spelling are refused (#257). Blobs stream to disk in chunks with an entry and size cap.
 - Test only: `tests/test_crancomments.py` keeps temp drafts and release trees inside pytest's own temp tree. Each run used to leave three `rforge-draft-*` directories in the system temp directory. The guide now says rforge never deletes the temporary draft directory (#252).
 
 ## [2.31.0] - 2026-12-17

@@ -283,8 +283,11 @@ LaTeX is available.
 ```
 
 **Prepare from a tag.** Run at the package repository root. Rforge resolves the
-exact local tag to a commit and uses `git archive` in a temporary directory.
-Missing tags, links, submodules and package name mismatches stop the run.
+exact local tag to a commit and writes that commit's files, byte for byte, into a
+temporary directory. `.gitattributes` `export-ignore` and `export-subst` are not
+applied, and end-of-line and ident conversion is skipped, so the audited tree is
+exactly what was committed. Missing tags, links, submodules, paths that name or
+alias `.git`, paths that differ only by case, and package name mismatches stop the run.
 Use trusted source only. The checks execute package code. Rforge skips
 `document` to keep the tagged documentation intact and refuses `--multi-platform`.
 

@@ -6,12 +6,206 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 import os
 import re
-import shutil
 import subprocess
-import tarfile
 import tempfile
+import threading
+import unicodedata
 
 from . import _cranio, _cranparse
+
+
+_IGNORABLE = {"Cf", "Mn"}
+_MAX_ENTRIES = 200_000
+_MAX_BYTES = 4 << 30
+_MAX_LISTING = 128 << 20
+_TIMEOUT = 300
+_DEVICES = re.compile(r"(con|prn|aux|nul|com[1-9\u00b9\u00b2\u00b3]|lpt[1-9\u00b9\u00b2\u00b3]) *(\..*)?$", re.I)
+_UNSAFE_CHARS = re.compile(r'[<>"|?*\x00-\x1f]')
+
+
+def _fold(part: str) -> str:
+    """Casefold with Unicode ignorable characters removed, as HFS+ and NTFS compare names."""
+    return "".join(c for c in unicodedata.normalize("NFC", part)
+                   if unicodedata.category(c) not in _IGNORABLE).casefold()
+
+
+def _bad_part(part: str) -> bool:
+    """True for a component that is unsafe to write: special, drive-like, a Windows device or
+    illegal name, a trailing dot or space, or a .git alias (including NTFS short names)."""
+    if part in {"", ".", ".."} or "\\" in part or ":" in part or _UNSAFE_CHARS.search(part) \
+            or part != part.rstrip(". ") or _DEVICES.match(part):
+        return True
+    plain = _fold(part)
+    return plain == ".git" or re.fullmatch(r"gi(?:t|[0-9a-f]{4})~\d+", plain) is not None
+
+
+def _records(stream, limit: int):
+    """Yield NUL-separated records from a stream, refusing a listing larger than `limit` bytes."""
+    rest, total = b"", 0
+    while True:
+        chunk = stream.read(1 << 16)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > limit:
+            raise ValueError(f"Unsupported tagged tree: listing is larger than {limit} bytes.")
+        *done, rest = (rest + chunk).split(b"\0")
+        yield from done
+    if rest:
+        yield rest
+
+
+def _tree_entries(root: Path, commit: str):
+    """Regular files of the tagged commit as (mode, blob sha, path), read from the tree object.
+
+    `git archive` applies export-ignore and export-subst, so it can differ from the tag.
+    The listing is streamed and stops at the entry or byte cap, so a tree built from reused
+    sub-trees cannot be buffered whole.
+    """
+    try:
+        proc = subprocess.Popen(["git", "--no-replace-objects", "-C", str(root), "ls-tree", "-r", "-z",
+                                 "--full-tree", commit], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    except OSError as exc:
+        raise ValueError("Cannot list the tagged tree.") from exc
+    timed_out = []
+
+    def expire():
+        timed_out.append(True)
+        try:
+            proc.kill()
+        except OSError:
+            pass
+
+    timer = threading.Timer(_TIMEOUT, expire)
+    try:
+        timer.start()
+        entries = _checked_entries(_records(proc.stdout, _MAX_LISTING))
+    finally:
+        timer.cancel()
+        if proc.poll() is None:
+            try:
+                proc.kill()
+            except OSError:
+                pass
+        proc.stdout.close()
+        code = proc.wait()
+    if timed_out:
+        raise ValueError("Listing the tagged tree timed out.")
+    if code:
+        raise ValueError("Cannot list the tagged tree.")
+    return entries
+
+
+def _checked_entries(records):
+    entries, files, folders, spelled = [], set(), set(), {}
+    for record in filter(None, records):
+        if len(entries) >= _MAX_ENTRIES:
+            raise ValueError(f"Unsupported tagged tree: more than {_MAX_ENTRIES} files.")
+        meta, _, name = record.partition(b"\t")
+        mode, kind, sha = meta.decode("ascii").split(" ")
+        try:
+            path = name.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise ValueError("Unsupported tagged entry: path is not UTF-8.") from exc
+        if kind != "blob" or mode not in {"100644", "100755"}:
+            raise ValueError(f"Unsupported tagged entry: {path} (mode {mode}).")
+        parts = path.split("/")
+        if any(_bad_part(part) for part in parts):
+            raise ValueError(f"Unsupported tagged entry: {path}")
+        key = [_fold(p) for p in parts]
+        for i in range(1, len(key)):
+            if spelled.setdefault("/".join(key[:i]), "/".join(parts[:i])) != "/".join(parts[:i]):
+                raise ValueError(f"Tagged paths collide: {path}")
+        folders.update("/".join(key[:i]) for i in range(1, len(key)))
+        full = "/".join(key)
+        if full in files or full in folders:
+            raise ValueError(f"Tagged paths collide: {path}")
+        files.add(full)
+        entries.append((mode, sha, path))
+    if files & folders:
+        raise ValueError("Tagged paths collide: a file and a folder share a name.")
+    return entries
+
+
+_CHUNK = 1 << 20
+
+
+def _copy_exact(src, dst, size: int) -> None:
+    """Copy exactly `size` bytes from a stream in bounded chunks."""
+    left = size
+    while left:
+        chunk = src.read(min(_CHUNK, left))
+        if not chunk:
+            raise ValueError("Tagged blob ended early.")
+        dst.write(chunk)
+        left -= len(chunk)
+
+
+def _write_blobs(root: Path, entries, source: Path) -> None:
+    """Stream each blob's raw committed bytes into `source` (no eol, ident or replace-ref conversion)."""
+    if not entries:
+        return
+    timed_out = []
+    total = 0
+    with tempfile.TemporaryFile() as wanted:
+        wanted.write("".join(sha + "\n" for _mode, sha, _path in entries).encode("ascii"))
+        wanted.seek(0)
+        proc = subprocess.Popen(["git", "--no-replace-objects", "-C", str(root), "cat-file", "--batch"],
+                                stdin=wanted, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+
+        def expire():
+            timed_out.append(True)
+            try:
+                proc.kill()
+            except OSError:
+                pass
+
+        timer = threading.Timer(_TIMEOUT, expire)
+        try:
+            timer.start()
+            for mode, sha, path in entries:
+                head = proc.stdout.readline().rstrip(b"\n").split(b" ")
+                if timed_out:
+                    raise ValueError("Reading the tagged tree timed out.")
+                if (len(head) != 3 or head[0].decode("ascii", "replace") != sha or head[1] != b"blob"
+                        or not head[2].isdigit()):
+                    raise ValueError(f"Cannot read tagged blob {sha}.")
+                size = int(head[2])
+                total += size
+                if total > _MAX_BYTES:
+                    raise ValueError(f"Unsupported tagged tree: more than {_MAX_BYTES} bytes.")
+                dest = source.joinpath(*path.split("/"))
+                if not dest.is_relative_to(source):
+                    raise ValueError(f"Unsupported tagged entry: {path}")
+                made = dest.parent
+                made.mkdir(parents=True, exist_ok=True)
+                for folder in (made, *made.parents):
+                    if folder == source.parent:
+                        break
+                    if os.path.lexists(folder / ".git"):
+                        raise ValueError(f"Unsupported tagged entry: {path}")
+                try:
+                    with dest.open("xb") as out:
+                        _copy_exact(proc.stdout, out, size)
+                except FileExistsError as exc:
+                    raise ValueError(f"Tagged paths collide: {path}") from exc
+                if proc.stdout.read(1) != b"\n":
+                    raise ValueError(f"Cannot read tagged blob {sha}.")
+                if mode == "100755":
+                    dest.chmod(0o755)
+        except ValueError:
+            if timed_out:
+                raise ValueError("Reading the tagged tree timed out.") from None
+            raise
+        finally:
+            timer.cancel()
+            if proc.poll() is None:
+                try:
+                    proc.kill()
+                except OSError:
+                    pass
+            proc.stdout.close()
+            proc.wait()
 
 
 @contextmanager
@@ -32,28 +226,11 @@ def release_tree(root: Path, tag: str):
         commit = git("rev-parse", "--verify", obj + "^{commit}")
     except subprocess.CalledProcessError as exc:
         raise ValueError(f"Cannot resolve local tag {tag!r} to a commit.") from exc
-    if re.search(r"^160000 ", git("ls-tree", "-r", commit), re.M):
-        raise ValueError("Tagged submodules cannot be included by git archive.")
+    entries = _tree_entries(root, commit)
     with tempfile.TemporaryDirectory(prefix="rforge-tag-") as temp:
-        archive = Path(temp) / "source.tar"
-        git("archive", "--format=tar", "-o", str(archive), commit)
         source = Path(temp) / "package"
         source.mkdir()
-        with tarfile.open(archive) as files:
-            for entry in files:
-                name = Path(entry.name)
-                if (name.is_absolute() or ".." in name.parts or ".git" in name.parts
-                        or not (entry.isdir() or entry.isfile())):
-                    raise ValueError(f"Unsupported archive entry: {name}")
-                dest = source / name
-                if entry.isdir():
-                    dest.mkdir(parents=True, exist_ok=True)
-                else:
-                    dest.parent.mkdir(parents=True, exist_ok=True)
-                    with files.extractfile(entry) as src, dest.open("xb") as dst:
-                        shutil.copyfileobj(src, dst)
-                    if entry.mode & 0o111:
-                        dest.chmod(0o755)
+        _write_blobs(root, entries, source)
         yield source, {"tag": tag, "commit": commit}
 
 
