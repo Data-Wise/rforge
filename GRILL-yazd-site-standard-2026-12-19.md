@@ -97,5 +97,5 @@ Denylist `10.5281/zenodo.*`, `10.32614/CRAN.package.*`, `10.6084/m9.figshare.*`,
 
 ## Open Questions
 - Badges: row order and wording inside each row (plan: copy what `lib/badges.py` emits and record it as a decision, no question).
-- Review #16: split the badge decisions D4 to D29 into their own spec (awaits the owner).
+- Review #16 done (2026-12-19): badge decisions moved to `SPEC-badge-sync-standard-2026-12-19.md`; this ledger keeps the full history.
 - Not asked: the owner's dated amendment to the Design Guide (D24), and pushing `codex/yazd-branding` (D26).
