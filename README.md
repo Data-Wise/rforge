@@ -514,7 +514,7 @@ Plugin settings in `plugin.json`:
 │   ├── deps.py              # Dependency graph + impact
 │   ├── status.py            # DESCRIPTION + .STATUS health snapshot
 │   ├── init.py              # ~/.rforge/context.json initializer
-│   ├── rcmd.py              # R dev-cycle + quality + CRAN-submission engines (v2.7.0)
+│   ├── rcmd.py              # R dev-cycle + quality + CRAN-submission engines
 │   ├── cranlint.py          # CRAN-incoming linter — DESCRIPTION + build-hygiene (v2.3.0)
 │   ├── formatters.py        # Output formatting helpers
 │   └── ...                  # more modules: see docs/lib-modules.md
