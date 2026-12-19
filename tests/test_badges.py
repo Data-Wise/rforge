@@ -54,7 +54,8 @@ def test_audit_offline(tmp_path, monkeypatch, capsys):
     assert badges.main(args + ["--fail-on", "warn"]) == 1
     env = json.loads(capsys.readouterr().out)
     assert env["findings"][0]["line"] == 4
-    assert rules(tmp_path) == {"branch"}
+    # The two-row layout is advisory for a README that predates the standard.
+    assert rules(tmp_path) == {"branch", "layout"}
     src.write_text(src.read_text().replace("check.yml", "bad.yaml").replace("/Data-Wise/", "/other/"))
     assert {"workflow", "identity"} <= rules(tmp_path)
     assert badges.main(args + ["--fail-on", "error"]) == 1
@@ -325,7 +326,7 @@ def test_legacy_rhub(tmp_path):
     src = pilot(tmp_path)
     old = "[![R-hub](https://badges.rhub.io/pkg/missingmed)](https://example.org)"
     src.write_text(src.read_text().replace("<!-- badges: end -->", old + "\n<!-- badges: end -->"))
-    assert "hub" in rules(tmp_path)
+    assert "rhub" in rules(tmp_path)
     assert old not in badges.audit(tmp_path, sync=True)["proposed"]
 
 

@@ -6,12 +6,206 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 import os
 import re
-import shutil
 import subprocess
-import tarfile
 import tempfile
+import threading
+import unicodedata
 
 from . import _cranio, _cranparse
+
+
+_IGNORABLE = {"Cf", "Mn"}
+_MAX_ENTRIES = 200_000
+_MAX_BYTES = 4 << 30
+_MAX_LISTING = 128 << 20
+_TIMEOUT = 300
+_DEVICES = re.compile(r"(con|prn|aux|nul|com[1-9\u00b9\u00b2\u00b3]|lpt[1-9\u00b9\u00b2\u00b3]) *(\..*)?$", re.I)
+_UNSAFE_CHARS = re.compile(r'[<>"|?*\x00-\x1f]')
+
+
+def _fold(part: str) -> str:
+    """Casefold with Unicode ignorable characters removed, as HFS+ and NTFS compare names."""
+    return "".join(c for c in unicodedata.normalize("NFC", part)
+                   if unicodedata.category(c) not in _IGNORABLE).casefold()
+
+
+def _bad_part(part: str) -> bool:
+    """True for a component that is unsafe to write: special, drive-like, a Windows device or
+    illegal name, a trailing dot or space, or a .git alias (including NTFS short names)."""
+    if part in {"", ".", ".."} or "\\" in part or ":" in part or _UNSAFE_CHARS.search(part) \
+            or part != part.rstrip(". ") or _DEVICES.match(part):
+        return True
+    plain = _fold(part)
+    return plain == ".git" or re.fullmatch(r"gi(?:t|[0-9a-f]{4})~\d+", plain) is not None
+
+
+def _records(stream, limit: int):
+    """Yield NUL-separated records from a stream, refusing a listing larger than `limit` bytes."""
+    rest, total = b"", 0
+    while True:
+        chunk = stream.read(1 << 16)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > limit:
+            raise ValueError(f"Unsupported tagged tree: listing is larger than {limit} bytes.")
+        *done, rest = (rest + chunk).split(b"\0")
+        yield from done
+    if rest:
+        yield rest
+
+
+def _tree_entries(root: Path, commit: str):
+    """Regular files of the tagged commit as (mode, blob sha, path), read from the tree object.
+
+    `git archive` applies export-ignore and export-subst, so it can differ from the tag.
+    The listing is streamed and stops at the entry or byte cap, so a tree built from reused
+    sub-trees cannot be buffered whole.
+    """
+    try:
+        proc = subprocess.Popen(["git", "--no-replace-objects", "-C", str(root), "ls-tree", "-r", "-z",
+                                 "--full-tree", commit], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    except OSError as exc:
+        raise ValueError("Cannot list the tagged tree.") from exc
+    timed_out = []
+
+    def expire():
+        timed_out.append(True)
+        try:
+            proc.kill()
+        except OSError:
+            pass
+
+    timer = threading.Timer(_TIMEOUT, expire)
+    try:
+        timer.start()
+        entries = _checked_entries(_records(proc.stdout, _MAX_LISTING))
+    finally:
+        timer.cancel()
+        if proc.poll() is None:
+            try:
+                proc.kill()
+            except OSError:
+                pass
+        proc.stdout.close()
+        code = proc.wait()
+    if timed_out:
+        raise ValueError("Listing the tagged tree timed out.")
+    if code:
+        raise ValueError("Cannot list the tagged tree.")
+    return entries
+
+
+def _checked_entries(records):
+    entries, files, folders, spelled = [], set(), set(), {}
+    for record in filter(None, records):
+        if len(entries) >= _MAX_ENTRIES:
+            raise ValueError(f"Unsupported tagged tree: more than {_MAX_ENTRIES} files.")
+        meta, _, name = record.partition(b"\t")
+        mode, kind, sha = meta.decode("ascii").split(" ")
+        try:
+            path = name.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise ValueError("Unsupported tagged entry: path is not UTF-8.") from exc
+        if kind != "blob" or mode not in {"100644", "100755"}:
+            raise ValueError(f"Unsupported tagged entry: {path} (mode {mode}).")
+        parts = path.split("/")
+        if any(_bad_part(part) for part in parts):
+            raise ValueError(f"Unsupported tagged entry: {path}")
+        key = [_fold(p) for p in parts]
+        for i in range(1, len(key)):
+            if spelled.setdefault("/".join(key[:i]), "/".join(parts[:i])) != "/".join(parts[:i]):
+                raise ValueError(f"Tagged paths collide: {path}")
+        folders.update("/".join(key[:i]) for i in range(1, len(key)))
+        full = "/".join(key)
+        if full in files or full in folders:
+            raise ValueError(f"Tagged paths collide: {path}")
+        files.add(full)
+        entries.append((mode, sha, path))
+    if files & folders:
+        raise ValueError("Tagged paths collide: a file and a folder share a name.")
+    return entries
+
+
+_CHUNK = 1 << 20
+
+
+def _copy_exact(src, dst, size: int) -> None:
+    """Copy exactly `size` bytes from a stream in bounded chunks."""
+    left = size
+    while left:
+        chunk = src.read(min(_CHUNK, left))
+        if not chunk:
+            raise ValueError("Tagged blob ended early.")
+        dst.write(chunk)
+        left -= len(chunk)
+
+
+def _write_blobs(root: Path, entries, source: Path) -> None:
+    """Stream each blob's raw committed bytes into `source` (no eol, ident or replace-ref conversion)."""
+    if not entries:
+        return
+    timed_out = []
+    total = 0
+    with tempfile.TemporaryFile() as wanted:
+        wanted.write("".join(sha + "\n" for _mode, sha, _path in entries).encode("ascii"))
+        wanted.seek(0)
+        proc = subprocess.Popen(["git", "--no-replace-objects", "-C", str(root), "cat-file", "--batch"],
+                                stdin=wanted, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+
+        def expire():
+            timed_out.append(True)
+            try:
+                proc.kill()
+            except OSError:
+                pass
+
+        timer = threading.Timer(_TIMEOUT, expire)
+        try:
+            timer.start()
+            for mode, sha, path in entries:
+                head = proc.stdout.readline().rstrip(b"\n").split(b" ")
+                if timed_out:
+                    raise ValueError("Reading the tagged tree timed out.")
+                if (len(head) != 3 or head[0].decode("ascii", "replace") != sha or head[1] != b"blob"
+                        or not head[2].isdigit()):
+                    raise ValueError(f"Cannot read tagged blob {sha}.")
+                size = int(head[2])
+                total += size
+                if total > _MAX_BYTES:
+                    raise ValueError(f"Unsupported tagged tree: more than {_MAX_BYTES} bytes.")
+                dest = source.joinpath(*path.split("/"))
+                if not dest.is_relative_to(source):
+                    raise ValueError(f"Unsupported tagged entry: {path}")
+                made = dest.parent
+                made.mkdir(parents=True, exist_ok=True)
+                for folder in (made, *made.parents):
+                    if folder == source.parent:
+                        break
+                    if os.path.lexists(folder / ".git"):
+                        raise ValueError(f"Unsupported tagged entry: {path}")
+                try:
+                    with dest.open("xb") as out:
+                        _copy_exact(proc.stdout, out, size)
+                except FileExistsError as exc:
+                    raise ValueError(f"Tagged paths collide: {path}") from exc
+                if proc.stdout.read(1) != b"\n":
+                    raise ValueError(f"Cannot read tagged blob {sha}.")
+                if mode == "100755":
+                    dest.chmod(0o755)
+        except ValueError:
+            if timed_out:
+                raise ValueError("Reading the tagged tree timed out.") from None
+            raise
+        finally:
+            timer.cancel()
+            if proc.poll() is None:
+                try:
+                    proc.kill()
+                except OSError:
+                    pass
+            proc.stdout.close()
+            proc.wait()
 
 
 @contextmanager
@@ -32,28 +226,11 @@ def release_tree(root: Path, tag: str):
         commit = git("rev-parse", "--verify", obj + "^{commit}")
     except subprocess.CalledProcessError as exc:
         raise ValueError(f"Cannot resolve local tag {tag!r} to a commit.") from exc
-    if re.search(r"^160000 ", git("ls-tree", "-r", commit), re.M):
-        raise ValueError("Tagged submodules cannot be included by git archive.")
+    entries = _tree_entries(root, commit)
     with tempfile.TemporaryDirectory(prefix="rforge-tag-") as temp:
-        archive = Path(temp) / "source.tar"
-        git("archive", "--format=tar", "-o", str(archive), commit)
         source = Path(temp) / "package"
         source.mkdir()
-        with tarfile.open(archive) as files:
-            for entry in files:
-                name = Path(entry.name)
-                if (name.is_absolute() or ".." in name.parts or ".git" in name.parts
-                        or not (entry.isdir() or entry.isfile())):
-                    raise ValueError(f"Unsupported archive entry: {name}")
-                dest = source / name
-                if entry.isdir():
-                    dest.mkdir(parents=True, exist_ok=True)
-                else:
-                    dest.parent.mkdir(parents=True, exist_ok=True)
-                    with files.extractfile(entry) as src, dest.open("xb") as dst:
-                        shutil.copyfileobj(src, dst)
-                    if entry.mode & 0o111:
-                        dest.chmod(0o755)
+        _write_blobs(root, entries, source)
         yield source, {"tag": tag, "commit": commit}
 
 
@@ -115,105 +292,118 @@ def write_draft(root, text, tagged):
 
 
 _DAY = re.compile(r"\bdays? since (?:the )?last (?:update|submission|release)\s*[:=]?\s*\d+|\b\d+ days? since (?:the )?last (?:update|release|submission)", re.I)
-_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
-_FLAVOR = re.compile(r"\br-(?:devel|patched|release|oldrel\d*)-[\w-]+", re.I)
-_VERSION = re.compile(r"(?<![\w.-])v?(\d+(?:[.-]\d+)+)(?![\w-])", re.I)
-_STATUS = re.compile(r"\b(OK|ERROR|WARN(?:ING)?|NOTE|FAIL)\b", re.I)
-_PAGE = re.compile(r"\bCRAN(?:'s|’s)? (?:check(?:s| results)?|page|status|results|flavors?|rows?)\b|\b(?:rows?|flavors?) (?:still )?(?:show|report|have)", re.I)
-_OS = re.compile(r"\b(?:windows|linux|macos)\b", re.I)
-_NUMBERS = "zero one two three four five six seven eight nine ten eleven twelve".split()
-_MAC = {"monterey": "12", "ventura": "13", "sonoma": "14", "sequoia": "15", "tahoe": "26"}
+_FENCE = re.compile(r"^( {0,3})(`{3,}|~{3,})(.*)$")
+_LEGACY = re.compile(r"^(?:#+\s*)?(?:platforms? )?not run\b\s*(?::|$)", re.I)
+_KEYS = {"read", "not-run"}
+_FLAVOR_NAME = re.compile(r"r-[a-z0-9]+(?:-[a-z0-9_]+)+")
+_TODO = "TODO"
+BLOCK_TEMPLATE = ("```rforge-cran\n"
+                  f"read: {_TODO}\n"
+                  f"not-run: {_TODO}\n"
+                  "```\n")
 
 
-_READ_DATE = re.compile(r"\b(?:read|as of|checked|retrieved|accessed)(?:\s+on)?\s+(\d{4}-\d{2}-\d{2})\b", re.I)
+def _mentions(raw):
+    """True for a fence-like line that names rforge-cran in any spelling, case or separator."""
+    return bool(re.search(r"[`~]{3,}", raw)) and "rforgecran" in re.sub(r"[^a-z]", "", raw.lower())
 
 
-def _date_state(text, floor=None):
-    """ok | missing | stale | ambiguous for the read date of one statement."""
-    found = _DATE.findall(text)
-    if not found:
-        return "missing"
-    if len(found) > 1:
-        labeled = set(_READ_DATE.findall(text))
-        if len(labeled) != 1:
-            return "ambiguous"
-        found = list(labeled)
-    try:
-        when = date.fromisoformat(found[0])
-    except ValueError:
-        return "stale"
-    if when > datetime.now(timezone.utc).date() or (floor is not None and when < floor):
-        return "stale"
-    return "ok"
+def _scan(text):
+    """Split comments into prose lines and rforge-cran blocks.
+
+    Returns (prose, blocks, problems): prose is [(line number, text)] outside every fence;
+    blocks is [(line number, [(line number, body line)])]; problems is [(line number, message)].
+    Content of any other fence is skipped. A block must open at column 0 with the info string
+    exactly `rforge-cran`; any other spelling of that header, and any fence left open at the end
+    of the file, is a problem, so nothing can hide a block silently.
+    """
+    prose, blocks, problems = [], [], []
+    fence = None
+    for n, raw in enumerate(text.lstrip("\ufeff").splitlines(), 1):
+        if fence is None:
+            m = _FENCE.match(raw)
+            if m and m[2][0] == "`" and "`" in m[3]:
+                m = None  # inline code, not a fence (CommonMark 4.5)
+            if not m:
+                if _mentions(raw):
+                    problems.append((n, "Write the rforge-cran fence at column 0 as exactly "
+                                        "```rforge-cran."))
+                prose.append((n, raw))
+                continue
+            indent, marks, info = m.groups()
+            info = info.strip()
+            exact = not indent and info == "rforge-cran"
+            if not exact and _mentions(raw):
+                problems.append((n, "Write the rforge-cran fence at column 0 as exactly "
+                                    "```rforge-cran."))
+            fence = {"char": marks[0], "len": len(marks), "line": n, "body": [] if exact else None}
+            continue
+        closing = re.fullmatch(r" {0,3}(`{3,}|~{3,})\s*", raw)
+        if closing and closing[1][0] == fence["char"] and len(closing[1]) >= fence["len"]:
+            if fence["body"] is not None:
+                blocks.append((fence["line"], fence["body"]))
+            fence = None
+        elif fence["body"] is not None:
+            fence["body"].append((n, raw))
+        elif _mentions(raw):
+            problems.append((n, "An rforge-cran header sits inside another code fence; close "
+                                "that fence first."))
+    if fence is not None:
+        what = "rforge-cran block" if fence["body"] is not None else "code fence"
+        problems.append((fence["line"], f"The {what} is not closed."))
+    return prose, blocks, problems
 
 
-def _dated(text, floor=None):
-    return _date_state(text, floor) == "ok"
-
-
-def _strip_md(sentence):
-    """Drop heading marks, one list marker and Markdown emphasis; keep underscores inside words."""
-    text = re.sub(r"^[-+*]\s+", "", sentence.lstrip("# ").strip())
-    return re.sub(r"(?<!\w)_+|_+(?!\w)|\*+", "", text).strip()
-
-
-def _normalize(sentence):
-    """Drop Markdown emphasis, heading marks and read dates."""
-    return re.sub(r"\s+", " ", _DATE.sub("", _strip_md(sentence))).strip()
-
-
-_ROW_COUNT = re.compile(r"\b(?:\d{1,4}|" + "|".join(_NUMBERS) + r")\b", re.I)
-
-
-_PLATFORM_WORDS = {
-    "windows", "linux", "macos", "mac", "os", "x", "ubuntu", "debian", "fedora", "solaris",
-    "clang", "gcc", "gfortran", "valgrind", "asan", "ubsan", "atlas", "mkl", "nold", "noremap",
-    "intel", "arm64", "aarch64", "x86", "x86_64", "r", "devel", "release", "patched", "oldrel",
-    "on", "and", "or", "with", "the", "a", *_MAC,
-}
-
-
-def _platform_only(item):
-    """True when a list entry holds nothing but platform names, versions and joiners."""
-    text = _strip_md(item).rstrip(".")
-    if _FLAVOR.fullmatch(text.strip()):
-        return True
-    words = re.findall(r"[A-Za-z_][\w.-]*|\d[\w.-]*", text)
-    return bool(words) and all(
-        w.lower() in _PLATFORM_WORDS or _FLAVOR.fullmatch(w) or re.fullmatch(r"v?\d[\w.-]*", w)
-        for w in words)
-
-
-def _not_run(item, flavors):
-    if _FLAVOR.search(item):
-        return set(_FLAVOR.findall(item.lower())) & flavors.keys()
-    words = re.findall(r"[\w.]+", item.lower().rstrip("."))
-    terms = [_MAC.get(w, w) for w in words if w not in {"on", "and", "or"}]
-    return {name for name, info in flavors.items() if terms and all(
-        re.search(r"(?<![a-z0-9])" + re.escape(term) + r"(?![a-z0-9])",
-                  (name + " " + (info.get("os_info") or "")).lower())
-        for term in terms)}
+def _parse_block(body):
+    """(read, not_run, problems, unfilled) from one block body."""
+    read, not_run, problems, unfilled, seen = None, [], [], False, set()
+    for n, raw in body:
+        if not raw.strip():
+            continue
+        key, sep, value = raw.partition(":")
+        key, value = key.strip(), value.strip()
+        if not sep or key not in _KEYS or not value:
+            problems.append((n, f"Expected 'read: YYYY-MM-DD' or 'not-run: <flavor>', got: {raw.strip()[:60]}"))
+        elif value.upper() == _TODO:
+            unfilled = True
+        elif key == "read":
+            if "read" in seen:
+                problems.append((n, "Duplicate read key."))
+            elif not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+                problems.append((n, "read must be an ISO date (YYYY-MM-DD)."))
+            else:
+                try:
+                    read = date.fromisoformat(value)
+                except ValueError:
+                    problems.append((n, "read is not a real date."))
+            seen.add("read")
+        else:
+            not_run.append((n, value))
+    if "read" not in seen and not unfilled:
+        problems.append((body[0][0] if body else 0, "The block needs a read date."))
+    return read, not_run, problems, unfilled
 
 
 def audit(root, package, *, live=False, logs=(), source=None):
-    """Inspect existing comments before a write or during a network-opt-in --check."""
+    """Inspect existing comments before a write or during a network-opt-in --check.
+
+    Only the fenced `rforge-cran` block is read for platforms and dates. Prose is never parsed
+    for either; one unconditional `manual-review` note says so.
+    """
     path = root / "cran-comments.md"
     findings = []
-    result = {"kind": "comments", "findings": findings, "not_run": [], "status": "ok",
-              "latest_check": None, "manual_claims": 0}
-    line = 0
+    result = {"kind": "comments", "findings": findings, "not_run": None, "status": "ok",
+              "latest_check": None}
 
-    def warn(rule, message):
+    def add(rule, message, line=0, level="warn"):
         findings.append({"rule": rule, "line": line, "message": message})
-        if result["status"] == "ok":
+        if level == "incomplete":
+            result["status"] = "incomplete"
+        elif level == "warn" and result["status"] == "ok":
             result["status"] = "warn"
 
-    def note(rule, message):
-        findings.append({"rule": rule, "line": line, "message": message})
-
     if not path.is_file() or path.is_symlink():
-        warn("missing-comments", "Expected a regular cran-comments.md file.")
-        result["status"] = "incomplete"
+        add("missing-comments", "Expected a regular cran-comments.md file.", level="incomplete")
         return result
     text = path.read_text(encoding="utf-8")
     candidates = [root / "00check.log", root / f"{package}.Rcheck/00check.log",
@@ -224,84 +414,60 @@ def audit(root, package, *, live=False, logs=(), source=None):
         result["latest_check"] = str(latest)
         floor = datetime.fromtimestamp(latest.stat().st_mtime, timezone.utc).date()
         if path.stat().st_mtime_ns < latest.stat().st_mtime_ns:
-            warn("older-than-check", f"Comments predate {latest}.")
+            add("older-than-check", f"Comments predate {latest}.")
+    else:
+        add("no-check-log", "No 00check.log found, so the read date cannot be compared with a check run.",
+            level="note")
     if source and re.findall(r"^Source commit: (.+)$", text, re.M) != [source["commit"]]:
-        warn("source-mismatch", "Comments lack the selected release commit.")
-    rows, flavors = {}, {}
+        add("source-mismatch", "Comments lack the selected release commit.")
+    flavors = {}
     if live:
         pages = _cranio.fetch_pages(package, fetch=_cranio.http_get)
         result["read_at"] = datetime.now(timezone.utc).isoformat()
         try:
+            if pages["outcome"] == "not_on_cran":
+                pages = _cranio.fetch_flavors_page(fetch=_cranio.http_get)
+                add("not-on-cran", "The package is not on CRAN yet; flavor names were checked "
+                                   "against the flavors page only.", level="note")
             if pages["outcome"] != "ok":
                 raise ValueError(pages["error"])
             flavors = _cranparse.parse_flavors(pages["flavors_html"])
-            parsed = _cranparse.parse_package_page(pages["package_html"])
-            rows = {r["flavor"]: r for r in parsed["rows"]}
-            if not rows or not flavors:
+            if not flavors:
                 raise ValueError("empty CRAN data")
         except ValueError as exc:
-            warn("cran-unavailable", str(exc))
-            result["status"] = "incomplete"
-    listing = False
-    section_dated = in_section = False
-    uncovered = set()
-    for line, raw in enumerate(text.splitlines(), 1):
-        raw = raw.strip().replace("`", "")
-        if not raw:
-            continue
-        if raw.startswith("#"):
-            in_section = bool(_PAGE.search(raw))
-            head_state = _date_state(_strip_md(raw), floor) if in_section else "missing"
-            section_dated = head_state == "ok"
-            if head_state == "ambiguous":
-                warn("ambiguous-date", "Several dates in one heading; mark the read date "
-                                       "with 'read', 'as of' or 'checked'.")
-            elif head_state == "stale":
-                warn("stale-date", "The read date predates the newest check log or is in the future.")
-            if _PAGE.search(raw) and not _FLAVOR.search(raw) and not _VERSION.search(_DATE.sub("", raw)) and not _STATUS.search(raw):
-                listing = False
-                continue
-        if _DAY.search(_strip_md(raw)):
-            warn("day-count", "Refresh the feasibility NOTE day count before uploading.")
-        heading = re.match(r"^(?:#+\s*)?(?:platforms? )?not run\b\s*(?::\s*(.*)|$)", raw.replace("**", ""), re.I)
-        bullet = bool(listing and re.match(r"^[-*+]\s", raw))
-
-        def review(text_):
-            state = _date_state(_strip_md(text_), floor)
-            if state == "ok" or (state == "missing" and section_dated):
-                pass
-            elif state == "ambiguous":
-                warn("ambiguous-date", "Several dates in one statement; mark the read date "
-                                       "with 'read', 'as of' or 'checked'.")
-            elif state == "stale":
-                warn("stale-date", "The read date predates the newest check log or is in the future.")
-            else:
-                warn("undated", "Add a YYYY-MM-DD read date to the CRAN claim.")
-            result["manual_claims"] += 1
-            note("manual-claim", "Compare this CRAN statement with the CRAN check page yourself; "
-                                 "the audit does not read prose claims.")
-
-        if heading or bullet:
-            listing = True
-            items = (heading[1] or "") if heading else raw[2:]
-            if items.strip() and not _platform_only(items):
-                review(items)  # not a platform declaration: audit it as a claim
-                continue
+            add("cran-unavailable", str(exc), level="incomplete")
+    prose, blocks, problems = _scan(text)
+    for n, message in problems:
+        add("malformed-block", message, n, "incomplete")
+    for n, line in prose:
+        plain = line.strip().replace("`", "").replace("*", "")
+        if _DAY.search(plain.replace("_", "")):
+            add("day-count", "Refresh the feasibility NOTE day count before uploading.", n)
+        if _LEGACY.match(plain):
+            add("legacy-not-run", "Prose 'Not run' is not read. Declare gaps in an rforge-cran block.", n)
+    if len(blocks) > 1:
+        add("malformed-block", "Only one rforge-cran block is allowed.", blocks[1][0], "incomplete")
+    elif blocks:
+        line, body = blocks[0]
+        read, not_run, bad, unfilled = _parse_block(body)
+        for n, message in bad:
+            add("malformed-block", message, n, "incomplete")
+        if unfilled:
+            add("unfilled-block", "Fill in the TODO values of the rforge-cran block "
+                                  "(read date and not-run flavors).", line, "incomplete")
+        if read is not None and (read > datetime.now(timezone.utc).date()
+                                 or (floor is not None and read < floor)):
+            add("stale-date", "The read date predates the newest check log or is in the future.", line)
+        if not (bad or unfilled or problems):
+            names = [v for _n, v in not_run]
+            for n, v in not_run:
+                if (v not in flavors) if flavors else not _FLAVOR_NAME.fullmatch(v):
+                    add("unknown-platform", f"No current CRAN flavor is named {v}.", n)
             if live and flavors:
-                for item in re.split(r"[,;]|\s+and\s+", items, flags=re.I):
-                    if not item.strip():
-                        continue
-                    hits = _not_run(item, flavors)
-                    if not hits:
-                        warn("unknown-platform", f"No current flavor matched {item.strip()}.")
-                    uncovered.update(hits)
-            continue
-        listing = False
-        for claim in re.split(r"(?<=[.!?])\s+", raw):
-            norm = _normalize(claim)
-            counted = in_section and _OS.search(norm) and "row" in norm.lower()
-            row_count = "row" in norm.lower() and _OS.search(norm) and _ROW_COUNT.search(norm)
-            if _FLAVOR.search(norm) or _PAGE.search(norm) or counted or row_count:
-                review(claim)
-    result["not_run"] = sorted(uncovered)
+                result["not_run"] = sorted({v for v in names if v in flavors})
+    else:
+        add("no-declaration", "No rforge-cran block was read. Add one, or the skipped platforms and "
+                              "read date are undeclared.")
+    add("manual-review", "Prose is not read. Compare every CRAN statement with the CRAN check "
+                         "page yourself. An ok result covers structure only.", level="note")
     return result

@@ -159,11 +159,14 @@ Restart Claude Code so the commands register, then verify with `/help` (look for
 
 ## 🆕 What's new in {{ rforge.version }}
 
-**Release-tag preparation and a comments audit, no new commands.** `/rforge:r:cran-prep --tag TAG`
-prepares from an exact local tag, and `--check` audits an existing `cran-comments.md` for log
-freshness, source commit, day counts, read dates and declared platform gaps. CRAN statements are
-listed for you to compare; the audit does not judge them. A failed audit or a build that did not
-dispatch now keeps the verdict at `warn`. See the [changelog](changelog.md).
+**Stricter CRAN-prep verdicts and a structured comments audit, no new commands.** `/rforge:r:cran-prep` now returns `blocked` and exits 1 when the reverse-dependency check fails or is incomplete (a `--no-revdep` skip does not block). `--check` reads one fenced `rforge-cran` block in `cran-comments.md` instead of parsing prose, and the draft ends with a block of `TODO` values that keeps the audit incomplete until you fill them in. `--tag` builds from the commit's tree object, so `export-ignore` no longer drops files. See the [changelog](changelog.md).
+
+??? note "From 2.31.0"
+    **Release-tag preparation and a comments audit, no new commands.** `/rforge:r:cran-prep --tag TAG`
+    prepares from an exact local tag, and `--check` audits an existing `cran-comments.md` for log
+    freshness, source commit, day counts, read dates and declared platform gaps. CRAN statements are
+    listed for you to compare; the audit does not judge them. A failed audit or a build that did not
+    dispatch now keeps the verdict at `warn`. See the [changelog](changelog.md).
 
 ??? note "From 2.30.0"
     **A new R-hub preset for arithmetic checks, no new commands.** `/rforge:r:rhub --preset numerics`

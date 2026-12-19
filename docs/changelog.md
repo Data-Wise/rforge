@@ -13,6 +13,12 @@ The full changelog lives in the repository:
 
 ---
 
+## 2.32.0 — 2026-12-19
+
+`/rforge:r:cran-prep` returns `blocked` and exits 1 when the reverse-dependency check fails or is incomplete. `--check` reads one fenced `rforge-cran` block instead of prose, `--tag` builds from the commit's tree object, and `/rforge:badges` follows the 2026-12-18 standard badge set. 50 commands.
+
+---
+
 ## 2.31.0 — 2026-12-17
 
 `/rforge:r:cran-prep --tag TAG` prepares from an exact local release tag, and `--check`

@@ -2,6 +2,7 @@
 
 import argparse
 import difflib
+import html
 import json
 import re
 import subprocess
@@ -152,7 +153,25 @@ _ACTION = re.compile(
     r"img\.shields\.io/github/actions/workflow/status/([\w.-]+/[\w.-]+)/)"
     r"([^/?#]+)"
 )
-_HUB = re.compile(r"https://(?:www\.)?repostatus\.org/|https://badges\.rhub\.io/")
+_RHUB = re.compile(r"https://badges\.rhub\.io/")
+_REPO_STATUS = re.compile(r"https://(?:www\.)?repostatus\.org/")
+# The badge standard of 2026-12-18: two labeled rows, in this order (SPEC-badges, "Standard badge set").
+_ROWS = {"**Install and cite:**": "Install and cite", "**Health:**": "Health"}
+_STANDARD = {
+    "Install and cite": ["CRAN version", "r-universe version", "GitHub release", "Paper", "License", "Downloads"],
+    "Health": [
+        "Lifecycle",
+        "Repo status",
+        "CRAN checks",
+        "R-CMD-check",
+        "Codecov",
+        "Website",
+        "Commits since release",
+    ],
+}
+_KIND = {"CRAN": "CRAN version", "R-universe": "r-universe version", "coverage": "Codecov"}
+_SIDEBAR = re.compile(r'<p class="package-badges">(.*?)</p>', re.S)
+_SIDEBAR_BADGE = re.compile(r'<a\b[^>]*>\s*<img\b[^>]*?(?<![\w-])src="([^"]*)"')
 
 
 _FENCE_OPEN = re.compile(r"(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)?(?:(`{3,})[^`]*|(~{3,}).*)")
@@ -210,7 +229,7 @@ def _balanced_url(url):
 
 def _layout(text):
     lines = text.splitlines(True)
-    starts, ends, rows = [], [], {}
+    starts, ends, rows, labels = [], [], {}, set()
     header = True
     for i, (line, stripped, fenced) in _readme_lines(lines):
         if fenced or stripped.startswith((" ", "\t")):
@@ -232,7 +251,11 @@ def _layout(text):
             ends.append(i)
         elif "<!-- badges:" in stripped:
             raise ValueError("Malformed badge markers")
-        elif match := _BADGE.fullmatch(stripped):
+        elif len(starts) > len(ends) and stripped in _ROWS:
+            labels.add(i)
+        elif match := _BADGE.fullmatch(
+            stripped[:-4] if len(starts) > len(ends) and stripped.endswith(")<br>") else stripped
+        ):
             if not (_balanced_url(match[2]) and _balanced_url(match[3])):
                 raise ValueError("ambiguous inline badges")
             rows[i] = match.groups()
@@ -241,7 +264,7 @@ def _layout(text):
     if starts or ends:
         if len(starts) != 1 or len(ends) != 1 or starts[0] >= ends[0]:
             raise ValueError("Malformed badge markers")
-        if any(lines[i].strip() and i not in rows for i in range(starts[0] + 1, ends[0])):
+        if any(lines[i].strip() and i not in rows and i not in labels for i in range(starts[0] + 1, ends[0])):
             raise ValueError("ambiguous badge block")
     return lines, rows, starts[0] if starts else None, ends[0] if ends else None
 
@@ -269,7 +292,7 @@ def _render(lines, start, end, edits, new):
     return "".join(output)
 
 
-def _service(image, link, package, repo):
+def _service(image, link, package, repo, license=None):
     """Recognize identity-bearing services without inferring availability."""
     url = urlsplit(image)
     if image.startswith(("https://www.r-pkg.org/badges/version/", "https://img.shields.io/cran/v/")):
@@ -285,6 +308,41 @@ def _service(image, link, package, repo):
             and url.path in (f"/badges/{package}", f"/{package}/badges/version")
             and link.rstrip("/") == f"https://{url.netloc}/{package}"
         )
+    if url.hostname == "img.shields.io" and url.path == "/badge/dynamic/json":
+        target = urlsplit(dict(parse_qsl(url.query)).get("url", ""))
+        if (target.hostname or "").endswith(".r-universe.dev"):
+            return "R-universe", (
+                bool(repo)
+                and target.hostname == repo.split("/")[0].lower() + ".r-universe.dev"
+                and target.path == f"/api/packages/{package}"
+                and link.rstrip("/") == f"https://{target.netloc}/{package}"
+            )
+        if target.hostname == "cranlogs.r-pkg.org":
+            return "Downloads", target.path.rstrip("/").endswith(f"/{package}") and package in link
+    if url.hostname == "cranlogs.r-pkg.org" and url.path.startswith("/badges/"):
+        return "Downloads", url.path.rstrip("/").endswith(f"/{package}") and package in link
+    if url.hostname == "img.shields.io":
+        home = f"https://github.com/{repo}".lower() if repo else ""
+        for prefix, kind, links in (
+            ("/github/v/release/", "GitHub release", ("/releases/latest", "/releases", "/releases/tag/")),
+            ("/github/commits-since/", "Commits since release", ("/compare/", "/commits/")),
+        ):
+            if url.path.startswith(prefix):
+                rest = url.path[len(prefix) :].lower()
+                target = link.lower().rstrip("/")
+                return kind, not repo or (
+                    (rest == repo.lower() or rest.startswith(repo.lower() + "/"))
+                    and any(target == home + p or target.startswith(home + p) and p.endswith("/") for p in links)
+                )
+        if url.path.startswith("/badge/license-"):
+            value = url.path[len("/badge/license-") :].rsplit("-", 1)[0].replace("--", "-")
+            # "file LICENSE" names no family to compare.
+            family = re.match(r"(?!file\b)[A-Za-z]+", license or "")
+            return "License", not family or value.upper().startswith(family[0].upper())
+        if url.path.startswith("/badge/paper-"):
+            return "Paper", urlsplit(link).hostname in ("doi.org", "dx.doi.org")
+    if url.hostname == "badges.cranchecks.info":
+        return "CRAN checks", url.path.split("/")[-1].removesuffix(".svg") == package and package in link
     if url.hostname == "codecov.io" and url.path.startswith("/gh/"):
         return "coverage", not repo or (
             urlsplit(link).hostname in ("codecov.io", "app.codecov.io")
@@ -332,6 +390,7 @@ def audit(path=".", *, sync=False, local=False):
     new = ""
     stages = set()
     repo_status = ""
+    kinds = {}
 
     def flag(rule, message, i=None, severity="warn"):
         findings.append(
@@ -358,7 +417,8 @@ def audit(path=".", *, sync=False, local=False):
                 and link.startswith("https://")
                 and not re.search(r"[|<>]", line)
             ):
-                lifecycle.append(line.strip())
+                lifecycle.append(line.strip().removesuffix("<br>"))
+                kinds[i] = "Lifecycle"
             stage = re.search(r"lifecycle-([a-z]+)-", image)
             label = re.match(r"Lifecycle:\s*([a-z]+)", alt, re.IGNORECASE)
             if stage and label and stage[1] != label[1].lower():
@@ -370,6 +430,10 @@ def audit(path=".", *, sync=False, local=False):
         if action:
             owner, name = action[1] or action[2], action[3]
             key = "workflow/" + name
+            if name == workflow:
+                kinds[i] = "R-CMD-check"
+            elif name in ("pkgdown.yaml", "pkgdown.yml"):
+                kinds[i] = "Website"
             if repo and (
                 owner.lower() != repo.lower()
                 or (
@@ -402,7 +466,7 @@ def audit(path=".", *, sync=False, local=False):
                     "error",
                 )
             elif name in ("rhub.yaml", "rhub.yml"):
-                flag("hub", "Move manual R-hub history to the dashboard", i)
+                flag("rhub", "Remove the R-hub badge; the badge standard drops it", i)
                 line = ""
             elif branch := _branch(files[name]):
                 url = urlsplit(image)
@@ -413,15 +477,18 @@ def audit(path=".", *, sync=False, local=False):
                     line = line.replace(image, url._replace(query=query).geturl(), 1)
             elif name != workflow or not policy:
                 flag("unknown", f"Verify {name} branch manually", i, "info")
-        elif _HUB.match(image):
-            if "repostatus.org/" in image:
-                repo_status = line.strip()
-            flag("hub", "Keep repository status and R-hub on the dashboard", i)
+        elif _RHUB.match(image):
+            flag("rhub", "Remove the R-hub badge; the badge standard drops it", i)
             line = ""
+        elif _REPO_STATUS.match(image):
+            repo_status = line.strip().removesuffix("<br>")
+            key = "repo-status"
+            kinds[i] = "Repo status"
         elif "lifecycle-" not in image:
-            key, valid = _service(image, link, desc.package, repo)
+            key, valid = _service(image, link, desc.package, repo, desc.license)
             if not key:
                 continue  # Preserve custom badges.
+            kinds[i] = _KIND.get(key, key)
             if not valid:
                 flag("identity", f"Check {key} image and link for {desc.package}", i, "error")
         if key in seen:
@@ -430,6 +497,73 @@ def audit(path=".", *, sync=False, local=False):
         if start is None or i < start or i > end:
             flag("outside", "Collect adjacent badges inside the managed block", i)
         edits[i] = line
+
+    row_of, current, order = {}, None, []
+    for j in range(start + 1, end) if start is not None else ():
+        if lines[j].strip() in _ROWS:
+            current = _ROWS[lines[j].strip()]
+            order.append(current)
+        elif j in rows:
+            row_of[j] = current
+    labelled = current is not None
+    if labelled and (order != list(_STANDARD) or None in row_of.values()):
+        raise ValueError("ambiguous badge rows: use one Install and cite row, then one Health row")
+    kept = [i for i in sorted(rows) if edits.get(i) != ""]
+    nl = "\r\n" if "\r\n" in text else "\n"
+    for i in sorted(rows):
+        # Keep the row break when the badge that carries it is dropped.
+        if edits.get(i) == "" and lines[i].rstrip("\r\n").endswith("<br>"):
+            before = [j for j in kept if j < i and row_of.get(j) == row_of.get(i)]
+            if before:
+                body = edits.get(before[-1], lines[before[-1]]).rstrip("\r\n")
+                if not body.endswith("<br>"):
+                    edits[before[-1]] = body + "<br>" + nl
+    if labelled:
+        install = [i for i in kept if row_of.get(i) == "Install and cite"]
+        if install and not edits.get(install[-1], lines[install[-1]]).rstrip("\r\n").endswith("<br>"):
+            flag("standard", "End the Install and cite row with <br> so both rows stay in one paragraph", install[-1])
+        expected = {kind: row for row, names in _STANDARD.items() for kind in names}
+        for i in kept:
+            if i in kinds and row_of.get(i) != expected[kinds[i]]:
+                flag("standard", f"Move {kinds[i]} to the {expected[kinds[i]]} row", i)
+        for row, names in _STANDARD.items():
+            order = [i for i in kept if row_of.get(i) == row and kinds.get(i) in names]
+            for a, b in zip(order, order[1:]):
+                if names.index(kinds[a]) > names.index(kinds[b]):
+                    flag("standard", f"Place {kinds[b]} before {kinds[a]} in the {row} row", b)
+        applicable = ["Repo status"]
+        if repo:
+            applicable += ["GitHub release", "Commits since release"]
+        if desc.license:
+            applicable.append("License")
+        if any(n in files for n in ("pkgdown.yaml", "pkgdown.yml")):
+            applicable.append("Website")
+        if cran == "on-cran":
+            applicable += ["CRAN checks", "Downloads"]
+        present = {kinds[i] for i in kept if i in kinds}
+        for kind in applicable:
+            if kind not in present:
+                flag("missing", f"Add the {kind} badge to the {expected[kind]} row")
+    elif rows:
+        flag("layout", "Arrange the badges in the two labeled rows of the badge standard", severity="info")
+    pkgdown = root / "_pkgdown.yml"
+    if pkgdown.is_file() and not pkgdown.is_symlink():
+        side = []
+        try:
+            yml = pkgdown.read_text(encoding="utf-8")
+        except UnicodeDecodeError as exc:
+            raise ValueError("Unreadable _pkgdown.yml") from exc
+        yml = "\n".join(l for l in yml.splitlines() if not l.lstrip().startswith("#"))
+        for block in _SIDEBAR.findall(yml):
+            label = re.search(r"<strong>(.*?)</strong>", block)
+            side += [(label and label[1], html.unescape(src)) for src in _SIDEBAR_BADGE.findall(block)]
+        readme = [(row_of.get(i), rows[i][1]) for i in kept]
+        # Skip YAML comments; read the image of any linked <img>, whatever the attribute order.
+        if not side:
+            if labelled:
+                flag("sidebar", "Add the README badge rows to the _pkgdown.yml sidebar package component")
+        elif (side if labelled else [s for _, s in side]) != (readme if labelled else [s for _, s in readme]):
+            flag("sidebar", "Match the badges in the _pkgdown.yml sidebar to the README rows")
 
     if not stages:
         flag("lifecycle", "Declare the lifecycle or qualified component stages")
@@ -453,7 +587,8 @@ def audit(path=".", *, sync=False, local=False):
             flag("missing", f"Add {workflow} for {branch}")
             target = f"https://github.com/{repo}/actions/workflows/{workflow}"
             nl = "\r\n" if "\r\n" in text else "\n"
-            new = (
+            # A labeled layout has no safe insertion point; report only.
+            new = "" if labelled else (
                 f"[![R-CMD-check](https://img.shields.io/github/actions/workflow/status/{repo}/{workflow}?branch={branch}&label=R-CMD-check)]({target})"
                 + nl
             )
@@ -481,6 +616,12 @@ def audit(path=".", *, sync=False, local=False):
         "badges": len(rows),
         "lifecycle": lifecycle,
         "repo_status": repo_status,
+        "rows": {
+            row: [edits.get(i, lines[i]).strip().removesuffix("<br>") for i in kept if row_of.get(i) == row]
+            for row in _STANDARD
+        }
+        if labelled
+        else None,
         "services": sorted(seen & {"coverage", "CRAN", "R-universe"}),
         "push": push,
         "pr_targets": pr_targets,
@@ -495,6 +636,8 @@ def audit(path=".", *, sync=False, local=False):
     if sync:
         if any(f["severity"] == "error" or f["rule"] == "duplicate" for f in findings):
             raise ValueError("Resolve errors and duplicates before sync")
+        if labelled and any(edits[i] and not start < i < end for i in edits):
+            raise ValueError("Move badges outside the labeled block into a row by hand")
         proposed = _render(lines, start, end, edits, new)
         result.update(
             proposed=proposed,
@@ -556,6 +699,32 @@ def _dashboard_cells(report, previous):
     return cells[:4], [name, *cells[4:]]
 
 
+def _dashboard_row(report, previous):
+    """The README's two standard rows (or the same set built from evidence) and a hub-only dev cell."""
+    pkg, base = report["package"], f"https://github.com/{report['repo']}"
+    status, dev = _dashboard_cells(report, previous)
+    rows = report.get("rows")
+    main = [m[0] for m in _BADGE.finditer(dev[1])] or [f"{_production(report)}: {dev[1]}"]
+    if rows:
+        # A production label (no push badge) exists only on the hub; keep it.
+        rows = {**rows, "Health": rows["Health"] + ([] if _BADGE.match(main[0]) else main)}
+    else:
+        found = [m[0] for cell in status[2:4] for m in _BADGE.finditer(cell)]
+        checks = [b for b in found if "badges.cranchecks.info" in b]
+        rows = {
+            "Install and cite": [b for b in found if b not in checks],
+            "Health": [m[0] for cell in (status[0], status[1]) for m in _BADGE.finditer(cell)]
+            + checks
+            + main
+            + [m[0] for m in _BADGE.finditer(dev[3])],
+        }
+    if any("|" in badge for row in rows.values() for badge in row):
+        raise ValueError(f"A {pkg} badge contains '|'; percent-encode it as %7C before dashboard sync")
+    return [f"[{pkg}]({base})", *(" ".join(rows[row]) or "—" for row in _STANDARD), dev[2]]
+
+
+# The two standard rows, plus the dev-branch check, which only the hub shows (decided 2026-12-18).
+_TABLE_HEADER = "| Package | Install and cite | Health | dev |"
 _STATUS_HEADER = "| Package | Lifecycle | CRAN | R-universe |"
 _DEV_HEADER = "| Package | {} | dev | Coverage |"
 _SEPARATOR = "| --- | --- | --- | --- |"
@@ -605,10 +774,13 @@ def _table_rows(table):
 
 
 def _previous_rows(block):
+    if block[:3] == ["## Package status", "", _TABLE_HEADER]:
+        return _table_rows(block[2:])
     if block and block[0] in (
         "| Package | Lifecycle |",
         "| Package | Lifecycle | CRAN | R-universe | main | dev | Coverage |",
         "| Package | Lifecycle | CRAN | R-universe | production | dev | Coverage |",
+        _TABLE_HEADER,
     ):
         return _table_rows(block)
     if block[:3] != ["## Package status", "", _STATUS_HEADER] or block.count("## Development") != 1:
@@ -633,7 +805,8 @@ def _quick_links(lines, clean, reports, nl):
         base = f"https://github.com/{report['repo']}/actions"
         title = f"- [{report['package']} workflows]({base.lower()})"
         links = [title]
-        for key, label in (("website", "Site build"), ("rhub", "R-hub history")):
+        # The badge standard drops R-hub; an existing R-hub link is replaced.
+        for key, label in (("website", "Site build"),):
             if report[key]:
                 links.append(f"[{label}]({base}/workflows/{report[key]})")
         bullets[title] = " · ".join(links)
@@ -700,23 +873,15 @@ def _dashboard(text, reports):
                 if "coverage" not in report["services"]:
                     report["services"].append("coverage")
     nl = "\r\n" if lines[first].endswith("\r\n") else "\n"
-    label = "production" if any(_production(r) == "master" for r in reports) else "main"
     # Only managed rows can supply a status missing from the README.
     status_rows = previous if marked else {}
-    cells = [_dashboard_cells(r, status_rows) for r in reports]
     table = [
         _TABLE_START,
         "## Package status",
         "",
-        _STATUS_HEADER,
-        _SEPARATOR,
-        *("| " + " | ".join(row) + " |" for row, _ in cells),
-        "",
-        "## Development",
-        "",
-        _DEV_HEADER.format(label),
-        _SEPARATOR,
-        *("| " + " | ".join(row) + " |" for _, row in cells),
+        _TABLE_HEADER,
+        "| --- | --- | --- | --- |",
+        *("| " + " | ".join(_dashboard_row(r, status_rows)) + " |" for r in reports),
         _TABLE_END,
     ]
     if first >= 2 and clean[first - 2 : first] == ["## Package Status Overview", ""]:
