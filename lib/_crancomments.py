@@ -17,7 +17,9 @@ from . import _cranio, _cranparse
 _IGNORABLE = {"Cf", "Mn"}
 _MAX_ENTRIES = 200_000
 _MAX_BYTES = 4 << 30
-_DEVICES = re.compile(r"(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$", re.I)
+_MAX_LISTING = 128 << 20
+_TIMEOUT = 300
+_DEVICES = re.compile(r"(con|prn|aux|nul|com[1-9\u00b9\u00b2\u00b3]|lpt[1-9\u00b9\u00b2\u00b3]) *(\..*)?$", re.I)
 _UNSAFE_CHARS = re.compile(r'[<>"|?*\x00-\x1f]')
 
 
@@ -37,15 +39,66 @@ def _bad_part(part: str) -> bool:
     return plain == ".git" or re.fullmatch(r"gi(?:t|[0-9a-f]{4})~\d+", plain) is not None
 
 
+def _records(stream, limit: int):
+    """Yield NUL-separated records from a stream, refusing a listing larger than `limit` bytes."""
+    rest, total = b"", 0
+    while True:
+        chunk = stream.read(1 << 16)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > limit:
+            raise ValueError(f"Unsupported tagged tree: listing is larger than {limit} bytes.")
+        *done, rest = (rest + chunk).split(b"\0")
+        yield from done
+    if rest:
+        yield rest
+
+
 def _tree_entries(root: Path, commit: str):
     """Regular files of the tagged commit as (mode, blob sha, path), read from the tree object.
 
     `git archive` applies export-ignore and export-subst, so it can differ from the tag.
+    The listing is streamed and stops at the entry or byte cap, so a tree built from reused
+    sub-trees cannot be buffered whole.
     """
-    raw = subprocess.run(["git", "--no-replace-objects", "-C", str(root), "ls-tree", "-r", "-z",
-                          "--full-tree", commit], check=True, capture_output=True, timeout=120).stdout
+    try:
+        proc = subprocess.Popen(["git", "--no-replace-objects", "-C", str(root), "ls-tree", "-r", "-z",
+                                 "--full-tree", commit], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    except OSError as exc:
+        raise ValueError("Cannot list the tagged tree.") from exc
+    timed_out = []
+
+    def expire():
+        timed_out.append(True)
+        try:
+            proc.kill()
+        except OSError:
+            pass
+
+    timer = threading.Timer(_TIMEOUT, expire)
+    try:
+        timer.start()
+        entries = _checked_entries(_records(proc.stdout, _MAX_LISTING))
+    finally:
+        timer.cancel()
+        if proc.poll() is None:
+            try:
+                proc.kill()
+            except OSError:
+                pass
+        proc.stdout.close()
+        code = proc.wait()
+    if timed_out:
+        raise ValueError("Listing the tagged tree timed out.")
+    if code:
+        raise ValueError("Cannot list the tagged tree.")
+    return entries
+
+
+def _checked_entries(records):
     entries, files, folders, spelled = [], set(), set(), {}
-    for record in filter(None, raw.split(b"\0")):
+    for record in filter(None, records):
         if len(entries) >= _MAX_ENTRIES:
             raise ValueError(f"Unsupported tagged tree: more than {_MAX_ENTRIES} files.")
         meta, _, name = record.partition(b"\t")
@@ -107,7 +160,7 @@ def _write_blobs(root: Path, entries, source: Path) -> None:
             except OSError:
                 pass
 
-        timer = threading.Timer(300, expire)
+        timer = threading.Timer(_TIMEOUT, expire)
         try:
             timer.start()
             for mode, sha, path in entries:

@@ -578,12 +578,8 @@ def test_tag_export_rejects_trailing_dot_or_space_components(pkg, name):
 def test_tag_entry_validation_scales_linearly(pkg, monkeypatch):
     import time
     from lib import _crancomments as cc
-    rows = b"".join(f"100644 blob {'a' * 40}\tR/dir{i % 50}/file{i}.R\0".encode() for i in range(20000))
-
-    class Done:
-        stdout = rows
-
-    monkeypatch.setattr(cc.subprocess, "run", lambda *a, **k: Done())
+    rows = b"".join(f"100644 blob {'a' * 40}\tR/dir{i}/sub{i}/file{i}.R\0".encode() for i in range(20000))
+    monkeypatch.setattr(cc.subprocess, "Popen", lambda *a, **k: _FakeProc(rows))
     start = time.monotonic()
     assert len(cc._tree_entries(pkg, "0" * 40)) == 20000
     assert time.monotonic() - start < 3
@@ -679,9 +675,7 @@ def test_tree_entries_reject_non_utf8_paths_and_file_folder_clashes(pkg, monkeyp
     from lib import _crancomments as cc
 
     def listing(rows):
-        class Done:
-            stdout = rows
-        monkeypatch.setattr(cc.subprocess, "run", lambda *a, **k: Done())
+        monkeypatch.setattr(cc.subprocess, "Popen", lambda *a, **k: _FakeProc(rows))
 
     sha = b"a" * 40
     listing(b"100644 blob " + sha + b"\t\xff\xfe\0")
@@ -693,3 +687,127 @@ def test_tree_entries_reject_non_utf8_paths_and_file_folder_clashes(pkg, monkeyp
     listing(b"160000 commit " + sha + b"\tsub\0")
     with pytest.raises(ValueError, match="Unsupported"):
         cc._tree_entries(pkg, "0" * 40)
+
+
+class _Endless:
+    """A stream that never ends, counting what was read."""
+
+    def __init__(self, record):
+        self.record, self.read_bytes, self.n = record, 0, 0
+
+    def read(self, n=-1):
+        self.n += 1
+        out = self.record.replace(b"@", str(self.n).encode())
+        self.read_bytes += len(out)
+        return out
+
+    def close(self):
+        pass
+
+
+class _EndlessProc(_FakeProc):
+    def __init__(self, record):
+        self.stdout = _Endless(record)
+        self.killed = False
+
+    def kill(self):
+        self.killed = True
+
+    def poll(self):
+        return None
+
+    def wait(self):
+        return -9
+
+
+def test_tree_listing_stops_at_the_entry_cap_without_reading_it_all(pkg, monkeypatch):
+    from lib import _crancomments as cc
+    monkeypatch.setattr(cc, "_MAX_ENTRIES", 5)
+    proc = _EndlessProc(b"100644 blob " + b"a" * 40 + b"\tR/f@\0")
+    monkeypatch.setattr(cc.subprocess, "Popen", lambda *a, **k: proc)
+    with pytest.raises(ValueError, match="more than 5 files"):
+        cc._tree_entries(pkg, "0" * 40)
+    assert proc.killed and proc.stdout.read_bytes < 1 << 20
+
+
+def test_tree_listing_stops_at_the_byte_cap_without_a_separator(pkg, monkeypatch):
+    from lib import _crancomments as cc
+    monkeypatch.setattr(cc, "_MAX_LISTING", 1000)
+    proc = _EndlessProc(b"x" * 100)
+    monkeypatch.setattr(cc.subprocess, "Popen", lambda *a, **k: proc)
+    with pytest.raises(ValueError, match="listing"):
+        cc._tree_entries(pkg, "0" * 40)
+    assert proc.killed and proc.stdout.read_bytes <= 2000
+
+
+def test_tree_listing_failure_is_a_value_error(pkg):
+    from lib import _crancomments as cc
+    with pytest.raises(ValueError):
+        cc._tree_entries(pkg, "0" * 40)
+
+
+@pytest.mark.parametrize("name", ["CON .txt", "COM\u00b9", "lpt\u00b3.R", "nul  .x"])
+def test_tag_export_rejects_spaced_and_superscript_devices(pkg, name):
+    _tag_spec(pkg, {"DESCRIPTION": DESC, name: b"1\n"})
+    _refuses(pkg)
+
+
+def test_copy_exact_reads_in_bounded_chunks(monkeypatch):
+    import io
+    from lib import _crancomments as cc
+    monkeypatch.setattr(cc, "_CHUNK", 7)
+
+    class Spy(io.BytesIO):
+        sizes = []
+
+        def read(self, n=-1):
+            self.sizes.append(n)
+            return super().read(n)
+
+    out = io.BytesIO()
+    cc._copy_exact(Spy(b"z" * 30), out, 30)
+    assert out.getvalue() == b"z" * 30
+    assert Spy.sizes and max(Spy.sizes) <= 7 and len(Spy.sizes) >= 5
+
+
+def test_write_blobs_kills_a_hung_git_and_reports_a_timeout(pkg, tmp_path, monkeypatch):
+    import threading
+    from lib import _crancomments as cc
+    monkeypatch.setattr(cc, "_TIMEOUT", 0.2)
+    gate = threading.Event()
+
+    class Hung(_FakeProc):
+        def __init__(self):
+            class Out:
+                def readline(_):
+                    gate.wait(10)
+                    return b""
+
+                def read(_, n=-1):
+                    gate.wait(10)
+                    return b""
+
+                def close(_):
+                    pass
+            self.stdout, self.killed = Out(), False
+
+        def kill(self):
+            self.killed = True
+            gate.set()
+
+        def poll(self):
+            return None if not self.killed else 0
+
+    proc = Hung()
+    monkeypatch.setattr(cc.subprocess, "Popen", lambda *a, **k: proc)
+    with pytest.raises(ValueError, match="timed out"):
+        cc._write_blobs(pkg, [("100644", "a" * 40, "f")], tmp_path)
+    assert proc.killed
+
+
+def test_tag_export_refuses_a_submodule_as_unsupported_not_as_missing(pkg):
+    from lib import _crancomments as cc
+    _tag_spec(pkg, {"DESCRIPTION": DESC, "sub": ("commit", "1" * 40)})
+    with pytest.raises(ValueError, match="Unsupported tagged entry"):
+        with cc.release_tree(pkg, "v0.1.2"):
+            pass
