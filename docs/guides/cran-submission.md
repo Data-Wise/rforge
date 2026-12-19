@@ -313,31 +313,40 @@ pass `--check-log FILE` using the relevant path from `check_logs`. A timestamp
 is a review hint. It cannot establish source identity. Adding `--tag` checks
 the recorded commit. Without a log, freshness remains unknown.
 
-Keep one claim per sentence with an ISO read date. For example, the following
-is illustrative text for a hypothetical release.
+Declare what you read from CRAN in one fenced block. The audit reads only this
+block for platforms and dates; it never parses prose. The fence starts at column 0
+and its info string is exactly `rforge-cran`. The text below is illustrative for a
+hypothetical release.
 
-```text
-CRAN checks read 2026-12-03: r-release-windows-x86_64 0.1.1 ERROR.
-As of 2026-12-03, four Windows and Linux rows still show 0.1.1.
-Not run:
-- macOS Ventura
-- r-devel-windows-x86_64
+````text
+```rforge-cran
+read: 2026-12-03
+not-run: r-release-macos-x86_64
+not-run: r-devel-windows-x86_64
 ```
+````
 
-The audit flags feasibility day counts, missing, stale or ambiguous read dates (before
-the newest check log, in the future, or several unlabeled dates in one statement), a file older than
-the newest check log and a source commit that does not match `--tag`. It maps
-declared gaps to `not_run` flavor names. A `Not run:` bullet counts as a gap only
-when it holds platform names and versions alone; any other bullet is checked as
-a claim. Unrecognized platforms need manual
-review. Omitting a flavor from the list does not prove coverage.
+Keys are `read` (one ISO date, required) and `not-run` (zero or more, one exact
+CRAN flavor name per line, as listed on CRAN's flavors page). An unknown key, a
+duplicate `read`, a second block, an unclosed fence or a bad date gives a
+`malformed-block` finding and an incomplete result (exit 2). A `TODO` value,
+which `r:cran-prep` writes into a new draft, gives `unfilled-block` (incomplete)
+until you replace it. A flavor name that CRAN does not list gives
+`unknown-platform`. Other fenced code, such as a pasted check log, is ignored.
 
-The audit does not read prose claims. Each statement that names a CRAN flavor,
-the CRAN check page or a platform row count appears as a `manual-claim` finding
-and in `manual_claims`; compare those with the CRAN check page yourself. These
-findings do not change the exit code. Exit 0 means no problems detected, 1
-indicates findings and 2 indicates incomplete evidence or invalid input. The
-audit never grants submission approval.
+The audit also flags feasibility day counts outside fences, a `read` date before
+the newest check log or in the future (`stale-date`), a file older than the newest
+check log and a source commit that does not match `--tag`. Prose that starts
+with `Not run` gives `legacy-not-run` (a warning); move the list into the block.
+Without a block, `not_run` is `null` and a `no-declaration` note appears. It is
+`null` as well when CRAN could not be read. `not_run` holds the declared flavor
+names only after a successful CRAN read. A package that is not on CRAN yet is
+checked against the flavors page alone (`not-on-cran` note).
+
+Every audit carries one `manual-review` note: prose is not read, so compare each
+CRAN statement with the CRAN check page yourself. An `ok` result covers structure
+only. Exit 0 means no problems detected, 1 indicates findings and 2 indicates
+incomplete evidence or invalid input. The audit never grants submission approval.
 
 During preparation, the same audit runs on an existing `cran-comments.md`. Any
 warning or incomplete result adds a blocker, so the verdict is `warn`, not

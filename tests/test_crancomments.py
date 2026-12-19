@@ -44,43 +44,123 @@ def audit(pkg, capsys, text, *extra):
     return code, json.loads(capsys.readouterr().out)
 
 
-def test_days_dates_coverage_and_manual_claims(pkg, capsys):
-    code, env = audit(pkg, capsys, """Days since last update: 3
-CRAN checks: r-release-windows-x86_64 still shows 0.1.2 OK.
-As of 2026-12-03, five Windows and Linux rows still show 0.1.1.
-Not run:
-- macOS Ventura
-- r-devel-windows-x86_64
-""")
-    rules = [f["rule"] for f in env["findings"]]
-    assert code == 1
-    assert "day-count" in rules and "undated" in rules
-    assert rules.count("manual-claim") == 2 and env["manual_claims"] == 2
-    assert not {"version-mismatch", "status-mismatch", "count-mismatch"} & set(rules)
-    assert "r-release-macos-x86_64" in env["not_run"]
-    assert "r-release-macos-arm64" not in env["not_run"]
-    assert "r-devel-windows-x86_64" in env["not_run"]
 
 
-def test_dated_claims_are_listed_not_judged(pkg, capsys):
-    text = ("CRAN checks read 2026-12-03: r-release-windows-x86_64 0.1.2 OK.\n"
-            "As of _2026-12-03_, five rows on Windows at 0.1.1.\n")
-    log = pkg / "00check.log"
-    log.touch()
-    os.utime(log, (1796169600, 1796169600))
+
+
+
+
+def block(read="2026-12-03", not_run=("r-release-macos-x86_64",)):
+    lines = ["```rforge-cran"]
+    if read is not None:
+        lines.append(f"read: {read}")
+    lines += [f"not-run: {n}" for n in not_run]
+    return "\n".join(lines + ["```", ""])
+
+
+def rules(env):
+    return [f["rule"] for f in env["findings"]]
+
+
+def test_block_exact_flavors_map(pkg, capsys):
+    code, env = audit(pkg, capsys, block(not_run=("r-release-macos-x86_64", "r-devel-windows-x86_64")))
+    assert code == 0 and env["not_run"] == ["r-devel-windows-x86_64", "r-release-macos-x86_64"]
+    assert "manual-review" in rules(env) and "manual_claims" not in env
+
+
+def test_block_unknown_flavor_warns(pkg, capsys):
+    code, env = audit(pkg, capsys, block(not_run=("macOS Ventura",)))
+    assert code == 1 and "unknown-platform" in rules(env) and env["not_run"] == []
+
+
+@pytest.mark.parametrize("text", [
+    "```rforge-cran\nread: 2026-12-03\n",
+    "```rforge-cran\nread: 2026-12-03\nread: 2026-12-04\n```\n",
+    "```rforge-cran\nread: 2026-12-03\nplatform: x\n```\n",
+    "```rforge-cran\nread: 2026-12-03\n```\n```rforge-cran\nread: 2026-12-03\n```\n",
+    "```rforge-cran\nread: yesterday\n```\n",
+    "```rforge-cran\nread: 2026-12-03\nnot-run:\n```\n",
+    "  ```rforge-cran\nread: 2026-12-03\n  ```\n",
+    "```rforge-cran extra\nread: 2026-12-03\n```\n",
+    "```rforge-cran\n```\n",
+])
+def test_block_malformed_is_incomplete(pkg, capsys, text):
     code, env = audit(pkg, capsys, text)
-    assert code == 0 and env["manual_claims"] == 2
-    assert {f["rule"] for f in env["findings"]} == {"manual-claim"}
-    os.utime(log, (2000000000, 2000000000))
-    code, env = audit(pkg, capsys, text)
-    assert code == 1 and "older-than-check" in {f["rule"] for f in env["findings"]}
+    assert code == 2 and env["status"] == "incomplete" and "malformed-block" in rules(env)
+    assert env["not_run"] is None
 
 
-def test_offline_cannot_clear_claims(pkg, capsys, monkeypatch):
+def test_no_block_not_run_is_null(pkg, capsys):
+    code, env = audit(pkg, capsys, "Nothing declared.\n")
+    assert code == 0 and env["not_run"] is None and "no-declaration" in rules(env)
+
+
+def test_offline_not_run_is_null_and_incomplete(pkg, capsys, monkeypatch):
     monkeypatch.setattr(_cranio, "http_get", lambda url: {"status": 503})
-    code, env = audit(pkg, capsys, "CRAN checks show all OK.")
-    assert code == 2 and env["status"] == "incomplete"
-    assert "undated" in str(env["findings"])
+    code, env = audit(pkg, capsys, block())
+    assert code == 2 and env["not_run"] is None and "cran-unavailable" in rules(env)
+
+
+def test_legacy_prose_not_run_warns_and_is_never_parsed(pkg, capsys):
+    code, env = audit(pkg, capsys, "Not run:\n- macOS Ventura\n- r-devel-windows-x86_64\n")
+    assert code == 1 and "legacy-not-run" in rules(env) and env["not_run"] is None
+
+
+@pytest.mark.parametrize("prose", [
+    "CRAN checks: r-release-windows-x86_64 still shows 0.1.2 OK.\n",
+    "As of 2099-01-01, four Windows rows still show 0.1.1.\n",
+    "All 13 flavors are OK on macOS Ventura.\n",
+    "## CRAN checks read 2026-12-01 and 2026-12-02\n- Fine.\n",
+])
+def test_prose_never_yields_gap_or_date_verdict(pkg, capsys, prose):
+    code, env = audit(pkg, capsys, prose)
+    assert code == 0 and env["not_run"] is None
+    assert not {"undated", "stale-date", "ambiguous-date", "manual-claim", "unknown-platform"} & set(rules(env))
+
+
+@pytest.mark.parametrize("read", ["2099-01-01", "2000-01-01"])
+def test_read_date_stale_or_future(pkg, capsys, read):
+    (pkg / "00check.log").touch()
+    code, env = audit(pkg, capsys, block(read=read))
+    assert code == 1 and "stale-date" in rules(env)
+
+
+def test_other_fences_ignored(pkg, capsys):
+    text = ("```\nNot run:\nDays since last update: 9\nread: nonsense\n```\n"
+            "~~~r\n## Not run:\n~~~\n" + block())
+    code, env = audit(pkg, capsys, text)
+    assert code == 0 and not {"legacy-not-run", "day-count", "malformed-block"} & set(rules(env))
+    assert env["not_run"] == ["r-release-macos-x86_64"]
+
+
+def test_day_count_still_warns_outside_fences(pkg, capsys):
+    code, env = audit(pkg, capsys, "**Days since last update:** 3\n" + block())
+    assert code == 1 and "day-count" in rules(env)
+
+
+def test_unfilled_todo_block_is_incomplete(pkg, capsys):
+    code, env = audit(pkg, capsys, "```rforge-cran\nread: TODO\nnot-run: TODO\n```\n")
+    assert code == 2 and "unfilled-block" in rules(env) and env["not_run"] is None
+
+
+def test_new_package_404_does_not_skip_flavors(pkg, capsys, monkeypatch):
+    real = _cranio.http_get
+
+    def fetch(url):
+        if url.endswith("check_flavors.html"):
+            return real(url)
+        return {"status": 404, "body": "", "error": None}
+
+    monkeypatch.setattr(_cranio, "http_get", fetch)
+    code, env = audit(pkg, capsys, block(not_run=("r-release-macos-x86_64",)))
+    assert code == 0 and env["not_run"] == ["r-release-macos-x86_64"] and "not-on-cran" in rules(env)
+
+
+def test_render_then_audit_roundtrip_is_incomplete_not_ok(pkg, capsys):
+    text = rcmd.render_cran_comments("medfit", "0.1.2", {"check": {}}, None)
+    assert "```rforge-cran" in text
+    code, env = audit(pkg, capsys, text)
+    assert code == 2 and env["status"] == "incomplete" and "unfilled-block" in rules(env)
 
 
 def git(root, *args):
@@ -182,14 +262,6 @@ def test_rhub_failure_keeps_winbuilder_receipt(pkg, monkeypatch):
     assert "rhub dispatch failed" in str(env["blockers"])
 
 
-def test_not_run_assertion_bullet_is_a_claim_and_list_continues(pkg, capsys):
-    code, env = audit(pkg, capsys, "Not run:\n"
-                      "- r-devel-windows-x86_64 still shows ERROR for 0.1.1.\n"
-                      "- macOS Ventura\n")
-    rules = [f["rule"] for f in env["findings"]]
-    assert code == 1 and "undated" in rules and env["manual_claims"] == 1
-    assert "r-release-macos-x86_64" in env["not_run"]
-    assert "r-devel-windows-x86_64" not in env["not_run"]
 
 
 def test_failed_tagged_write_leaves_no_partial_file(pkg, monkeypatch):
@@ -267,27 +339,10 @@ def test_clean_comment_audit_stays_ready(pkg, monkeypatch):
     assert env["status"] == "ready" and not env["blockers"]
 
 
-def test_read_date_before_newest_log_is_stale(pkg, capsys):
-    log = pkg / "00check.log"
-    log.touch()
-    code, env = audit(pkg, capsys, "CRAN checks read 2026-12-03: r-release-windows-x86_64 0.1.1 ERROR.\n")
-    assert code == 1 and "stale-date" in {f["rule"] for f in env["findings"]}
 
 
-@pytest.mark.parametrize("bullet", [
-    "- r-devel-windows-x86_64 still runs 0.1.1.",
-    "- r-devel-windows-x86_64 passed.",
-])
-def test_not_run_bullet_must_be_platform_only(pkg, capsys, bullet):
-    code, env = audit(pkg, capsys, "Not run:\n" + bullet + "\n- macOS Ventura\n")
-    assert code == 1 and "undated" in {f["rule"] for f in env["findings"]}
-    assert "r-devel-windows-x86_64" not in env["not_run"]
-    assert "r-release-macos-x86_64" in env["not_run"]
 
 
-def test_prose_starting_with_not_run_is_not_a_list(pkg, capsys):
-    code, env = audit(pkg, capsys, "Not run on r-devel-windows-x86_64 because it shows ERROR.\n")
-    assert code == 1 and env["manual_claims"] == 1 and env["not_run"] == []
 
 
 def test_check_tag_reports_the_real_path(pkg, capsys):
@@ -297,28 +352,10 @@ def test_check_tag_reports_the_real_path(pkg, capsys):
     assert json.loads(capsys.readouterr().out)["path"] == str(pkg.resolve())
 
 
-@pytest.mark.parametrize("text", [
-    "Not run:\n- CRAN checks passed.\n",
-    "Not run:\n- Windows OK\n",
-    "Not run: r-devel-windows-x86_64 still shows ERROR.\n",
-])
-def test_every_non_platform_not_run_entry_is_a_claim(pkg, capsys, text):
-    code, env = audit(pkg, capsys, text)
-    assert code == 1 and env["manual_claims"] == 1
-    assert "undated" in {f["rule"] for f in env["findings"]}
-    assert "r-devel-windows-x86_64" not in env["not_run"]
 
 
-def test_unrelated_date_cannot_hide_a_future_read_date(pkg, capsys):
-    code, env = audit(pkg, capsys, "CRAN checks read 2099-01-01 for the 2026-12-01 release: "
-                      "r-release-windows-x86_64 0.1.1 ERROR.\n")
-    assert code == 1 and "stale-date" in {f["rule"] for f in env["findings"]}
 
 
-def test_several_unlabeled_dates_are_ambiguous(pkg, capsys):
-    code, env = audit(pkg, capsys, "CRAN checks for 2026-12-01 and 2026-12-02: "
-                      "r-release-windows-x86_64 0.1.1 ERROR.\n")
-    assert code == 1 and "ambiguous-date" in {f["rule"] for f in env["findings"]}
 
 
 @pytest.mark.parametrize("failing", ["lint", "check"])
@@ -397,14 +434,6 @@ def test_tagged_r_engines_start_in_the_extracted_tree(pkg, monkeypatch):
     assert rcmd._R_CWD.get() is None
 
 
-@pytest.mark.parametrize("text,rule", [
-    ("**Days since last update:** 3\n", "day-count"),
-    ("## CRAN checks read 2099-01-01\n- All clear.\n", "stale-date"),
-    ("## CRAN checks 2026-12-01 and 2026-12-02\nFine.\n", "ambiguous-date"),
-])
-def test_emphasized_day_count_and_bad_heading_dates(pkg, capsys, text, rule):
-    code, env = audit(pkg, capsys, text)
-    assert code == 1 and rule in {f["rule"] for f in env["findings"]}
 
 
 def test_existing_comments_draft_goes_to_the_private_tempdir(pkg, private_tempdir, monkeypatch):

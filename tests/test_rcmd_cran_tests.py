@@ -55,6 +55,8 @@ def prep(tmp_path, monkeypatch):
             calls.append((path, k))
             return cran_tests_env
         monkeypatch.setattr(rcmd._crantests, "run", fake)
+        # A draft from an earlier run holds TODO values and would block this one on purpose.
+        (tmp_path / "cran-comments.md").unlink(missing_ok=True)
         return rcmd._run_cran_prep(str(tmp_path), **kw)
     go.calls = calls
     go.path = tmp_path
