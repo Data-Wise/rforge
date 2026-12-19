@@ -6,12 +6,75 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 import os
 import re
-import shutil
 import subprocess
-import tarfile
 import tempfile
+import unicodedata
 
 from . import _cranio, _cranparse
+
+
+_IGNORABLE = {"Cf", "Mn"}
+
+
+def _bad_part(part: str) -> bool:
+    """True for a path component that could name, or alias, git's own directory."""
+    if part in {"", ".", ".."} or "\\" in part or "\0" in part:
+        return True
+    plain = "".join(c for c in unicodedata.normalize("NFC", part)
+                    if unicodedata.category(c) not in _IGNORABLE)
+    plain = plain.casefold().rstrip(". ")
+    return plain == ".git" or re.fullmatch(r"git~\d+", plain) is not None
+
+
+def _tree_entries(root: Path, commit: str):
+    """Regular files of the tagged commit as (mode, blob sha, path), read from the tree object.
+
+    `git archive` applies export-ignore and export-subst, so it can differ from the tag.
+    """
+    raw = subprocess.run(["git", "--no-replace-objects", "-C", str(root), "ls-tree", "-r", "-z",
+                          "--full-tree", commit], check=True, capture_output=True, timeout=120).stdout
+    entries, files, folders = [], set(), set()
+    for record in filter(None, raw.split(b"\0")):
+        meta, _, name = record.partition(b"\t")
+        mode, kind, sha = meta.decode("ascii").split(" ")
+        try:
+            path = name.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise ValueError("Unsupported tagged entry: path is not UTF-8.") from exc
+        if kind != "blob" or mode not in {"100644", "100755"}:
+            raise ValueError(f"Unsupported tagged entry: {path} (mode {mode}).")
+        parts = path.split("/")
+        if any(_bad_part(part) for part in parts):
+            raise ValueError(f"Unsupported tagged entry: {path}")
+        key = [unicodedata.normalize("NFC", p).casefold() for p in parts]
+        folders.update("/".join(key[:i]) for i in range(1, len(key)))
+        full = "/".join(key)
+        if full in files or full in folders or any(f.startswith(full + "/") for f in files):
+            raise ValueError(f"Tagged paths collide: {path}")
+        files.add(full)
+        entries.append((mode, sha, path))
+    if files & folders:
+        raise ValueError("Tagged paths collide: a file and a folder share a name.")
+    return entries
+
+
+def _read_blobs(root: Path, shas):
+    """Raw committed bytes for each blob, in order (no eol, ident or replace-ref conversion)."""
+    if not shas:
+        return []
+    out = subprocess.run(["git", "--no-replace-objects", "-C", str(root), "cat-file", "--batch"],
+                         input="".join(s + "\n" for s in shas).encode("ascii"), check=True,
+                         capture_output=True, timeout=300).stdout
+    blobs, at = [], 0
+    for sha in shas:
+        end = out.index(b"\n", at)
+        head = out[at:end].split(b" ")
+        if len(head) != 3 or head[0].decode() != sha or head[1] != b"blob":
+            raise ValueError(f"Cannot read tagged blob {sha}.")
+        size = int(head[2])
+        blobs.append(out[end + 1:end + 1 + size])
+        at = end + 1 + size + 1
+    return blobs
 
 
 @contextmanager
@@ -32,28 +95,27 @@ def release_tree(root: Path, tag: str):
         commit = git("rev-parse", "--verify", obj + "^{commit}")
     except subprocess.CalledProcessError as exc:
         raise ValueError(f"Cannot resolve local tag {tag!r} to a commit.") from exc
-    if re.search(r"^160000 ", git("ls-tree", "-r", commit), re.M):
-        raise ValueError("Tagged submodules cannot be included by git archive.")
+    entries = _tree_entries(root, commit)
     with tempfile.TemporaryDirectory(prefix="rforge-tag-") as temp:
-        archive = Path(temp) / "source.tar"
-        git("archive", "--format=tar", "-o", str(archive), commit)
         source = Path(temp) / "package"
         source.mkdir()
-        with tarfile.open(archive) as files:
-            for entry in files:
-                name = Path(entry.name)
-                if (name.is_absolute() or ".." in name.parts or ".git" in name.parts
-                        or not (entry.isdir() or entry.isfile())):
-                    raise ValueError(f"Unsupported archive entry: {name}")
-                dest = source / name
-                if entry.isdir():
-                    dest.mkdir(parents=True, exist_ok=True)
-                else:
-                    dest.parent.mkdir(parents=True, exist_ok=True)
-                    with files.extractfile(entry) as src, dest.open("xb") as dst:
-                        shutil.copyfileobj(src, dst)
-                    if entry.mode & 0o111:
-                        dest.chmod(0o755)
+        blobs = _read_blobs(root, [sha for _mode, sha, _path in entries])
+        for (mode, sha, path), data in zip(entries, blobs):
+            dest = source.joinpath(*path.split("/"))
+            made = dest.parent
+            made.mkdir(parents=True, exist_ok=True)
+            for folder in (made, *made.parents):
+                if folder == source.parent:
+                    break
+                if os.path.lexists(folder / ".git"):
+                    raise ValueError(f"Unsupported tagged entry: {path}")
+            try:
+                with dest.open("xb") as out:
+                    out.write(data)
+            except FileExistsError as exc:
+                raise ValueError(f"Tagged paths collide: {path}") from exc
+            if mode == "100755":
+                dest.chmod(0o755)
         yield source, {"tag": tag, "commit": commit}
 
 

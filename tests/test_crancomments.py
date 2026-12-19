@@ -416,3 +416,110 @@ def test_existing_comments_draft_goes_to_the_private_tempdir(pkg, private_tempdi
     draft = Path(env["cran_comments_path"])
     assert (pkg / "cran-comments.md").read_text() == "keep\n"
     assert draft.parent.parent == private_tempdir and draft.is_file()
+
+
+# --- #257/#258: the tagged export is built from the tree object, not `git archive` ---
+
+def _hash(pkg, data):
+    return subprocess.run(["git", "-C", str(pkg), "hash-object", "-w", "--stdin"], input=data,
+                          check=True, capture_output=True).stdout.decode().strip()
+
+
+def _build_tree(pkg, spec):
+    """spec maps name -> bytes (file), dict (directory), ("symlink", bytes) or ("commit", sha)."""
+    rows = b""
+    for name, val in spec.items():
+        if isinstance(val, dict):
+            mode, kind, sha = "040000", "tree", _build_tree(pkg, val)
+        elif isinstance(val, tuple) and val[0] == "symlink":
+            mode, kind, sha = "120000", "blob", _hash(pkg, val[1])
+        elif isinstance(val, tuple):
+            mode, kind, sha = "160000", "commit", val[1]
+        else:
+            mode, kind, sha = "100644", "blob", _hash(pkg, val)
+        rows += f"{mode} {kind} {sha}\t".encode() + name.encode("utf-8") + b"\0"
+    return subprocess.run(["git", "-C", str(pkg), "mktree", "-z"], input=rows, check=True,
+                          capture_output=True).stdout.decode().strip()
+
+
+def _tag_spec(pkg, spec, tag="v0.1.2"):
+    git(pkg, "init", "-q")
+    commit = git(pkg, "commit-tree", _build_tree(pkg, spec), "-m", "fixture")
+    git(pkg, "tag", "-a", tag, "-m", "release", commit)
+    return commit
+
+
+def _export(pkg):
+    from lib import _crancomments as cc
+    with cc.release_tree(pkg, "v0.1.2") as (tree, source):
+        return {str(p.relative_to(tree)): p.read_bytes() for p in tree.rglob("*") if p.is_file()}
+
+
+DESC = b"Package: medfit\nVersion: 0.1.2\n"
+
+
+def test_tag_export_ignores_export_ignore(pkg):
+    _tag_spec(pkg, {"DESCRIPTION": DESC, ".gitattributes": b"tests export-ignore\n",
+                    "tests": {"a.R": b"1\n"}})
+    assert "tests/a.R" in _export(pkg)
+
+
+def test_tag_export_blob_bytes_ignore_export_subst(pkg):
+    raw = b"$Format:%h$ marker\n"
+    _tag_spec(pkg, {"DESCRIPTION": DESC, ".gitattributes": b"R/b.R export-subst\n",
+                    "R": {"b.R": raw}})
+    assert _export(pkg)["R/b.R"] == raw
+
+
+def test_tag_export_binary_blob_roundtrip(pkg):
+    raw = bytes(range(256)) + b"\0\xff\n"
+    _tag_spec(pkg, {"DESCRIPTION": DESC, "data.bin": raw})
+    assert _export(pkg)["data.bin"] == raw
+
+
+def test_tag_export_keeps_the_executable_bit(pkg):
+    _tag_spec(pkg, {"DESCRIPTION": DESC, "configure": b"#!/bin/sh\n"})
+    git(pkg, "update-index", "--add", "--cacheinfo", "100755," + _hash(pkg, b"#!/bin/sh\n") + ",configure")
+    tree = git(pkg, "write-tree")
+    commit = git(pkg, "commit-tree", tree, "-m", "x")
+    git(pkg, "tag", "-fa", "v0.1.2", "-m", "r", commit)
+    from lib import _crancomments as cc
+    with cc.release_tree(pkg, "v0.1.2") as (tree_dir, source):
+        assert os.access(tree_dir / "configure", os.X_OK)
+
+
+@pytest.mark.parametrize("name", [".GIT", ".Git", ".git.", ".git ", ".\u200cgit", "GIT~1", ".git\u200d"])
+def test_tag_export_rejects_dotgit_variants(pkg, name):
+    _tag_spec(pkg, {"DESCRIPTION": DESC, name: {"config": b"[core]\n"}})
+    from lib import _crancomments as cc
+    with pytest.raises(ValueError):
+        with cc.release_tree(pkg, "v0.1.2"):
+            pass
+
+
+def test_tag_export_rejects_symlink_and_submodule(pkg):
+    from lib import _crancomments as cc
+    _tag_spec(pkg, {"DESCRIPTION": DESC, "link": ("symlink", b"/etc/passwd")})
+    with pytest.raises(ValueError):
+        with cc.release_tree(pkg, "v0.1.2"):
+            pass
+    shutil_rmtree = __import__("shutil").rmtree
+    shutil_rmtree(pkg / ".git")
+    _tag_spec(pkg, {"DESCRIPTION": DESC, "sub": ("commit", "1" * 40)})
+    with pytest.raises(ValueError):
+        with cc.release_tree(pkg, "v0.1.2"):
+            pass
+
+
+def test_tag_export_case_collision_blocks(pkg):
+    _tag_spec(pkg, {"DESCRIPTION": DESC, "R": {"a.R": b"1\n", "A.R": b"2\n"}})
+    from lib import _crancomments as cc
+    with pytest.raises(ValueError):
+        with cc.release_tree(pkg, "v0.1.2"):
+            pass
+
+
+def test_tag_export_blob_level_git_replace_is_ignored(pkg):
+    _tag_spec(pkg, {"DESCRIPTION": DESC, "R": {"a.R": b"original\n"}})
+    git(pkg, "replace", _hash(pkg, b"original\n"), _hash(pkg, b"replaced\n"))
+    assert _export(pkg)["R/a.R"] == b"original\n"
