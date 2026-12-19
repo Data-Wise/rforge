@@ -54,10 +54,13 @@ Applicable only when `_pkgdown.yml` sets `url:`. A DESCRIPTION `URL` alone never
 ### D16. Codecov trigger, row 11 (inherited, not asked)
 Keeps the existing `_coverage_upload` test: a `codecov/codecov-action` step that runs on a push to the production branch and is not gated off push events. Logged for completeness; reopen if the owner disagrees.
 
+### D17. Generated READMEs (answered 2026-12-19)
+When README.md is generated from README.qmd or README.Rmd, sync patches the source inside the badge markers and reports `render-required` with the render command. It never runs quarto or R, and never patches only the generated README.md. Matches the existing `render-required` flag in `lib/badges.py`.
+
 ## Open Questions
 - Q3 (spec): is the Yazd Series approved for adoption? The Design Guide says "No adoption approved".
 - Q1 (spec): does rforge's own MkDocs site adopt Yazd?
 - Q4/Q7 (spec): where the written standard lives, and permission to write to mediation-planning or push `codex/yazd-branding`.
 - Q6/Q8 (spec): accessibility thresholds and versioning of the bundle.
-- Badges: still open are badge ordering and wording, the generated-README case, the DOI-prefix exclusion list for Paper, and the generated-README case. Settled: D4 to D16.
+- Badges: still open are badge ordering and wording, the generated-README case, the DOI-prefix exclusion list for Paper, Settled: D4 to D17.
 - Not asked: which repo owns the reference stylesheet refresh after D3, and a license/provenance check of artwork and fonts before bundling (#262 agy note).
