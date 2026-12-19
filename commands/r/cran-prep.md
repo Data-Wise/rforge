@@ -78,7 +78,7 @@ If the file already exists, show the separate draft path and leave merging to th
 
 With `--check`, run only the read-only audit. It contacts CRAN. Report
 `findings` with line numbers, the latest available check log and the `not_run`
-flavors. Exit 0 means no detected findings, 1 means review and 2 means incomplete
+flavors (`null` when no `rforge-cran` block was read). Exit 0 means no detected findings, 1 means review and 2 means incomplete
 or invalid input. Never interpret this audit as a submission verdict. Pass
 `--check-log FILE` for an external check log and `--tag TAG` to verify the recorded
 commit. Do not add preparation or dispatch flags in audit mode.
@@ -107,7 +107,8 @@ By default the gate runs (in order):
 | `revdep` | reverse-dependency check (skip with `--no-revdep`) | yes |
 
 When reporting `cran-comments.md`, preserve the reverse-dependency result.
-`--no-revdep` means the check was skipped. Missing or failed checks are incomplete.
+`--no-revdep` means the check was skipped. Missing or failed checks are incomplete. A failed or incomplete reverse-dependency check makes the verdict `blocked`
+and the command exits 1; a `--no-revdep` skip does not.
 List broken packages and leave maintainer contact to the user. Never infer that
 there are no dependents or that anyone has been notified.
 

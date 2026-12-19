@@ -205,7 +205,8 @@ def test_preserve_repository_status_and_history(eco):
     )
     src.write_text(src.read_text().replace("<!-- badges: end -->", status + "\n<!-- badges: end -->"))
     first = badges.ecosystem(eco, sync=True)["proposed"]
-    assert status in first and "/actions/workflows/rhub.yaml" in first
+    # The badge standard drops R-hub links; repository status stays.
+    assert status in first and "/actions/workflows/rhub.yaml" not in first
     (root / "STATUS.md").write_text(first)
     src.write_text(src.read_text().replace(status, ""))
     assert badges.ecosystem(eco, sync=True)["proposed"] == first
@@ -323,9 +324,10 @@ def test_dashboard_only_coverage(eco):
     table = badges.ecosystem(eco, sync=True)["proposed"]
     repo = "data-wise/rmediation"
     badge = f"[![Codecov](https://codecov.io/gh/{repo}/graph/badge.svg)](https://codecov.io/gh/{repo})"
-    path.write_text(
-        table.replace(" | — |\r\n<!-- rforge:badges end", f" | {badge} |\r\n<!-- rforge:badges end")
-    )
+    row = next(line for line in table.split("\r\n") if line.startswith("| [RMediation]"))
+    cells = row.split(" | ")
+    cells[2] = badge + " " + cells[2]
+    path.write_text(table.replace(row, " | ".join(cells)))
     result = badges.ecosystem(eco, sync=True)
     assert "coverage" in result["packages"][1]["services"]
     assert "codecov.io/gh/Data-Wise/rmediation" not in result["proposed"]
@@ -349,7 +351,8 @@ def test_workflow_policy(live, events, state, label):
     path.write_text(f"name: R-CMD-check\non:\n{events}\njobs:\n  test: {{}}\n")
     report = badges.ecosystem(live, sync=True)
     dev = "Manual only" if state == "pr-manual" else label
-    assert f"| {label} | {dev} |" in report["proposed"]
+    # The production state is in the Health row; dev has its own hub-only column.
+    assert f"main: {label} | {dev} |" in report["proposed"]
     if state != "unknown":
         messages = [f["message"] for f in report["packages"][1]["findings"] if "check.yml" in f["message"]]
         assert messages == [f"check.yml uses {state} triggers without push checks"]
@@ -460,8 +463,7 @@ def test_branch_specific_checks(live, monkeypatch, events, main, dev):
         ),
     )
     report = badges.ecosystem(live, sync=True)
-    development = report["proposed"].split("## Development")[1]
-    row = next(line for line in development.splitlines() if line.startswith("| [RMediation]"))
+    row = next(line for line in report["proposed"].splitlines() if line.startswith("| [RMediation]"))
     data = badges._observe(report["packages"][1])
     labels = {
         "pr-manual": "PR/manual",
@@ -469,9 +471,10 @@ def test_branch_specific_checks(live, monkeypatch, events, main, dev):
         "unknown": "Unknown",
         "stale": "[![main]",
     }
-    for branch, state, cell in zip(("main", "dev"), (main, dev), row.split("|")[2:4], strict=True):
-        assert data[branch]["state"] == state
-        assert cell.strip().startswith(labels[state])
+    health, dev_cell = row.split(" | ")[2:4]
+    assert data["main"]["state"] == main and data["dev"]["state"] == dev
+    assert labels[main] in health
+    assert dev_cell.strip().startswith(labels[dev])
 
 
 def test_split_dashboard(live):
@@ -484,27 +487,24 @@ def test_split_dashboard(live):
         "- [mediationverse workflows](https://github.com/data-wise/mediationverse/actions)\n\nNotes.\n"
     )
     text = badges.ecosystem(live, sync=True)["proposed"]
-    assert "Package Status Overview" not in text
-    status, dev = text.split("## Development\n\n")
-    assert "## Package status\n\n| Package | Lifecycle | CRAN | R-universe |" in status
-    assert "| Package | main | dev | Coverage |" in dev
-    assert "branch=dev" not in status and "badges/RMediation" not in dev
+    assert "Package Status Overview" not in text and "## Development" not in text
+    assert "| Package | Install and cite | Health | dev |" in text
     tables, links = text.split("## Quick Links")
-    assert tables.count("| [RMediation]") == 2
+    assert tables.count("| [RMediation]") == 1
     assert "Site build" not in tables and "R-hub history" not in tables
-    assert links.count("[Site build]") == 2 and links.count("[R-hub history]") == 1
+    # The badge standard drops the R-hub history link.
+    assert links.count("[Site build]") == 2 and links.count("[R-hub history]") == 0
     assert links.count("[RMediation workflows]") == 1 and links.endswith("Notes.\n")
     path.write_text(text)
     assert not badges.ecosystem(live, sync=True)["diff"]
-    (live / "rmediation/.github/workflows/rhub.yaml").unlink()
-    assert "[R-hub history]" not in badges.ecosystem(live, sync=True)["proposed"]
 
 
 def test_split_dashboard_rejects_damage(eco):
     path = eco / "mediationverse/STATUS.md"
     text = badges.ecosystem(eco, sync=True)["proposed"]
-    for bad in ("Keep my note", "## Development\n\nExtra", "## Other"):
-        path.write_text(text.replace("## Development", bad))
+    end = "<!-- rforge:badges end -->"
+    for bad in ("Keep my note", "## Other", "| [Extra](url) | — |"):
+        path.write_text(text.replace(end, bad + "\r\n" + end))
         with pytest.raises(ValueError):
             badges.ecosystem(eco, sync=True)
 
@@ -637,7 +637,7 @@ def test_inline_marker_example_survives_legacy_migration(eco):
     header = badges._LEGACY + "\r\n|" + "---|" * 8 + "\r\n"
     path.write_bytes((note + header).encode())
     text = badges.ecosystem(eco, sync=True)["proposed"]
-    assert text.startswith(note) and "## Development" in text
+    assert text.startswith(note) and badges._TABLE_HEADER in text
     path.write_bytes(text.encode())
     assert not badges.ecosystem(eco, sync=True)["diff"]
 
@@ -673,3 +673,24 @@ def test_upload_conditions(tmp_path, job, step, expected):
         f"{job}    steps:\n      - uses: codecov/codecov-action@v5\n{step}"
     )
     assert badges._coverage_upload({path.name: path}, "main") is expected
+
+
+def test_two_table_layout_migrates(eco):
+    path = eco / "mediationverse/STATUS.md"
+    status = "[![Repo Status](https://www.repostatus.org/badges/latest/wip.svg)](https://www.repostatus.org/#wip)"
+    path.write_text(
+        "<!-- rforge:badges start -->\n## Package status\n\n"
+        + badges._STATUS_HEADER
+        + "\n"
+        + badges._SEPARATOR
+        + f"\n| [RMediation](url) {status} | Unknown | — | — |\n\n## Development\n\n"
+        + badges._DEV_HEADER.format("main")
+        + "\n"
+        + badges._SEPARATOR
+        + "\n| [RMediation](url) | — | — | — |\n<!-- rforge:badges end -->\n\nAfter\n"
+    )
+    text = badges.ecosystem(eco, sync=True)["proposed"]
+    assert "## Development" not in text and badges._TABLE_HEADER in text
+    assert text.count(status) == 1 and text.endswith("\n\nAfter\n")
+    path.write_text(text)
+    assert not badges.ecosystem(eco, sync=True)["diff"]

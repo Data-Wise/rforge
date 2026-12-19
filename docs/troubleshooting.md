@@ -20,6 +20,7 @@ Common errors and how to resolve them. Each entry pairs a **Symptom** with a
 - [`init` / context state issues](#init-context-state-issues)
 - [Leftover rforge-mcp signals](#leftover-rforge-mcp-signals)
 - [Hook unexpectedly blocks an edit](#hook-unexpectedly-blocks-an-edit)
+- [CRAN preparation](#cran-preparation)
 - [Tests fail after a fresh install](#tests-fail-after-a-fresh-install)
 - [Still stuck?](#still-stuck)
 
@@ -255,6 +256,38 @@ details on the 4 hook rules.
     touch .claude/allow-once    # expires after 5 minutes
     ```
     See the global CLAUDE.md "Branch Guard & Git Hooks" section for full rules.
+
+---
+
+## CRAN preparation
+
+### `cran-prep --check` exits 2 with `unfilled-block` or `malformed-block`
+
+!!! warning "Symptom"
+    The audit is incomplete. The draft's `rforge-cran` block still holds `TODO`,
+    or the header, a key or a date is malformed.
+
+!!! tip "Fix"
+    Edit the block in `cran-comments.md`: `read:` takes one ISO date, `not-run:` one exact
+    CRAN flavor name per line. See [release evidence](guides/cran-submission.md#release-evidence).
+
+### `cran-prep --check` warns `no-declaration`, or `not_run` is `null`
+
+!!! warning "Symptom"
+    No `rforge-cran` block was read, or CRAN's pages could not be read.
+
+!!! tip "Fix"
+    Add the block (prose is never parsed). If CRAN was unreachable, rerun online.
+
+### `cran-prep` is `blocked` after upgrading, with reverse-dependency blockers
+
+!!! warning "Symptom"
+    The verdict is `blocked` and exits 1 with "reverse dependencies broken" or
+    "reverse-dependency check incomplete". Earlier versions returned `warn`.
+
+!!! tip "Fix"
+    Fix the broken downstream package or the failed check (see `revdep/problems.md`), or pass
+    `--no-revdep` for a package with no dependents.
 
 ---
 
