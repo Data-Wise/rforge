@@ -466,7 +466,8 @@ def audit(root, package, *, live=False, logs=(), source=None):
             if live and flavors:
                 result["not_run"] = sorted({v for v in names if v in flavors})
     else:
-        add("no-declaration", "No rforge-cran block; skipped platforms are undeclared.", level="note")
+        add("no-declaration", "No rforge-cran block was read. Add one, or the skipped platforms and "
+                              "read date are undeclared.")
     add("manual-review", "Prose is not read. Compare every CRAN statement with the CRAN check "
                          "page yourself. An ok result covers structure only.", level="note")
     return result

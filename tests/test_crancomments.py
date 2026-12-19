@@ -92,7 +92,7 @@ def test_block_malformed_is_incomplete(pkg, capsys, text):
 
 def test_no_block_not_run_is_null(pkg, capsys):
     code, env = audit(pkg, capsys, "Nothing declared.\n")
-    assert code == 0 and env["not_run"] is None and "no-declaration" in rules(env)
+    assert code == 1 and env["status"] == "warn" and env["not_run"] is None and "no-declaration" in rules(env)
 
 
 def test_offline_not_run_is_null_and_incomplete(pkg, capsys, monkeypatch):
@@ -114,7 +114,7 @@ def test_legacy_prose_not_run_warns_and_is_never_parsed(pkg, capsys):
 ])
 def test_prose_never_yields_gap_or_date_verdict(pkg, capsys, prose):
     code, env = audit(pkg, capsys, prose)
-    assert code == 0 and env["not_run"] is None
+    assert code == 1 and "no-declaration" in rules(env) and env["not_run"] is None
     assert not {"undated", "stale-date", "ambiguous-date", "manual-claim", "unknown-platform"} & set(rules(env))
 
 
@@ -123,6 +123,18 @@ def test_read_date_stale_or_future(pkg, capsys, read):
     (pkg / "00check.log").touch()
     code, env = audit(pkg, capsys, block(read=read))
     assert code == 1 and "stale-date" in rules(env)
+
+
+@pytest.mark.parametrize("text", [
+    "\\`\\`\\`rforge-cran\nread: TODO\n\\`\\`\\`\n",
+    "``rforge-cran\nread: TODO\n``\n",
+    "read: TODO\nnot-run: TODO\n",
+    "- Not run: TODO\n",
+    "```yaml\nread: TODO\n```\n",
+])
+def test_unrecognized_declarations_never_read_as_clean(pkg, capsys, text):
+    code, env = audit(pkg, capsys, text)
+    assert code != 0 and env["status"] != "ok"
 
 
 def test_other_fences_ignored(pkg, capsys):
@@ -409,7 +421,7 @@ def test_clean_comment_audit_stays_ready(pkg, monkeypatch):
     tag_package(pkg)
     monkeypatch.setattr(rcmd, "run", lambda kind, path, **kw: {
         "status": "ok", "kind": kind, "check": {}, "revdep": {"broken": []}})
-    (pkg / "cran-comments.md").write_text("Nothing to check here.\n")
+    (pkg / "cran-comments.md").write_text(block(read="2999-01-01")[:0] + "```rforge-cran\nread: " + __import__("datetime").date.today().isoformat() + "\n```\n")
     env = rcmd._run_cran_prep(str(pkg), no_cran_tests=True)
     assert env["status"] == "ready" and not env["blockers"]
 
