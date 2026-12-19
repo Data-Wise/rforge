@@ -62,5 +62,5 @@ When README.md is generated from README.qmd or README.Rmd, sync patches the sour
 - Q1 (spec): does rforge's own MkDocs site adopt Yazd?
 - Q4/Q7 (spec): where the written standard lives, and permission to write to mediation-planning or push `codex/yazd-branding`.
 - Q6/Q8 (spec): accessibility thresholds and versioning of the bundle.
-- Badges: still open are badge ordering and wording, the generated-README case, the DOI-prefix exclusion list for Paper, Settled: D4 to D17.
+- Badges: still open are badge ordering and wording, and the DOI-prefix exclusion list for Paper. Settled: D4 to D17.
 - Not asked: which repo owns the reference stylesheet refresh after D3, and a license/provenance check of artwork and fonts before bundling (#262 agy note).
