@@ -45,10 +45,19 @@ Lifecycle is required for every package (a missing one warns). Repo status is op
 ### D13. Badge scope (answered 2026-12-19)
 The 13-badge standard applies to R packages only (repos with a DESCRIPTION). The hub (mediationverse) keeps its dashboard tables; mediation-planning is exempt. Both appear as "not applicable" in the convergence table.
 
+### D14. R-CMD-check trigger, row 10 (answered 2026-12-19)
+Applicable when a workflow has a step that runs `r-lib/actions/check-r-package`, `rcmdcheck` or `R CMD check`, and it pushes on the production branch. Step content decides; a workflow named `R-CMD-check` qualifies only when no step is readable. Needs a small step parser beside the existing trigger parser in `lib/badges.py`. The inserted badge is pinned to the production branch.
+
+### D15. Website trigger, row 12 (answered 2026-12-19)
+Applicable only when `_pkgdown.yml` sets `url:`. A DESCRIPTION `URL` alone never counts, because it often names the GitHub repo or a paper. `--live` may confirm the site responds but is not required.
+
+### D16. Codecov trigger, row 11 (inherited, not asked)
+Keeps the existing `_coverage_upload` test: a `codecov/codecov-action` step that runs on a push to the production branch and is not gated off push events. Logged for completeness; reopen if the owner disagrees.
+
 ## Open Questions
 - Q3 (spec): is the Yazd Series approved for adoption? The Design Guide says "No adoption approved".
 - Q1 (spec): does rforge's own MkDocs site adopt Yazd?
 - Q4/Q7 (spec): where the written standard lives, and permission to write to mediation-planning or push `codex/yazd-branding`.
 - Q6/Q8 (spec): accessibility thresholds and versioning of the bundle.
-- Badges: still open are badge ordering and wording, the generated-README case, the DOI-prefix exclusion list for Paper, and a reliable offline test for the R-CMD-check, Codecov and Website triggers. Settled: D4 to D13.
+- Badges: still open are badge ordering and wording, the generated-README case, the DOI-prefix exclusion list for Paper, and the generated-README case. Settled: D4 to D16.
 - Not asked: which repo owns the reference stylesheet refresh after D3, and a license/provenance check of artwork and fonts before bundling (#262 agy note).

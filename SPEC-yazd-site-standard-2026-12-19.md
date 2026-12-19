@@ -109,7 +109,7 @@ Naming: `--yz-*` custom properties and `$yz-*` SCSS variables, as medfit uses to
 - D8 A missing applicable badge is a warning in V1, an error only after sync lands and the lagging READMEs are converged.
 - D9 Rollout is a convergence table plus a previewed patch per repo, applied as one PR per repo by the owner or the repo's own session; probmed last.
 
-## Badge trigger table (draft from the grill, D4 to D13)
+## Badge trigger table (draft from the grill, D4 to D16)
 
 Applies to R packages only (a DESCRIPTION is present). The hub keeps its dashboard; `mediation-planning` is exempt. Severity: a missing applicable badge is a warning (D8). "Sync may insert" is D5.
 
@@ -124,9 +124,9 @@ Applies to R packages only (a DESCRIPTION is present). The hub keeps its dashboa
 | 7 | Health | Lifecycle | every package (D12) | no |
 | 8 | Health | Repo status | optional, never reported missing (D12) | no |
 | 9 | Health | CRAN checks | row 1 holds | yes |
-| 10 | Health | R-CMD-check | a workflow that runs R CMD check | yes (pinned to the production branch) |
-| 11 | Health | Codecov | a CI step that uploads coverage (`_coverage_upload`) | yes |
-| 12 | Health | Website | a pkgdown `url` in `_pkgdown.yml` or DESCRIPTION | yes |
+| 10 | Health | R-CMD-check | a workflow step that runs `check-r-package`, `rcmdcheck` or `R CMD check`, pushed on the production branch; name is a fallback only (D14) | yes (pinned to the production branch) |
+| 11 | Health | Codecov | a `codecov/codecov-action` step on a production-branch push (`_coverage_upload`, D16) | yes |
+| 12 | Health | Website | `_pkgdown.yml` sets `url:`; a DESCRIPTION `URL` alone never counts (D15) | yes |
 | 13 | Health | Commits since release | row 3 holds | yes |
 
 Unsettled: row order and wording inside each row, the DOI-prefix exclusion list, the generated-README case, and an offline test for rows 10 to 12 (the existing audit pins workflow badges only for explicit push branch lists).
