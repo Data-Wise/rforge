@@ -28,7 +28,7 @@ The README rows are authoritative. The `_pkgdown.yml` sidebar paragraphs and the
 Offline triggers read repo-local files (workflows, DESCRIPTION, CITATION, LICENSE) and the ecosystem manifest's recorded state. CRAN and r-universe badges are inserted by sync only with `--live` confirmation or a manifest entry marked published. A repo with no manifest entry gets a note, never an insert. Keeps the existing rule that unknown evidence cannot add or remove a badge.
 
 ### D8. Severity (answered 2026-12-19)
-A missing applicable badge is a warning in V1, and a README without the labeled rows keeps its single `layout` note. Promote `missing` to an error only after sync can insert derivable badges and the lagging READMEs (medfit, probmed, missingmed, mediationverse) are converged.
+A missing applicable badge is a warning in V1, and a README without the labeled rows keeps its single `layout` note (the review found no `layout` rule in `lib/badges.py`; see C7 in the spec). Promote `missing` to an error only after sync can insert derivable badges and the lagging READMEs (medfit, probmed, missingmed) are converged.
 
 ### D9. Rollout (answered 2026-12-19)
 Convergence table plus a previewed patch per repo; the package owner or its own session applies each as one PR. rforge writes nothing outside its own tree for this work. probmed goes last (its 348-line divergence is a tested homepage design).
@@ -40,10 +40,12 @@ GitHub release and Commits since release apply when a local `vX.Y.Z` tag exists 
 The Paper badge is applicable when `inst/CITATION` holds a journal or preprint DOI. Package DOIs (Zenodo, CRAN) are excluded by a small prefix list. Without such a DOI nothing is expected and no warning appears. Sync never inserts it (D5).
 
 ### D12. Human-only rows (answered 2026-12-19)
-Lifecycle is required for every package (a missing one warns). Repo status is optional and never reported missing. Neither is ever inserted, and the audit never contradicts what the author wrote.
+Lifecycle is required for every package (a missing one warns). Repo status is optional and never reported missing. Neither is ever inserted. **Reopened by review:** `lib/badges.py:416-420` deletes a README repo-status badge in favor of the dashboard, so "never contradicts the author" is false today (spec Q9).
 
 ### D13. Badge scope (answered 2026-12-19)
 The 13-badge standard applies to R packages only (repos with a DESCRIPTION). The hub (mediationverse) keeps its dashboard tables; mediation-planning is exempt. Both appear as "not applicable" in the convergence table.
+
+**Revised after review (2026-12-19):** mediationverse has a DESCRIPTION, so "repos with a DESCRIPTION" does not exempt it. The hub is exempt by role (`lib/badges.py:760` treats it as the dashboard host). The README convergence list in D8 drops mediationverse.
 
 ### D14. R-CMD-check trigger, row 10 (answered 2026-12-19)
 Applicable when a workflow has a step that runs `r-lib/actions/check-r-package`, `rcmdcheck` or `R CMD check`, and it pushes on the production branch. Step content decides; a workflow named `R-CMD-check` qualifies only when no step is readable. Needs a small step parser beside the existing trigger parser in `lib/badges.py`. The inserted badge is pinned to the production branch.
@@ -62,5 +64,6 @@ When README.md is generated from README.qmd or README.Rmd, sync patches the sour
 - Q1 (spec): does rforge's own MkDocs site adopt Yazd?
 - Q4/Q7 (spec): where the written standard lives, and permission to write to mediation-planning or push `codex/yazd-branding`.
 - Q6/Q8 (spec): accessibility thresholds and versioning of the bundle.
+- Review (2026-12-19): Q9 to Q14 in the spec are open.
 - Badges: still open are badge ordering and wording, and the DOI-prefix exclusion list for Paper. Settled: D4 to D17.
 - Not asked: which repo owns the reference stylesheet refresh after D3, and a license/provenance check of artwork and fonts before bundling (#262 agy note).
