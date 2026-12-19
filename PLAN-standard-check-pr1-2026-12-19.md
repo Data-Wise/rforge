@@ -35,11 +35,15 @@ Specs: `SPEC-docs-check-standard-2026-12-18.md` (checker), `SPEC-yazd-site-stand
   - Files: `lib/_sitestd.py`, `tests/test_sitestd.py`, `tests/fixtures/sitestd/`.
 - [ ] **T6 Rule 2: template keys, all six `CONFIG_CANDIDATES` and overlays.**
   - Acceptance: allowed-set check for `template.*`, `light-switch`, `lightswitch`; planted `bootswatch` fails; `.Rbuildignore` entries checked.
-  - Then wire `--standard` into `docaudit` (flag, `--eco` rejection, text and JSON output), docs, CHANGELOG `[Unreleased]`. PR 1a ends here.
-  - Files: `lib/docaudit.py`, `commands/docs/check.md`, `docs/commands.md`, `docs/guides/docs-audit.md`, `CHANGELOG.md`.
+  - Then wire `--standard` into `docaudit` (flag, `--eco` rejection, text and JSON output). T6b closes the documentation. PR 1a ends here.
+  - Files: `lib/docaudit.py`, `commands/docs/check.md`, `docs/commands.md`, `docs/guides/docs-audit.md`.
+- [ ] **T6b Documentation (create and update), per the spec's Documentation section.**
+  - Acceptance: `docs/guides/site-standard.md` created with its nav entry; the update table's files touched or recorded as already current; CHANGELOG and `docs/changelog.md` mirror; `CLAUDE.md` and `AGENTS.md` match.
+  - Verify: `python3 tests/_check_commands_doc.py`, `mkdocs build --strict`, `bash tests/test-all.sh`, `python3 scripts/check_docs_adhd.py docs/guides/site-standard.md`.
+  - Files: see the spec.
 - [ ] **T7 (1b) Rules 4 and 5: SVG, PNG, webmanifest parsing** with the spec's hostile-input cases (DTD, entity expansion, truncated PNG).
 - [ ] **T8 (1b) Rule 6: emoji and maintainer links (warn).**
-- [ ] **T9 (1b) Rule 7: badge call** with the C1 `not evaluable offline` marking; parity test against `/rforge:badges`.
+- [ ] **T9 (1b) Rule 7: badge call** with the C1 `not evaluable offline` marking; parity test against `/rforge:badges`. Also the tutorial and the `docs/guides/badges.md` note from the spec's Documentation section.
 
 ## Risks
 

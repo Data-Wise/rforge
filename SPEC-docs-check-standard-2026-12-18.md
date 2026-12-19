@@ -8,7 +8,7 @@ Reviews folded in: Fable and agy `gemini-4-neon-xhigh`, both read-only, 2026-12-
 Goal: `/rforge:docs:check --standard` tells a mediationverse package owner, offline and without false-clean results, whether a site matches the standard.
 
 Done when (each is checkable):
-1. PR 1: every phase-1 rule has a planted-defect test that fails without the rule, and a conforming fixture that passes.
+1. PR 1: every phase-1 rule has a planted-defect test that fails without the rule, and a conforming fixture that passes; the documentation in the Documentation section ships in the same PR.
 2. Missing PyYAML, unparseable YAML, SVG, PNG or webmanifest, or an unsupported repo layout reports INCOMPLETE, never clean.
 3. `--standard` never changes `harness:review` status or exit code before PR 4, and the command count stays 50.
 4. PR 3: sync is a separate surface, previews per-file sha256, writes only for a matching digest, and ends with an empty second diff.
@@ -81,6 +81,39 @@ PR 4 note: `lib/harness.py` is stdlib-only. Gate the call on `site.profile` and 
 PR 1: planted defect per rule plus a conforming fixture; PyYAML missing gives INCOMPLETE and `harness.review()` stays exit 0; duplicate YAML keys; overlays; `template.bslib.bootswatch`; SVG DTD and billion-laughs, namespaced and zero `viewBox`; truncated PNG; CSS CRLF and malformed markers; emoji `\uFE0F`/ZWJ with code blocks excluded; non-package hub repo.
 PR 2: mixed opted-in and unconfigured packages under `--eco` (PR 4).
 PR 3: mid-batch failure gives `partial`, digest mismatch, dirty and `main` refusal, symlinked `pkgdown/`, manifest sha256 self-check, byte preservation, empty second diff.
+
+## Documentation (create and update)
+
+Documentation ships in the same PR as the behavior it describes, never after. `lib/_sitestd.py` is an internal module, so it gets no reference page and no `lib-modules.md` entry (the public-module cascade does not apply).
+
+**Create (PR 1a)**
+
+| File | Content |
+|---|---|
+| `docs/guides/site-standard.md` | The Command Guide for `--standard`: what it checks, rule ids and severities, the profile in `.rforge.yaml`, the INCOMPLETE cases (PyYAML missing, bad YAML, unsupported layout), the bundle version, what is not enforced (logo width, sidebar), and how to read a finding. Uses the ADHD design-system page pattern (TL;DR, time line, next-step block). |
+| `mkdocs.yml` nav entry | Under the Command Guides group, next to `guides/docs-audit.md`; `test-all.sh` fails on an orphan page. |
+| `docs/tutorials/` walkthrough (PR 1b) | "Bring a package site to the standard": run the check, read one finding, fix it, re-run to clean. Only after the rules it uses exist. |
+
+**Update (PR 1a unless noted)**
+
+| File | Change |
+|---|---|
+| `commands/docs/check.md` | `--standard` in the frontmatter `arguments:` and the `## Usage` body, kept in sync; the `--eco --standard` rejection. |
+| `docs/commands.md` | The `--standard` flag literally (`tests/_check_commands_doc.py` requires `--<name>`). |
+| `docs/guides/docs-audit.md` | A short section and a link to the new guide. |
+| `docs/REFCARD.md`, `docs/command-cards.md` | The flag on the `docs:check` entries. |
+| `docs/configuration.md` | The `site.profile` and `site.layout` keys, with `site.allowlist` unchanged. |
+| `docs/guides/badges.md` | A note that `--standard` calls the same audit and that rows 1, 2, 6 and 9 are not evaluable offline (C1). PR 1b. |
+| `docs/installation.md` | PyYAML as a requirement for `--standard`, and the INCOMPLETE behavior without it. |
+| `CHANGELOG.md` and `docs/changelog.md` | `[Unreleased]` entry; both files mirror. |
+| `CLAUDE.md` and `AGENTS.md` | Only the facts that change (the flag, the module list is unchanged because `_sitestd` is internal); edit CLAUDE.md, then copy to AGENTS.md. |
+| `README.md` | Only if it lists `docs:check` flags. |
+
+**Written standard (outside this repo).** The standard's rule text belongs in `mediation-planning/standards/site/` (D26). rforge keeps the draft in `SPEC-yazd-site-standard-2026-12-19.md`; this session writes nothing there. Each rule in the guide carries an id, a severity and the evidence behind it, so the guide and the future standard stay in step.
+
+**Keeping it current.** Run `python3 scripts/check_docs_adhd.py` (advisory) on the new guide, `python3 tests/_check_commands_doc.py`, `bash tests/test-all.sh` (nav and count gates) and `mkdocs build --strict`. A rule added later updates the guide, the changelog and the planted-defect test in one commit. Each bundle version bump (`yazd-standard vN`) updates the guide's version line and the CHANGELOG.
+
+**Done when:** the guide renders under `mkdocs build --strict`, every updated file above is touched or recorded as already current (`git log -1 -- <file>`), and `grep -rn -- "--standard" docs commands` shows the flag in each place the table names.
 
 ## A2 and counts
 
