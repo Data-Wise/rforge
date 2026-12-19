@@ -110,14 +110,20 @@ Naming: `--yz-*` custom properties and `$yz-*` SCSS variables, as medfit uses to
 - D9 Rollout is a convergence table plus a previewed patch per repo, applied as one PR per repo by the owner or the repo's own session; probmed last.
 - D10 GitHub release and Commits since release apply when a local `vX.Y.Z` tag exists and its version appears in DESCRIPTION or NEWS; `--live` confirms the release object.
 - D11 Paper applies when `inst/CITATION` holds a journal or preprint DOI; package DOIs are excluded; sync never inserts it.
-- D12 Lifecycle is required for every package; Repo status placement is open (Q9).
+- D12 Lifecycle is required for every package and never inserted by sync.
+- D18 (Q9) Repo status is dashboard-only; the README standard has 12 badges (6 install and cite, 6 health). Sync keeps moving a README `repostatus.org` badge to the dashboard, as `lib/badges.py:416-420` does today.
+- D19 (Q10) License applies whenever DESCRIPTION has a `License`; the badge is static and built from that field. No `LICENSE` file is required.
+- D20 (Q11) rforge bundles the stylesheet, marks and favicon recipe, never font files (Inter and Fira Code are referenced by name with fallbacks). The marks are bundled only after the artwork is on a pushed ref with a stated license; provenance records that ref.
+- D21 (Q12) After D3, rforge's bundled stylesheet is the single source of truth; medfit's file is the starting snapshot. A change is one rforge PR with a bundle version bump, and packages adopt it through previewed patches.
+- D22 (Q13) The `_pkgdown.yml` sidebar is report-only: the `sidebar` finding prints the lines to paste and sync never writes that file. This supersedes the sidebar clause of D6.
+- D23 (Q14) Rollout patches target each repo's `dev`, never `main`. Previews may be generated at any time; applying waits for the owner's approval of adoption (Q3).
 - D13 (revised) The 13-badge README standard covers R packages other than the hub. The hub (`mediationverse`) has a DESCRIPTION but `lib/badges.py:760` treats it as the dashboard host, so it is exempt from README badge rows and keeps its dashboard tables. Its pkgdown stylesheet is still in scope. `mediation-planning` is exempt. The lagging READMEs to converge are medfit, probmed and missingmed.
 - D14 R-CMD-check applies when a workflow step runs `check-r-package`, `rcmdcheck` or `R CMD check` on a production-branch push; the workflow name is a fallback only.
 - D15 Website applies only when `_pkgdown.yml` sets `url:`.
 - D16 Codecov keeps the existing `_coverage_upload` test (inherited, not asked).
 - D17 For a generated README, sync patches `README.qmd` or `README.Rmd` inside the badge markers and reports `render-required`; it never runs quarto or R.
 
-## Badge trigger table (draft from the grill, D4 to D17)
+## Badge trigger table (draft from the grill, D4 to D23; row 8 is dashboard-only, so the README standard has 12 badges)
 
 Applies to R packages other than the hub (D13). The hub keeps its dashboard; `mediation-planning` is exempt. Severity: a missing applicable badge is a warning (D8). "Sync may insert" is D5.
 
@@ -127,17 +133,17 @@ Applies to R packages other than the hub (D13). The hub keeps its dashboard; `me
 | 2 | Install and cite | r-universe version | manifest says registered, or `--live` | yes, same condition |
 | 3 | Install and cite | GitHub release | a local `vX.Y.Z` tag whose version is in DESCRIPTION or NEWS (D10) | yes |
 | 4 | Install and cite | Paper | a journal or preprint DOI in `inst/CITATION`, package DOIs excluded (D11) | no |
-| 5 | Install and cite | License | DESCRIPTION `License`; whether a `LICENSE` file is also required is open (Q10) | yes |
+| 5 | Install and cite | License | DESCRIPTION has a `License`; static badge, no `LICENSE` file needed (D19) | yes |
 | 6 | Install and cite | Downloads | row 1 holds | yes |
 | 7 | Health | Lifecycle | every package (D12) | no |
-| 8 | Health | Repo status | open (Q9): today `lib/badges.py:416-420` moves it to the dashboard | no |
+| 8 | Health | Repo status | not a README badge (D18): dashboard only | no |
 | 9 | Health | CRAN checks | row 1 holds | yes |
 | 10 | Health | R-CMD-check | a workflow step that runs `check-r-package`, `rcmdcheck` or `R CMD check`, pushed on the production branch; name is a fallback only (D14) | yes (pinned to the production branch) |
 | 11 | Health | Codecov | a `codecov/codecov-action` step on a production-branch push (`_coverage_upload`, D16) | yes |
 | 12 | Health | Website | `_pkgdown.yml` sets `url:`; a DESCRIPTION `URL` alone never counts (D15) | yes |
 | 13 | Health | Commits since release | row 3 holds | yes |
 
-Unsettled: row order and wording inside each row, the DOI-prefix exclusion list (the review notes `10.32614/` also covers The R Journal and `10.5281/zenodo.*` also covers preprints, so a prefix list alone is not enough; D11 needs a field test such as `journal`, `eprint` or `arxiv`), Q9 and Q10.
+Unsettled: row order and wording inside each row, the DOI-prefix exclusion list (the review notes `10.32614/` also covers The R Journal and `10.5281/zenodo.*` also covers preprints, so a prefix list alone is not enough; D11 needs a field test such as `journal`, `eprint` or `arxiv`).
 
 ### Implementation constraints from the review (verified or inferred; each becomes a test with a planted defect)
 
@@ -162,7 +168,7 @@ Unsettled: row order and wording inside each row, the DOI-prefix exclusion list 
 4. A single canonical `extra.scss` is named (medfit's file is the base, D3; E7 only says rforge bundles a reference, not who refreshes it, Q12), and the other copies are classified as converge, keep-as-local, or retire, with line counts.
 5. E9 is replaced by a verified table: for each of the eight identities, whether the site carries Yazd, read through the GitHub API on `main` and `dev` (D2).
 6. #262's open item "logo width" has a value or an explicit "not enforced".
-7. A trigger table lists all 13 badges with the offline evidence for each, which badges sync may insert (D5), and the order and wording of both rows.
+7. A trigger table lists all 13 rows (12 README badges, D18) with the offline evidence for each, which badges sync may insert (D5), and the order and wording of both rows.
 8. A convergence table lists, for each of the eight repos, its stylesheet delta from the core, its badge-row state and its marks, with one previewed patch per repo (D9).
 9. The spec states which of the eight marks are in scope for V1 sites (six packages, the hub site, the planning hub?) and what happens to a package with no mark yet.
 
@@ -185,13 +191,13 @@ Unsettled: row order and wording inside each row, the DOI-prefix exclusion list 
 - Q6. Accessibility thresholds and who runs the rendered-site gates.
 - Q7. May this session write to mediation-planning, and may `codex/yazd-branding` be pushed or PR'd?
 - Q8. Is the standard versioned independently of rforge releases (bundle version vs rforge version)?
-- Q9. Repo status: `lib/badges.py` moves a `repostatus.org` badge to the dashboard and deletes it from the README, while the 13-badge standard lists it as an optional README badge. Which wins, or is it a dashboard-only badge and the standard has 12 README badges?
-- Q10. License: require a `LICENSE` file as well as DESCRIPTION `License`? Standard GPL and Apache R packages have none, so they would never get the badge.
-- Q11. Provenance and license of bundled marks and fonts: Inter and Fira Code are SIL OFL, which a bundle cannot relicense "under rforge's license"; the Nastaliq outlines carry the source font's license; the marks live only on the unpushed commit `613e776`. Who clears this, and from which pushed ref?
-- Q12. Who refreshes the reference stylesheet after D3 changes medfit's 209 lines?
-- Q13. D6 makes the `_pkgdown.yml` sidebar derived and sync-regenerated, but #262 lists in-place YAML editing as a non-goal (comments are lost). Drop D6's regeneration, or revise #262?
-- Q14. D9 rolls out to eight repos while Q3 (adoption approved?) is open and four sites carry Yazd on `dev` only. Which branch does each patch target, and does rollout wait for Q3?
+- Q9. (Resolved by D18.)
+- Q10. (Resolved by D19.)
+- Q11. (Resolved by D20.)
+- Q12. (Resolved by D21.)
+- Q13. (Resolved by D22.)
+- Q14. (Resolved by D23.)
 
 ## Review triage (agy `gemini-4-neon-xhigh`, 2026-12-19, verdict FINDINGS)
 
-Applied here: #1 (D13 revised), #4 (Q9), #15 (decisions D10 to D17 added, unsettled list updated), #11 and #14 (SC 4, SC 5, Q12, Q14), constraints C1 to C10 (#2, #5 to #9, #13), provenance (#10, Q11). Needs the owner: Q9, Q10, Q11, Q13, Q14. Not applied: #16 (split the badge decisions into their own spec) awaits the owner.
+Applied here: #1 (D13 revised), #4 (Q9), #15 (decisions D10 to D17 added, unsettled list updated), #11 and #14 (SC 4, SC 5, Q12, Q14), constraints C1 to C10 (#2, #5 to #9, #13), provenance (#10, Q11). Q9 to Q14 were answered afterward (D18 to D23). Not applied: #16 (split the badge decisions into their own spec) awaits the owner.

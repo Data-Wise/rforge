@@ -59,11 +59,29 @@ Keeps the existing `_coverage_upload` test: a `codecov/codecov-action` step that
 ### D17. Generated READMEs (answered 2026-12-19)
 When README.md is generated from README.qmd or README.Rmd, sync patches the source inside the badge markers and reports `render-required` with the render command. It never runs quarto or R, and never patches only the generated README.md. Matches the existing `render-required` flag in `lib/badges.py`.
 
+### D18. Repo status placement, Q9 (answered 2026-12-19)
+Dashboard only. The README standard has 12 badges. Matches `lib/badges.py:416-420, 522-531`, which already moves it.
+
+### D19. License, Q10 (answered 2026-12-19)
+Applies whenever DESCRIPTION has a `License`; static badge built from that field; no `LICENSE` file required, so GPL and Apache packages without the file still get it.
+
+### D20. Bundle contents, Q11 (answered 2026-12-19)
+No font files (SIL OFL cannot be relicensed under rforge's license). Marks are bundled only after the artwork is pushed to a ref with a stated license, so the recorded provenance is reachable. The stylesheet and favicon recipe can ship first.
+
+### D21. Stylesheet ownership, Q12 (answered 2026-12-19)
+rforge's bundled copy owns the reference after D3. One rforge PR plus a bundle version bump per change; packages adopt through previewed patches.
+
+### D22. Sidebar, Q13 (answered 2026-12-19)
+Report-only. Sync never writes `_pkgdown.yml`. Supersedes the sidebar clause of D6; #262's non-goal stands.
+
+### D23. Rollout branch and gate, Q14 (answered 2026-12-19)
+Patches target each repo's `dev`. Previews any time; applying waits for the owner's approval of adoption (spec Q3).
+
 ## Open Questions
 - Q3 (spec): is the Yazd Series approved for adoption? The Design Guide says "No adoption approved".
 - Q1 (spec): does rforge's own MkDocs site adopt Yazd?
 - Q4/Q7 (spec): where the written standard lives, and permission to write to mediation-planning or push `codex/yazd-branding`.
 - Q6/Q8 (spec): accessibility thresholds and versioning of the bundle.
-- Review (2026-12-19): Q9 to Q14 in the spec are open.
-- Badges: still open are badge ordering and wording, and the DOI-prefix exclusion list for Paper. Settled: D4 to D17.
+- Review (2026-12-19): Q9 to Q14 answered (D18 to D23).
+- Badges: still open are badge ordering and wording, and the DOI-prefix exclusion list for Paper. Settled: D4 to D23.
 - Not asked: which repo owns the reference stylesheet refresh after D3, and a license/provenance check of artwork and fonts before bundling (#262 agy note).
