@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+---
+
+## [2.32.0] - 2026-12-19
+
 ### Changed
 
 - `/rforge:r:cran-prep` returns `blocked` and exits 1 when the reverse-dependency check fails or is incomplete (behavior change; it was `warn` and exit 0). A `--no-revdep` skip stays `ready` when nothing else blocks, and the other late blockers (`real NOTE(s)`, `tarball-check`) keep `warn` (#243).
