@@ -140,3 +140,42 @@ def test_the_bundled_stylesheet_passes_its_own_rule(tmp_path):
     (tmp_path / "pkgdown").mkdir(exist_ok=True)
     shutil.copy(ASSETS / "extra.scss", tmp_path / "pkgdown" / "extra.scss")
     assert _sitestd.check_stylesheet(tmp_path, bundle, entry) == []
+
+
+# --- wiring through lib.docaudit (T6) ---
+from lib import docaudit  # noqa: E402
+
+
+def pkg(tmp_path, **kw):
+    root = site(tmp_path, **kw)
+    (root / "DESCRIPTION").write_text("Package: pkg\nVersion: 0.1.0\nTitle: T\n", encoding="utf-8")
+    return root
+
+
+def test_default_run_never_loads_the_standard_stage(tmp_path):
+    rep = docaudit.audit(pkg(tmp_path, config="template:\n  bootswatch: litera\n"), package_only=True)
+    assert "standard" not in rep.get("stages", {}) and not any(f["check"].startswith("standard-") for f in rep["findings"])
+
+
+def test_standard_flag_adds_stage_and_findings(tmp_path):
+    rep = docaudit.audit(pkg(tmp_path, config="template:\n  bootswatch: litera\n"), package_only=True, standard=True)
+    assert rep["stages"]["standard"]["state"] == "complete"
+    assert any(f["check"] == "standard-template" for f in rep["findings"])
+    assert docaudit.exit_code(rep, "error") == 1
+
+
+def test_standard_conforming_is_clean_and_exit_zero(tmp_path):
+    rep = docaudit.audit(pkg(tmp_path), package_only=True, standard=True)
+    assert not [f for f in rep["findings"] if f["check"].startswith("standard-")]
+    assert docaudit.exit_code(rep, "warn") == 0
+
+
+def test_standard_without_profile_marks_report_incomplete(tmp_path):
+    rep = docaudit.audit(pkg(tmp_path, profile="manifest: m.yaml\n"), package_only=True, standard=True)
+    assert rep["incomplete"] is True and rep["stages"]["standard"]["state"] == "incomplete"
+    assert "standard" in docaudit.format_text(rep)
+
+
+def test_standard_rejected_with_eco(tmp_path):
+    with pytest.raises(SystemExit):
+        docaudit.main(["--path", str(pkg(tmp_path)), "--eco", "--standard"])
