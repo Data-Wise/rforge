@@ -15,16 +15,26 @@ from . import _cranio, _cranparse
 
 
 _IGNORABLE = {"Cf", "Mn"}
+_MAX_ENTRIES = 200_000
+_MAX_BYTES = 4 << 30
+_DEVICES = re.compile(r"(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$", re.I)
+_UNSAFE_CHARS = re.compile(r'[<>"|?*\x00-\x1f]')
+
+
+def _fold(part: str) -> str:
+    """Casefold with Unicode ignorable characters removed, as HFS+ and NTFS compare names."""
+    return "".join(c for c in unicodedata.normalize("NFC", part)
+                   if unicodedata.category(c) not in _IGNORABLE).casefold()
 
 
 def _bad_part(part: str) -> bool:
-    """True for a path component that could name, or alias, git's own directory."""
-    if part in {"", ".", ".."} or "\\" in part or "\0" in part or ":" in part:
+    """True for a component that is unsafe to write: special, drive-like, a Windows device or
+    illegal name, a trailing dot or space, or a .git alias (including NTFS short names)."""
+    if part in {"", ".", ".."} or "\\" in part or ":" in part or _UNSAFE_CHARS.search(part) \
+            or part != part.rstrip(". ") or _DEVICES.match(part):
         return True
-    plain = "".join(c for c in unicodedata.normalize("NFC", part)
-                    if unicodedata.category(c) not in _IGNORABLE)
-    plain = plain.casefold().rstrip(". ")
-    return plain == ".git" or re.fullmatch(r"git~\d+", plain) is not None
+    plain = _fold(part)
+    return plain == ".git" or re.fullmatch(r"gi(?:t|[0-9a-f]{4})~\d+", plain) is not None
 
 
 def _tree_entries(root: Path, commit: str):
@@ -36,6 +46,8 @@ def _tree_entries(root: Path, commit: str):
                           "--full-tree", commit], check=True, capture_output=True, timeout=120).stdout
     entries, files, folders, spelled = [], set(), set(), {}
     for record in filter(None, raw.split(b"\0")):
+        if len(entries) >= _MAX_ENTRIES:
+            raise ValueError(f"Unsupported tagged tree: more than {_MAX_ENTRIES} files.")
         meta, _, name = record.partition(b"\t")
         mode, kind, sha = meta.decode("ascii").split(" ")
         try:
@@ -47,13 +59,13 @@ def _tree_entries(root: Path, commit: str):
         parts = path.split("/")
         if any(_bad_part(part) for part in parts):
             raise ValueError(f"Unsupported tagged entry: {path}")
-        key = [unicodedata.normalize("NFC", p).casefold() for p in parts]
+        key = [_fold(p) for p in parts]
         for i in range(1, len(key)):
             if spelled.setdefault("/".join(key[:i]), "/".join(parts[:i])) != "/".join(parts[:i]):
                 raise ValueError(f"Tagged paths collide: {path}")
         folders.update("/".join(key[:i]) for i in range(1, len(key)))
         full = "/".join(key)
-        if full in files or full in folders or any(f.startswith(full + "/") for f in files):
+        if full in files or full in folders:
             raise ValueError(f"Tagged paths collide: {path}")
         files.add(full)
         entries.append((mode, sha, path))
@@ -80,18 +92,35 @@ def _write_blobs(root: Path, entries, source: Path) -> None:
     """Stream each blob's raw committed bytes into `source` (no eol, ident or replace-ref conversion)."""
     if not entries:
         return
+    timed_out = []
+    total = 0
     with tempfile.TemporaryFile() as wanted:
         wanted.write("".join(sha + "\n" for _mode, sha, _path in entries).encode("ascii"))
         wanted.seek(0)
         proc = subprocess.Popen(["git", "--no-replace-objects", "-C", str(root), "cat-file", "--batch"],
                                 stdin=wanted, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-        timer = threading.Timer(300, proc.kill)
-        timer.start()
+
+        def expire():
+            timed_out.append(True)
+            try:
+                proc.kill()
+            except OSError:
+                pass
+
+        timer = threading.Timer(300, expire)
         try:
+            timer.start()
             for mode, sha, path in entries:
                 head = proc.stdout.readline().rstrip(b"\n").split(b" ")
-                if len(head) != 3 or head[0].decode("ascii", "replace") != sha or head[1] != b"blob":
+                if timed_out:
+                    raise ValueError("Reading the tagged tree timed out.")
+                if (len(head) != 3 or head[0].decode("ascii", "replace") != sha or head[1] != b"blob"
+                        or not head[2].isdigit()):
                     raise ValueError(f"Cannot read tagged blob {sha}.")
+                size = int(head[2])
+                total += size
+                if total > _MAX_BYTES:
+                    raise ValueError(f"Unsupported tagged tree: more than {_MAX_BYTES} bytes.")
                 dest = source.joinpath(*path.split("/"))
                 if not dest.is_relative_to(source):
                     raise ValueError(f"Unsupported tagged entry: {path}")
@@ -104,16 +133,24 @@ def _write_blobs(root: Path, entries, source: Path) -> None:
                         raise ValueError(f"Unsupported tagged entry: {path}")
                 try:
                     with dest.open("xb") as out:
-                        _copy_exact(proc.stdout, out, int(head[2]))
+                        _copy_exact(proc.stdout, out, size)
                 except FileExistsError as exc:
                     raise ValueError(f"Tagged paths collide: {path}") from exc
                 if proc.stdout.read(1) != b"\n":
                     raise ValueError(f"Cannot read tagged blob {sha}.")
                 if mode == "100755":
                     dest.chmod(0o755)
+        except ValueError:
+            if timed_out:
+                raise ValueError("Reading the tagged tree timed out.") from None
+            raise
         finally:
             timer.cancel()
-            proc.kill()
+            if proc.poll() is None:
+                try:
+                    proc.kill()
+                except OSError:
+                    pass
             proc.stdout.close()
             proc.wait()
 

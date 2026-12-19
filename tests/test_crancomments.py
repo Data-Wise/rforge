@@ -564,3 +564,132 @@ def test_tag_export_never_holds_every_blob_at_once(pkg, monkeypatch):
     _tag_spec(pkg, {"DESCRIPTION": DESC, "a": b"x" * 10, "b": b"y" * 20})
     _export(pkg)
     assert sorted(seen) == sorted([len(DESC), 10, 20])
+
+
+@pytest.mark.parametrize("name", ["data.csv.", "data.csv ", "R. "])
+def test_tag_export_rejects_trailing_dot_or_space_components(pkg, name):
+    _tag_spec(pkg, {"DESCRIPTION": DESC, name: b"1\n"})
+    from lib import _crancomments as cc
+    with pytest.raises(ValueError):
+        with cc.release_tree(pkg, "v0.1.2"):
+            pass
+
+
+def test_tag_entry_validation_scales_linearly(pkg, monkeypatch):
+    import time
+    from lib import _crancomments as cc
+    rows = b"".join(f"100644 blob {'a' * 40}\tR/dir{i % 50}/file{i}.R\0".encode() for i in range(20000))
+
+    class Done:
+        stdout = rows
+
+    monkeypatch.setattr(cc.subprocess, "run", lambda *a, **k: Done())
+    start = time.monotonic()
+    assert len(cc._tree_entries(pkg, "0" * 40)) == 20000
+    assert time.monotonic() - start < 3
+
+
+def _refuses(pkg):
+    from lib import _crancomments as cc
+    with pytest.raises(ValueError):
+        with cc.release_tree(pkg, "v0.1.2"):
+            pass
+
+
+@pytest.mark.parametrize("name", ["CON", "nul.R", "COM1.txt", "lpt9", "aux.tar.gz", "Prn"])
+def test_tag_export_rejects_windows_device_names(pkg, name):
+    _tag_spec(pkg, {"DESCRIPTION": DESC, name: b"1\n"})
+    _refuses(pkg)
+
+
+@pytest.mark.parametrize("name", ["a<b", "a|b", "a?b", "a*b", 'a"b', "a\x01b"])
+def test_tag_export_rejects_windows_illegal_characters(pkg, name):
+    _tag_spec(pkg, {"DESCRIPTION": DESC, name: b"1\n"})
+    _refuses(pkg)
+
+
+def test_tag_export_rejects_ntfs_hash_short_names_for_dotgit(pkg):
+    _tag_spec(pkg, {"DESCRIPTION": DESC, "gi7eba~1": {"config": b"x\n"}})
+    _refuses(pkg)
+
+
+def test_tag_export_ignorable_characters_cannot_split_a_directory(pkg):
+    _tag_spec(pkg, {"DESCRIPTION": DESC, "Data": {"a.R": b"1\n"}, "Data\u200c": {"b.R": b"2\n"}})
+    _refuses(pkg)
+
+
+def test_tag_export_caps_entry_count(pkg, monkeypatch):
+    from lib import _crancomments as cc
+    monkeypatch.setattr(cc, "_MAX_ENTRIES", 2)
+    _tag_spec(pkg, {"DESCRIPTION": DESC, "a": b"1", "b": b"2"})
+    _refuses(pkg)
+
+
+def test_tag_export_caps_total_bytes(pkg, monkeypatch):
+    from lib import _crancomments as cc
+    monkeypatch.setattr(cc, "_MAX_BYTES", 40)
+    _tag_spec(pkg, {"DESCRIPTION": DESC, "big": b"x" * 30})
+    _refuses(pkg)
+
+
+class _FakeProc:
+    def __init__(self, data):
+        import io
+        self.stdout = io.BytesIO(data)
+
+    def kill(self):
+        pass
+
+    def wait(self):
+        return 0
+
+    def poll(self):
+        return 0
+
+
+def test_write_blobs_rejects_a_bad_size_header(pkg, tmp_path, monkeypatch):
+    from lib import _crancomments as cc
+    sha = "a" * 40
+    for size in (b"-5", b"abc", b"1e3"):
+        monkeypatch.setattr(cc.subprocess, "Popen", lambda *a, **k: _FakeProc(sha.encode() + b" blob " + size + b"\nx\n"))
+        with pytest.raises(ValueError, match="Cannot read tagged blob"):
+            cc._write_blobs(pkg, [("100644", sha, "f")], tmp_path)
+
+
+def test_write_blobs_reports_a_timeout_as_a_timeout(pkg, tmp_path, monkeypatch):
+    from lib import _crancomments as cc
+
+    class Instant:
+        def __init__(self, _secs, fn):
+            self.fn = fn
+
+        def start(self):
+            self.fn()
+
+        def cancel(self):
+            pass
+
+    monkeypatch.setattr(cc.subprocess, "Popen", lambda *a, **k: _FakeProc(b""))
+    monkeypatch.setattr(cc.threading, "Timer", Instant)
+    with pytest.raises(ValueError, match="timed out"):
+        cc._write_blobs(pkg, [("100644", "a" * 40, "f")], tmp_path)
+
+
+def test_tree_entries_reject_non_utf8_paths_and_file_folder_clashes(pkg, monkeypatch):
+    from lib import _crancomments as cc
+
+    def listing(rows):
+        class Done:
+            stdout = rows
+        monkeypatch.setattr(cc.subprocess, "run", lambda *a, **k: Done())
+
+    sha = b"a" * 40
+    listing(b"100644 blob " + sha + b"\t\xff\xfe\0")
+    with pytest.raises(ValueError, match="UTF-8"):
+        cc._tree_entries(pkg, "0" * 40)
+    listing(b"100644 blob " + sha + b"\tR\x00100644 blob " + sha + b"\tR/a.R\0")
+    with pytest.raises(ValueError, match="collide"):
+        cc._tree_entries(pkg, "0" * 40)
+    listing(b"160000 commit " + sha + b"\tsub\0")
+    with pytest.raises(ValueError, match="Unsupported"):
+        cc._tree_entries(pkg, "0" * 40)
