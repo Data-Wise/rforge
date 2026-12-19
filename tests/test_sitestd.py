@@ -313,3 +313,65 @@ def test_standard_in_a_multi_package_root_is_a_usage_error_not_a_traceback(tmp_p
 def test_non_mapping_pkgdown_file_is_incomplete(tmp_path):
     stage = _sitestd.audit(site(tmp_path, config="- a\n- b\n"))
     assert stage["state"] == "incomplete" and "mapping" in stage["reasons"][0]
+
+
+# --- regressions from the second review round ---
+def test_buildignore_rule_for_one_file_does_not_cover_the_directory(tmp_path):
+    root = site(tmp_path, buildignore=False)
+    (root / ".Rbuildignore").write_text("^_pkgdown\\.yml$\n^pkgdown/extra\\.scss$\n\\.scss$\n", encoding="utf-8")
+    got = [f for f in _sitestd.audit(root)["findings"] if f["check"] == "standard-buildignore"]
+    assert len(got) == 1 and "pkgdown/" in got[0]["message"]
+
+
+def test_buildignore_follows_the_config_file_actually_used(tmp_path):
+    root = site(tmp_path, buildignore=False)
+    (root / "_pkgdown.yaml").write_text("template:\n  bootstrap: 5\n", encoding="utf-8")
+    (root / "_pkgdown.yml").unlink()
+    (root / ".Rbuildignore").write_text("^_pkgdown\\.yml$\n^pkgdown$\n", encoding="utf-8")
+    got = [f for f in _sitestd.audit(root)["findings"] if f["check"] == "standard-buildignore"]
+    assert len(got) == 1 and "_pkgdown.yaml" in got[0]["message"]
+
+
+def test_rforge_yaml_link_leaving_the_package_is_not_read(tmp_path):
+    (tmp_path / "out").mkdir()
+    (tmp_path / "out" / "r.yaml").write_text("site:\n  profile: mediationverse\n", encoding="utf-8")
+    (tmp_path / "p").mkdir()
+    root = site(tmp_path / "p")
+    (root / ".rforge.yaml").unlink()
+    (root / ".rforge.yaml").symlink_to(tmp_path / "out" / "r.yaml")
+    stage = _sitestd.audit(root)
+    assert stage["state"] == "incomplete" and "outside" in stage["reasons"][0]
+
+
+@pytest.mark.parametrize("profile", [
+    "site:\n  profile: mediationverse\n    other\n",       # continuation line: YAML reads "mediationverse other"
+    "site:\n    profile: mediationverse\n  layout: B\n",   # invalid dedent
+    "site:\n  profile: mediationverse\n  - foo\n",        # sequence item beside the keys
+    "site:\n  profile\": mediationverse\n",                # stray quote on the key
+])
+def test_ambiguous_rforge_yaml_is_incomplete(tmp_path, profile):
+    stage = _sitestd.audit(site(tmp_path, profile=profile))
+    assert stage["state"] == "incomplete"
+
+
+def test_unreadable_rforge_yaml_is_not_the_same_as_absent(tmp_path):
+    root = site(tmp_path)
+    (root / ".rforge.yaml").write_bytes(b"site:\n  profile: \xff\n")
+    assert discovery.read_site_profile(root)["malformed"] is True
+
+
+def test_non_mapping_template_params_is_an_error(tmp_path):
+    stage = _sitestd.audit(site(tmp_path, config="template:\n  params: litera\n"))
+    assert any(f["severity"] == "error" and "params" in f["message"] for f in stage["findings"])
+
+
+def test_unreadable_stylesheet_is_incomplete_not_complete(tmp_path):
+    root = site(tmp_path)
+    (root / "pkgdown" / "extra.scss").unlink()
+    (root / "pkgdown" / "extra.scss").mkdir()
+    assert _sitestd.audit(root)["state"] == "incomplete"
+
+
+def test_audit_rejects_eco_even_on_an_empty_scope(tmp_path):
+    with pytest.raises(ValueError):
+        docaudit.audit(tmp_path, eco=True, standard=True)

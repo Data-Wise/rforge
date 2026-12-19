@@ -46,10 +46,8 @@ def _inside(root, path):
     try:
         Path(path).resolve().relative_to(Path(root).resolve())
         return True
-    except ValueError:
+    except (ValueError, OSError):
         return False
-    except OSError:
-        return True
 
 
 def _incomplete(stage, reason, missing=None):
@@ -60,7 +58,7 @@ def _incomplete(stage, reason, missing=None):
     return stage
 
 
-def check_stylesheet(root, bundle, entry):
+def check_stylesheet(root, bundle, entry, stage=None):
     """Rule 1: the core block must match the bundle, markers once and in order, nothing else outside the zones."""
     findings = []
     path = Path(root) / STYLESHEET
@@ -74,7 +72,10 @@ def check_stylesheet(root, bundle, entry):
         bad("missing: copy the bundled reference stylesheet to pkgdown/extra.scss")
         return findings
     except (OSError, UnicodeDecodeError) as exc:
-        bad(f"unreadable: {type(exc).__name__}")
+        if stage is not None and isinstance(exc, OSError):
+            _incomplete(stage, f"{STYLESHEET}: {type(exc).__name__}")
+        else:
+            bad(f"unreadable: {type(exc).__name__}")
         return findings
     markers = [f"/* >>> {bundle} (do not edit) */",
                f"/* <<< {bundle} */",
@@ -119,7 +120,7 @@ def _walk_template(bundle, rel, data):
         elif key == "light-switch":
             add("warn", "template.light-switch: the standard lists it as not expected, but medfit, the reference site, ships it; confirm with the owner")
         elif key not in _TEMPLATE_KEYS:
-            add("warn", f"template.{key}: not in the set the standard knows ({', '.join(sorted(_TEMPLATE_KEYS))})")
+            add("warn", f"template.{key}: not in the set the standard knows ({', '.join(sorted(_TEMPLATE_KEYS - {'light-switch'}))})")
         if key == "bslib":
             if not isinstance(value, dict):
                 add("error", "template.bslib must be a mapping")
@@ -127,8 +128,11 @@ def _walk_template(bundle, rel, data):
                 for sub, why in _BANNED_BSLIB.items():
                     if sub in value:
                         add("error", f"template.bslib.{sub}: {why} is not allowed by the standard")
-        if key == "params" and isinstance(value, dict) and "bootswatch" in value:
-            add("error", "template.params.bootswatch: a Bootswatch theme is not allowed by the standard")
+        if key == "params":
+            if not isinstance(value, dict):
+                add("error", "template.params must be a mapping")
+            elif "bootswatch" in value:
+                add("error", "template.params.bootswatch: a Bootswatch theme is not allowed by the standard")
     navbar = data.get("navbar")
     structure = navbar.get("structure") if isinstance(navbar, dict) else None
     for side in ("left", "right"):
@@ -145,18 +149,19 @@ def check_template(root, bundle, stage):
     found = []
     for rel in CONFIG_CANDIDATES:
         try:
-            if (Path(root) / rel).is_file():
+            if not _inside(root, Path(root) / rel):
+                _incomplete(stage, f"{rel}: resolves outside the package; not read")
+            elif (Path(root) / rel).is_file():
                 found.append(rel)
         except OSError as exc:
             _incomplete(stage, f"{rel}: {type(exc).__name__}")
+    stage["_configs"] = list(found)
     if not found:
-        _incomplete(stage, "no pkgdown configuration found (looked for " + ", ".join(CONFIG_CANDIDATES) + ")")
+        if stage["state"] == "complete":
+            _incomplete(stage, "no pkgdown configuration found (looked for " + ", ".join(CONFIG_CANDIDATES) + ")")
         return []
     findings = []
     for rel in found:
-        if not _inside(root, Path(root) / rel):
-            _incomplete(stage, f"{rel}: resolves outside the package; not read")
-            continue
         try:
             data = yaml_data((Path(root) / rel).read_text(encoding="utf-8"))
         except ValueError as exc:  # yaml_data raises fixed messages that never quote file content
@@ -169,7 +174,7 @@ def check_template(root, bundle, stage):
     return findings
 
 
-def check_buildignore(root, bundle, stage):
+def check_buildignore(root, bundle, stage, configs=("_pkgdown.yml",)):
     """`_pkgdown.yml` and `pkgdown/` must stay out of the source tarball.
 
     `.Rbuildignore` lines are regexes matched against file paths, so each line is matched
@@ -192,7 +197,9 @@ def check_buildignore(root, bundle, stage):
                 patterns.append(re.compile(line, re.IGNORECASE))
             except re.error:
                 continue  # R skips an invalid pattern with a warning; so does this check
-    for label, targets in (("_pkgdown.yml", ("_pkgdown.yml",)), ("pkgdown/", ("pkgdown", "pkgdown/extra.scss"))):
+    checks_ = [(rel, (rel,)) for rel in configs if not rel.startswith("pkgdown/")]
+    checks_.append(("pkgdown/", ("pkgdown", "pkgdown/__rforge_probe__")))
+    for label, targets in checks_:
         if not any(p.search(t) for p in patterns for t in targets):
             findings.append(_finding(bundle, "standard-buildignore", "warn", ".Rbuildignore",
                                      f"no entry ignores {label}; add one so the site sources stay out of the tarball"))
@@ -203,6 +210,10 @@ def audit(root, **_ignored):
     bundle, entry = _bundle()
     stage = _stage(bundle)
     root = Path(root)
+    rforge = root / ".rforge.yaml"
+    if not _inside(root, rforge):
+        _incomplete(stage, ".rforge.yaml resolves outside the package; not read")
+        return stage
     profile = discovery.read_site_profile(root)
     if profile["duplicates"]:
         _incomplete(stage, "duplicate keys in .rforge.yaml: " + ", ".join(profile["duplicates"]))
@@ -215,11 +226,22 @@ def audit(root, **_ignored):
         _incomplete(stage, f"unsupported site.profile {profile['profile']!r} (supported: {', '.join(PROFILES)})")
         return stage
     try:
-        import yaml  # noqa: F401
+        import yaml
     except ImportError:
         _incomplete(stage, "PyYAML is required for --standard and is not installed", "PyYAML")
         return stage
-    findings = check_stylesheet(root, bundle, entry) + check_template(root, bundle, stage) + check_buildignore(root, bundle, stage)
+    # The stdlib reader is line-based and cannot see every YAML form; a real parse must agree with it.
+    try:
+        site = (yaml.safe_load(rforge.read_text(encoding="utf-8")) or {}).get("site")
+        parsed = site.get("profile") if isinstance(site, dict) else None
+    except (yaml.YAMLError, OSError, UnicodeDecodeError, AttributeError, RecursionError):
+        parsed = None
+    if parsed != profile["profile"]:
+        _incomplete(stage, ".rforge.yaml: site.profile is not unambiguous (the line reader and the YAML parser disagree); nothing was audited")
+        return stage
+    findings = check_stylesheet(root, bundle, entry, stage) + check_template(root, bundle, stage)
+    configs = tuple(stage.pop("_configs", ())) or ("_pkgdown.yml",)
+    findings += check_buildignore(root, bundle, stage, configs)
     stage["findings"] = findings
     stage["counts"] = {"checked": 3 if stage["state"] == "complete" else 0, "findings": len(findings)}
     return stage

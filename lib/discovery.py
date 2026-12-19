@@ -414,8 +414,11 @@ def read_site_profile(root: str | os.PathLike) -> dict:
     """
     out: dict = {"profile": None, "layout": None, "duplicates": [], "malformed": False}
     try:
-        text = (Path(root) / ".rforge.yaml").read_text(encoding="utf-8", errors="replace")
-    except OSError:
+        text = (Path(root) / ".rforge.yaml").read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return out
+    except (OSError, UnicodeDecodeError):
+        out["malformed"] = True  # present but unreadable: not the same as absent
         return out
 
     in_site = False
@@ -448,12 +451,18 @@ def read_site_profile(root: str | os.PathLike) -> dict:
             continue
         if child_indent is None:
             child_indent = indent
+        if indent < child_indent:
+            out["malformed"] = True  # dedent that is neither `site:` nor a sibling key
+            continue
         if indent != child_indent:
             continue  # nested mapping or block-scalar body, not a direct child of `site:`
         key, sep, value = stripped.partition(":")
-        if not sep or key.rstrip().strip("\"'") not in _PROFILE_KEYS:
+        if not sep:
+            out["malformed"] = True  # a sequence item or bare scalar beside the keys
             continue
-        if key != key.rstrip() or key[:1] in "\"'" or (value and value[0] != " "):
+        if key.rstrip().strip("\"'") not in _PROFILE_KEYS:
+            continue
+        if key not in _PROFILE_KEYS or (value and value[0] != " "):
             out["malformed"] = True  # quoted key, space before the colon, or no space after it
             continue
         name = f"site.{key}"

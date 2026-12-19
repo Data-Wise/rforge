@@ -1101,13 +1101,15 @@ def audit(path: str | Path = ".", *, eco: bool = False, package_only: bool = Fal
           site: Optional[str] = None, ref: Optional[str] = None, run_examples: bool = False,
           examples_budget_seconds: int = 300, release_docs: bool = False, standard: bool = False) -> dict:
     """Audit the package (or packages) D0 resolves `path` to. `info` findings appear only when `detailed`."""
+    if standard and eco:
+        raise ValueError("--standard cannot be combined with --eco")
     scope = resolve_scope(path, eco, package_only=package_only)
     if not scope.packages:
         env = _envelope([], [scope.reason, *scope.notes], {}, incomplete=bool(scope.notes), audited=False)
         return {**env, "scope": scope.to_dict()}
     if ref is not None and site is None:
         raise ValueError("--ref requires --site")
-    if standard and (eco or len(scope.packages) != 1):
+    if standard and len(scope.packages) != 1:
         raise ValueError("--standard requires exactly one resolved package (not --eco)")
     if site is not None and len(scope.packages) != 1:
         raise ValueError("--site requires exactly one resolved package")
