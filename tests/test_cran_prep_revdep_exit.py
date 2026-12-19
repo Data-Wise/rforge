@@ -52,8 +52,19 @@ def test_incomplete_revdeps_block_and_exit_nonzero(pkg, monkeypatch):
 
 
 def test_skipped_revdeps_stay_ready_and_exit_zero(pkg, monkeypatch):
-    _engine(monkeypatch, {})
+    seen = []
+
+    def fake(kind, path, **kw):
+        seen.append(kind)
+        base = {"kind": kind, "status": "ok", "engine_missing": [], "messages": []}
+        if kind == "check":
+            base["check"] = {"errors": [], "warnings": [], "notes": [], "notes_classified": []}
+        if kind == "revdep":
+            base.update({"status": "error", "revdep": {"broken": ["pkgA"], "new_problems": []}})
+        return base
+    monkeypatch.setattr(rcmd, "run", fake)
     code, env = _cli(pkg, "--no-revdep")
+    assert "revdep" not in seen
     assert code == 0 and env["status"] == "ready" and env["blockers"] == []
 
 
