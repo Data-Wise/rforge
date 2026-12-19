@@ -152,6 +152,7 @@ nav:
       - Website (r:site): guides/website.md
       - Ecosystem analysis: guides/ecosystem-analysis.md
       - Docs audit (docs:check): guides/docs-audit.md
+      - Site standard (docs:check --standard): guides/site-standard.md
       - Agent harness (harness:review, harness:setup): guides/harness.md
     - Setup and internals:
       - 🤖 Orchestrator agent: orchestrator.md

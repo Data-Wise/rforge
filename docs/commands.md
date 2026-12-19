@@ -549,6 +549,7 @@ Audit documentation content against the package API: calls and signatures in `RE
 | `--eco` | optional | Force the ecosystem sweep |
 | `--since <tag>` | optional | Add the coverage report, limited to exports added since the tag |
 | `--fail-on` | optional | Exit-code threshold: `none` (default), `warn` or `error`; does not change the report |
+| `--standard` | optional | Add the Yazd site-standard stage (stylesheet bundle, template keys, `.Rbuildignore`); needs `site.profile: mediationverse` in `.rforge.yaml` and PyYAML, one package only. See the [site standard guide](guides/site-standard.md) |
 | `--release-docs` | optional | Add the release-docs drift rules: stale README/CITATION version, no NEWS heading for the version, and "development version"/"unreleased" wording once the version is tagged (advisory, offline) |
 
 **Examples:**
@@ -560,7 +561,7 @@ Audit documentation content against the package API: calls and signatures in `RE
 /rforge:docs:check --eco --detailed
 ```
 
-**Checks:** `signature-named-arg` (error), `signature-names` and `signature-arity` (warn), `scannability` (info), `coverage` (warn, `--since` only), and with `--release-docs` the `release-*` checks (warn, plus info for stale status files). The first report line states the resolved scope; the summary line states how many exports were checked. Suppress findings with `docs.allowlist` in `.rforge.yaml`.
+**Checks:** `signature-named-arg` (error), `signature-names` and `signature-arity` (warn), `scannability` (info), `coverage` (warn, `--since` only), with `--standard` the `standard-*` checks (error/warn), and with `--release-docs` the `release-*` checks (warn, plus info for stale status files). The first report line states the resolved scope; the summary line states how many exports were checked. Suppress findings with `docs.allowlist` in `.rforge.yaml`.
 
 ---
 

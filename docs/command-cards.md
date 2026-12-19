@@ -128,7 +128,7 @@ Handy one-line descriptions grouped by purpose.
 
 → See the [full Reference Card](REFCARD.md) for detailed descriptions and flags.
 
-Optional docs audit: `--site URL` plus optional local `--ref REF`;
+Optional docs audit: `--standard` (Yazd site standard; offline), `--site URL` plus optional local `--ref REF`;
 `--run-examples --examples-budget-seconds N` for supervised root README replay.
 Default remains static: no R, network or writes. `--site` reads only the sitemap
 over HTTP(S); without `--ref` the deployment source is inferred from one
