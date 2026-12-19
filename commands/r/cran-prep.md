@@ -107,7 +107,8 @@ By default the gate runs (in order):
 | `revdep` | reverse-dependency check (skip with `--no-revdep`) | yes |
 
 When reporting `cran-comments.md`, preserve the reverse-dependency result.
-`--no-revdep` means the check was skipped. Missing or failed checks are incomplete.
+`--no-revdep` means the check was skipped. Missing or failed checks are incomplete. A failed or incomplete reverse-dependency check makes the verdict `blocked`
+and the command exits 1; a `--no-revdep` skip does not.
 List broken packages and leave maintainer contact to the user. Never infer that
 there are no dependents or that anyone has been notified.
 
