@@ -241,7 +241,7 @@ from a previous version, remove it (see
 
 ## 📝 Document Maintenance
 
-**Last Updated:** 2026-11-18
+**Last Updated:** 2026-12-18
 **Plugin Version:** 2.31.0
 **Documentation Version:** 2.31.0
 

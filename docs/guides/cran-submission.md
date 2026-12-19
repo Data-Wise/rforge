@@ -90,7 +90,7 @@ slow. If `revdepcheck` is not installed it reports 🟡 plus an install hint.
 **Output / status:** `🟢 none broken` / `🔴 broken downstream`, with the `revdep.broken` count;
 broken packages point you at
 `revdep/problems.md`. The `revdep.failures` list identifies packages whose checks
-could not finish. Broken packages and execution errors prevent a `ready` verdict.
+could not finish. Broken packages and execution errors prevent a `ready` verdict; inside `r:cran-prep` they make it `blocked` (exit 1), and standalone `r:revdep` exits 1.
 `revdep.new_problems` is always empty for now, so the `🟡 new problems` status does not occur; the
 engine does not measure new problems yet (#242).
 
@@ -339,9 +339,9 @@ inside a quote or inside another fence) is `malformed-block` too, so a block can
 skipped silently. Without a `00check.log` the audit adds a `no-check-log` note, because the
 read date cannot be compared with a check run.
 
-The audit also flags feasibility day counts outside fences, a `read` date before
+The audit also flags feasibility day counts outside fences (`day-count`), a `read` date before
 the newest check log or in the future (`stale-date`), a file older than the newest
-check log and a source commit that does not match `--tag`. Prose that starts
+check log (`older-than-check`), a missing `cran-comments.md` (`missing-comments`), a source commit that does not match `--tag` (`source-mismatch`), and CRAN pages that could not be read (`cran-unavailable`). Prose that starts
 with `Not run` gives `legacy-not-run` (a warning); move the list into the block.
 Without a block, `not_run` is `null` and a `no-declaration` warning appears (exit 1), so text the audit does not recognize as a block can never read as clean. It is
 `null` as well when CRAN could not be read. `not_run` holds the declared flavor
@@ -362,8 +362,10 @@ warning or incomplete result adds a blocker, so the verdict is `warn`, not
 | Verdict | Meaning |
 |---------|---------|
 | `🟢 ready` | All blocking stages clean — proceed to dispatch / submit |
-| `🟡 warn` | Passed, but has real NOTEs, advisory findings, or new revdep problems — review first |
-| `🔴 blocked` | A blocking stage errored — fix and re-run |
+| `🟡 warn` | Passed, but has real NOTEs or advisory findings — review first |
+| `🔴 blocked` | A blocking stage errored, or the reverse-dependency check failed or was incomplete — fix and re-run |
+
+Exit codes: `ready` and `warn` exit 0, `blocked` exits 1; `--check` exits 0 (clean), 1 (findings) or 2 (incomplete).
 
 The result table is one row per stage with its status dot; `🔴 blocked` lists the blockers,
 `--multi-platform` adds a "Dispatched (async)" section, and the footer reports
@@ -371,8 +373,8 @@ The result table is one row per stage with its status dot; `🔴 blocked` lists 
 
 Read the reverse-dependency section of `cran-comments.md` before submission.
 With `--no-revdep`, it says the checks were not run. A missing engine, a failed
-check or an unavailable summary leaves results incomplete, even if an optional
-engine warning allows `ready`. Resolve the problem and rerun the check.
+check or an unavailable summary leaves results incomplete and makes the verdict
+`blocked` with exit 1; `--no-revdep` alone does not block. Resolve the problem and rerun the check.
 If the report names broken packages, contact their maintainers separately.
 Rforge does not send notifications.
 
@@ -463,6 +465,8 @@ DESCRIPTION version is not above CRAN's. It never blocks `ready`. An unreadable 
 `incomplete`. The reviewer-named folders under `/incoming/` are not scanned and listings can lag a
 fresh upload, so an empty result is not proof that nothing is pending. Direct use:
 `python3 -m lib.rcmd --kind submission-holds --path <path>`.
+
+To see whether CRAN's submission policy page changed, run `python3 -m lib._cransubmit policy`. It diffs the page against a saved snapshot and checks five pinned anchor phrases; add `--save` to store a new snapshot (`~/.rforge/cran-policy/snapshot.json`).
 
 ## `r:submit` — GitHub pre-release + CRAN submit handoff
 

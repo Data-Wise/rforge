@@ -145,7 +145,12 @@ cran-comments.md written → review before submitting
 When the development branch has moved on, run `/rforge:r:cran-prep --tag v1.2.3`
 with your release tag. Review the returned draft, then run
 `/rforge:r:cran-prep --check --tag v1.2.3` on the package's existing comments.
-See [release evidence](../guides/cran-submission.md#release-evidence) for the
+The returned draft ends with an `rforge-cran` block whose `read:` and `not-run:`
+values are `TODO`. Replace them with the date you read CRAN's check page and the
+exact flavor names that were not run, and copy the block into the
+`cran-comments.md` you submit (a tagged run never overwrites existing comments).
+Then rerun `--check`: the audit stays incomplete (exit 2) until the block is filled in. See
+[release evidence](../guides/cran-submission.md#release-evidence) for the
 network check and log options.
 
 ```text
