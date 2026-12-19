@@ -362,7 +362,7 @@ warning or incomplete result adds a blocker, so the verdict is `warn`, not
 | Verdict | Meaning |
 |---------|---------|
 | `🟢 ready` | All blocking stages clean — proceed to dispatch / submit |
-| `🟡 warn` | Passed, but has real NOTEs, advisory findings, or advisory stage findings — review first |
+| `🟡 warn` | Passed, but has real NOTEs or advisory findings — review first |
 | `🔴 blocked` | A blocking stage errored, or the reverse-dependency check failed or was incomplete — fix and re-run |
 
 Exit codes: `ready` and `warn` exit 0, `blocked` exits 1; `--check` exits 0 (clean), 1 (findings) or 2 (incomplete).
