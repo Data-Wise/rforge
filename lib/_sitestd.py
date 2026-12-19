@@ -50,6 +50,20 @@ def _inside(root, path):
         return False
 
 
+def _parsed_profile(path):
+    """`site.profile` from a real YAML parse: a string, None, or "unavailable" when PyYAML is missing."""
+    try:
+        import yaml
+    except ImportError:
+        return "unavailable"
+    try:
+        site = (yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get("site")
+    except (yaml.YAMLError, OSError, UnicodeDecodeError, AttributeError, RecursionError):
+        return None
+    value = site.get("profile") if isinstance(site, dict) else None
+    return value if isinstance(value, str) else None
+
+
 def _incomplete(stage, reason, missing=None):
     stage["state"] = "incomplete"
     stage["reasons"].append(reason)
@@ -146,18 +160,20 @@ def _walk_template(bundle, rel, data):
 def check_template(root, bundle, stage):
     """Rule 2: allowed `template` keys in every pkgdown config that exists."""
     from ._docsite import yaml_data
-    found = []
+    found, unreadable = [], False
     for rel in CONFIG_CANDIDATES:
         try:
             if not _inside(root, Path(root) / rel):
                 _incomplete(stage, f"{rel}: resolves outside the package; not read")
+                unreadable = True
             elif (Path(root) / rel).is_file():
                 found.append(rel)
         except OSError as exc:
             _incomplete(stage, f"{rel}: {type(exc).__name__}")
+            unreadable = True
     stage["_configs"] = list(found)
     if not found:
-        if stage["state"] == "complete":
+        if not unreadable:
             _incomplete(stage, "no pkgdown configuration found (looked for " + ", ".join(CONFIG_CANDIDATES) + ")")
         return []
     findings = []
@@ -186,7 +202,7 @@ def check_buildignore(root, bundle, stage, configs=("_pkgdown.yml",)):
         if not _inside(root, path):
             _incomplete(stage, ".Rbuildignore: resolves outside the package; not read")
             return findings
-        lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+        lines = path.read_text(encoding="utf-8").lstrip("\ufeff").splitlines() if path.exists() else []
     except (OSError, UnicodeDecodeError) as exc:
         _incomplete(stage, f".Rbuildignore: {type(exc).__name__}")
         return findings
@@ -215,12 +231,16 @@ def audit(root, **_ignored):
         _incomplete(stage, ".rforge.yaml resolves outside the package; not read")
         return stage
     profile = discovery.read_site_profile(root)
+    parsed = _parsed_profile(rforge)  # the YAML parser is the authority; the line reader finds duplicates
     if profile["duplicates"]:
         _incomplete(stage, "duplicate keys in .rforge.yaml: " + ", ".join(profile["duplicates"]))
     if profile["malformed"]:
         _incomplete(stage, ".rforge.yaml site: block is not a block mapping of scalar keys")
     if profile["profile"] is None:
-        _incomplete(stage, "no site.profile in .rforge.yaml; nothing was audited")
+        if parsed not in (None, "unavailable"):
+            _incomplete(stage, ".rforge.yaml: the YAML parser finds a site.profile the line reader cannot; nothing was audited")
+        else:
+            _incomplete(stage, "no site.profile in .rforge.yaml; nothing was audited")
         return stage
     if profile["profile"] not in PROFILES:
         _incomplete(stage, f"unsupported site.profile {profile['profile']!r} (supported: {', '.join(PROFILES)})")
@@ -231,11 +251,6 @@ def audit(root, **_ignored):
         _incomplete(stage, "PyYAML is required for --standard and is not installed", "PyYAML")
         return stage
     # The stdlib reader is line-based and cannot see every YAML form; a real parse must agree with it.
-    try:
-        site = (yaml.safe_load(rforge.read_text(encoding="utf-8")) or {}).get("site")
-        parsed = site.get("profile") if isinstance(site, dict) else None
-    except (yaml.YAMLError, OSError, UnicodeDecodeError, AttributeError, RecursionError):
-        parsed = None
     if parsed != profile["profile"]:
         _incomplete(stage, ".rforge.yaml: site.profile is not unambiguous (the line reader and the YAML parser disagree); nothing was audited")
         return stage

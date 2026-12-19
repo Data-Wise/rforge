@@ -458,8 +458,7 @@ def read_site_profile(root: str | os.PathLike) -> dict:
             continue  # nested mapping or block-scalar body, not a direct child of `site:`
         key, sep, value = stripped.partition(":")
         if not sep:
-            out["malformed"] = True  # a sequence item or bare scalar beside the keys
-            continue
+            continue  # a block-sequence item (`- x`) under a sibling key; not a profile key
         if key.rstrip().strip("\"'") not in _PROFILE_KEYS:
             continue
         if key not in _PROFILE_KEYS or (value and value[0] != " "):

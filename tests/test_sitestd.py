@@ -375,3 +375,30 @@ def test_unreadable_stylesheet_is_incomplete_not_complete(tmp_path):
 def test_audit_rejects_eco_even_on_an_empty_scope(tmp_path):
     with pytest.raises(ValueError):
         docaudit.audit(tmp_path, eco=True, standard=True)
+
+
+# --- third round: PyYAML is the authority ---
+def test_zero_indent_list_under_site_is_valid(tmp_path):
+    prof = "site:\n  allowlist:\n  - README.md\n  profile: mediationverse\n"
+    assert discovery.read_site_profile(site(tmp_path, profile=prof))["malformed"] is False
+    assert _sitestd.audit(site(tmp_path, profile=prof))["state"] == "complete"
+
+
+def test_yaml_parser_finding_a_profile_the_line_reader_misses_is_incomplete(tmp_path):
+    stage = _sitestd.audit(site(tmp_path, profile="site :\n  profile: mediationverse\n"))
+    assert stage["state"] == "incomplete" and "nothing was audited" in stage["reasons"][0]
+
+
+def test_missing_config_is_reported_even_after_an_earlier_incomplete(tmp_path):
+    root = site(tmp_path)
+    (root / "_pkgdown.yml").unlink()
+    (root / "pkgdown" / "extra.scss").unlink()
+    (root / "pkgdown" / "extra.scss").mkdir()
+    reasons = " ".join(_sitestd.audit(root)["reasons"])
+    assert "no pkgdown configuration" in reasons and "extra.scss" in reasons
+
+
+def test_buildignore_with_bom_still_matches(tmp_path):
+    root = site(tmp_path, buildignore=False)
+    (root / ".Rbuildignore").write_text("\ufeff^_pkgdown\\.yml$\n^pkgdown$\n", encoding="utf-8")
+    assert not [f for f in _sitestd.audit(root)["findings"] if f["check"] == "standard-buildignore"]
