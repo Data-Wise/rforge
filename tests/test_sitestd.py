@@ -179,3 +179,137 @@ def test_standard_without_profile_marks_report_incomplete(tmp_path):
 def test_standard_rejected_with_eco(tmp_path):
     with pytest.raises(SystemExit):
         docaudit.main(["--path", str(pkg(tmp_path)), "--eco", "--standard"])
+
+
+# --- regressions from the adversarial review of PR 1a ---
+from lib import discovery  # noqa: E402
+
+
+@pytest.mark.parametrize("lines, missing", [
+    (r"^_pkgdown\.yml$", 1),                       # pkgdown/ not ignored: "pkgdown" sits inside "_pkgdown"
+    (r"^R/use_pkgdown\.R$", 2),
+    (r"^pkgdown$", 1),                             # only the directory
+    ("# ^_pkgdown\\.yml$\n# ^pkgdown$", 2),         # comments do not count
+    (r"^_pkgdown\.yml$" + "\n" + r"^pkgdown$", 0),
+    (r"^_pkgdown\.yml$" + "\n" + r"^pkgdown/", 0),
+])
+def test_buildignore_matches_real_paths(tmp_path, lines, missing):
+    root = site(tmp_path, buildignore=False)
+    (root / ".Rbuildignore").write_text(lines + "\n", encoding="utf-8")
+    got = [f for f in _sitestd.audit(root)["findings"] if f["check"] == "standard-buildignore"]
+    assert len(got) == missing
+
+
+def test_non_utf8_buildignore_is_incomplete_not_a_crash(tmp_path):
+    root = site(tmp_path, buildignore=False)
+    (root / ".Rbuildignore").write_bytes(b"\xff\xfe^pkgdown$\n")
+    stage = _sitestd.audit(root)
+    assert stage["state"] == "incomplete" and stage["counts"]["checked"] == 0
+
+
+def test_buildignore_directory_is_incomplete(tmp_path):
+    root = site(tmp_path, buildignore=False)
+    (root / ".Rbuildignore").mkdir()
+    assert _sitestd.audit(root)["state"] == "incomplete"
+
+
+def test_symlinks_leaving_the_package_are_not_read(tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "extra.scss").write_text((ASSETS / "extra.scss").read_text(encoding="utf-8"), encoding="utf-8")
+    (outside / "p.yml").write_text("template:\n  bootswatch: litera\n", encoding="utf-8")
+    (tmp_path / "pkgroot").mkdir()
+    root = site(tmp_path / "pkgroot")
+    (root / "pkgdown" / "extra.scss").unlink()
+    (root / "pkgdown" / "extra.scss").symlink_to(outside / "extra.scss")
+    (root / "_pkgdown.yml").unlink()
+    (root / "_pkgdown.yml").symlink_to(outside / "p.yml")
+    stage = _sitestd.audit(root)
+    assert ("standard-stylesheet", "error") in checks(stage)
+    assert stage["state"] == "incomplete"
+    assert all("litera" not in r for r in stage["reasons"])
+
+
+def test_overlapping_markers_are_an_error(tmp_path):
+    t = (ASSETS / "extra.scss").read_text(encoding="utf-8")
+    scss = t.replace("*/\n/* >>> package-local */", "*/* >>> package-local */").replace("*/\n/* <<< package-local */", "*/* <<< package-local */")
+    assert scss != t
+    assert ("standard-stylesheet", "error") in checks(_sitestd.audit(site(tmp_path, scss=scss)))
+
+
+def test_bom_in_stylesheet_is_tolerated(tmp_path):
+    scss = "\ufeff" + (ASSETS / "extra.scss").read_text(encoding="utf-8")
+    assert _sitestd.audit(site(tmp_path, scss=scss))["findings"] == []
+
+
+@pytest.mark.parametrize("config, count", [
+    ("navbar:\n  structure:\n    right: [search, lightswitch]\n", 1),     # no template: key at all
+    ("navbar:\n  structure:\n    right: lightswitch\n", 1),               # scalar
+    ("navbar:\n  structure:\n    left: [lightswitch]\n", 1),              # left side
+    ("template:\n  bslib: litera\n", 1),                                  # non-mapping bslib
+    ("template:\n  params:\n    bootswatch: litera\n", 1),               # bypass via params
+])
+def test_template_walk_has_no_blind_spots(tmp_path, config, count):
+    stage = _sitestd.audit(site(tmp_path, config=config))
+    assert len([f for f in stage["findings"] if f["check"] == "standard-template"]) == count
+
+
+def test_empty_pkgdown_config_does_not_crash(tmp_path):
+    assert _sitestd.audit(site(tmp_path, config=""))["state"] in ("complete", "incomplete")
+
+
+def test_unreadable_candidate_does_not_crash(tmp_path, monkeypatch):
+    root = site(tmp_path)
+    real = Path.is_file
+
+    def boom(self):
+        if self.name == "_pkgdown.yml" and self.parent.name == "inst":
+            raise PermissionError("denied")
+        return real(self)
+
+    monkeypatch.setattr(Path, "is_file", boom)
+    assert _sitestd.audit(root)["state"] == "incomplete"
+
+
+@pytest.mark.parametrize("text, expect", [
+    ("site:\n  other:\n    profile: mediationverse\n", {"profile": None}),                      # nested, not a child
+    ("site:\n  notes: |\n    profile: mediationverse\n", {"profile": None}),                    # block-scalar body
+    ("site:\n  profile: mediationverse\n  other:\n    profile: x\n", {"profile": "mediationverse", "dup": False}),
+    ("\ufeffsite:\n  profile: mediationverse\n", {"profile": "mediationverse"}),                # BOM tolerated
+    ('site:\n  profile: ""\n', {"malformed": True}),
+    ("site:\n  profile: \"mediationverse'\n", {"malformed": True}),                           # mismatched quotes
+    ("site:\n  profile:mediationverse\n", {"malformed": True}),                                 # no space after colon
+    ("site:\n  profile : mediationverse\n", {"malformed": True}),                               # space before colon
+    ('"site":\n  profile: mediationverse\n', {"malformed": True}),
+    ("site:\n\tprofile: mediationverse\n", {"malformed": True}),                                # tab indent
+    ("site:\n  \"profile\": mediationverse\n", {"malformed": True}),
+    ("site:\n  profile: 'mediationverse'\n", {"profile": "mediationverse"}),
+])
+def test_read_site_profile_edge_cases(tmp_path, text, expect):
+    (tmp_path / ".rforge.yaml").write_text(text, encoding="utf-8")
+    got = discovery.read_site_profile(tmp_path)
+    for key, value in expect.items():
+        if key == "dup":
+            assert (not got["duplicates"]) == (not value)
+        else:
+            assert got[key] == value, (text, got)
+
+
+def test_standard_with_eco_is_rejected_by_audit_too(tmp_path):
+    with pytest.raises(ValueError):
+        docaudit.audit(pkg(tmp_path), eco=True, standard=True)
+
+
+def test_standard_in_a_multi_package_root_is_a_usage_error_not_a_traceback(tmp_path):
+    for name in ("a", "b"):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "DESCRIPTION").write_text(f"Package: {name}\nVersion: 1\n", encoding="utf-8")
+    (tmp_path / ".rforge.yaml").write_text("manifest:\n  packages:\n    - name: a\n    - name: b\n", encoding="utf-8")
+    with pytest.raises(SystemExit) as exc:
+        docaudit.main(["--path", str(tmp_path), "--standard"])
+    assert exc.value.code == 2
+
+
+def test_non_mapping_pkgdown_file_is_incomplete(tmp_path):
+    stage = _sitestd.audit(site(tmp_path, config="- a\n- b\n"))
+    assert stage["state"] == "incomplete" and "mapping" in stage["reasons"][0]

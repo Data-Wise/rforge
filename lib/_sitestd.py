@@ -41,6 +41,17 @@ def _stage(bundle):
             "bundle": bundle}
 
 
+def _inside(root, path):
+    """True unless `path` is a link that resolves outside `root` (a missing path counts as inside)."""
+    try:
+        Path(path).resolve().relative_to(Path(root).resolve())
+        return True
+    except ValueError:
+        return False
+    except OSError:
+        return True
+
+
 def _incomplete(stage, reason, missing=None):
     stage["state"] = "incomplete"
     stage["reasons"].append(reason)
@@ -54,16 +65,19 @@ def check_stylesheet(root, bundle, entry):
     findings = []
     path = Path(root) / STYLESHEET
     bad = lambda msg: findings.append(_finding(bundle, "standard-stylesheet", "error", STYLESHEET, msg))
+    if not _inside(root, path):
+        bad("resolves outside the package; replace the link with the file")
+        return findings
     try:
-        text = path.read_bytes().decode("utf-8").replace("\r\n", "\n")
+        text = path.read_bytes().decode("utf-8").lstrip("\ufeff").replace("\r\n", "\n")
     except FileNotFoundError:
         bad("missing: copy the bundled reference stylesheet to pkgdown/extra.scss")
         return findings
     except (OSError, UnicodeDecodeError) as exc:
         bad(f"unreadable: {type(exc).__name__}")
         return findings
-    markers = [f"/* >>> {bundle.rsplit(' ', 1)[0]} {bundle.rsplit(' ', 1)[1]} (do not edit) */",
-               f"/* <<< {bundle.rsplit(' ', 1)[0]} {bundle.rsplit(' ', 1)[1]} */",
+    markers = [f"/* >>> {bundle} (do not edit) */",
+               f"/* <<< {bundle} */",
                "/* >>> package-local */", "/* <<< package-local */"]
     positions = []
     for marker in markers:
@@ -75,6 +89,9 @@ def check_stylesheet(root, bundle, entry):
         return findings
     if positions != sorted(positions):
         bad("markers are out of order (core block first, then the package-local block)")
+        return findings
+    if any(positions[i] + len(markers[i]) > positions[i + 1] for i in range(3)):
+        bad("markers overlap; each marker must sit on its own")
         return findings
     core = text[positions[0]:positions[1] + len(markers[1])]
     if hashlib.sha256(core.encode("utf-8")).hexdigest() != entry["core_sha256"]:
@@ -89,58 +106,94 @@ def check_stylesheet(root, bundle, entry):
 def _walk_template(bundle, rel, data):
     findings = []
     add = lambda sev, msg: findings.append(_finding(bundle, "standard-template", sev, rel, msg))
+    if not isinstance(data, dict):
+        add("error", "the pkgdown configuration must be a mapping")
+        return findings
     template = data.get("template")
-    if template is None:
-        return findings
-    if not isinstance(template, dict):
+    if template is not None and not isinstance(template, dict):
         add("error", "`template:` must be a mapping")
-        return findings
-    for key, value in template.items():
+        template = None
+    for key, value in (template or {}).items():
         if key in _BANNED_TEMPLATE:
             add("error", f"template.{key}: {_BANNED_TEMPLATE[key]} is not allowed by the standard")
         elif key == "light-switch":
             add("warn", "template.light-switch: the standard lists it as not expected, but medfit, the reference site, ships it; confirm with the owner")
         elif key not in _TEMPLATE_KEYS:
             add("warn", f"template.{key}: not in the set the standard knows ({', '.join(sorted(_TEMPLATE_KEYS))})")
-        if key == "bslib" and isinstance(value, dict):
-            for sub, why in _BANNED_BSLIB.items():
-                if sub in value:
-                    add("error", f"template.bslib.{sub}: {why} is not allowed by the standard")
+        if key == "bslib":
+            if not isinstance(value, dict):
+                add("error", "template.bslib must be a mapping")
+            else:
+                for sub, why in _BANNED_BSLIB.items():
+                    if sub in value:
+                        add("error", f"template.bslib.{sub}: {why} is not allowed by the standard")
+        if key == "params" and isinstance(value, dict) and "bootswatch" in value:
+            add("error", "template.params.bootswatch: a Bootswatch theme is not allowed by the standard")
     navbar = data.get("navbar")
-    right = navbar.get("structure", {}).get("right") if isinstance(navbar, dict) and isinstance(navbar.get("structure"), dict) else None
-    if isinstance(right, list) and "lightswitch" in right:
-        add("warn", "navbar.structure.right lists `lightswitch`: the standard lists it as not expected, but medfit ships it; confirm with the owner")
+    structure = navbar.get("structure") if isinstance(navbar, dict) else None
+    for side in ("left", "right"):
+        entry = structure.get(side) if isinstance(structure, dict) else None
+        names = entry if isinstance(entry, list) else [entry]
+        if "lightswitch" in names:
+            add("warn", f"navbar.structure.{side} lists `lightswitch`: the standard lists it as not expected, but medfit ships it; confirm with the owner")
     return findings
 
 
 def check_template(root, bundle, stage):
     """Rule 2: allowed `template` keys in every pkgdown config that exists."""
     from ._docsite import yaml_data
-    found = [rel for rel in CONFIG_CANDIDATES if (Path(root) / rel).is_file()]
+    found = []
+    for rel in CONFIG_CANDIDATES:
+        try:
+            if (Path(root) / rel).is_file():
+                found.append(rel)
+        except OSError as exc:
+            _incomplete(stage, f"{rel}: {type(exc).__name__}")
     if not found:
         _incomplete(stage, "no pkgdown configuration found (looked for " + ", ".join(CONFIG_CANDIDATES) + ")")
         return []
     findings = []
     for rel in found:
+        if not _inside(root, Path(root) / rel):
+            _incomplete(stage, f"{rel}: resolves outside the package; not read")
+            continue
         try:
             data = yaml_data((Path(root) / rel).read_text(encoding="utf-8"))
-        except (OSError, UnicodeDecodeError, ValueError) as exc:
+        except ValueError as exc:  # yaml_data raises fixed messages that never quote file content
             _incomplete(stage, f"{rel}: {exc}", "PyYAML" if "unavailable" in str(exc) else None)
+            continue
+        except (OSError, UnicodeDecodeError) as exc:
+            _incomplete(stage, f"{rel}: {type(exc).__name__}")
             continue
         findings.extend(_walk_template(bundle, rel, data))
     return findings
 
 
-def check_buildignore(root, bundle):
-    """`_pkgdown.yml` and `pkgdown/` must stay out of the source tarball."""
+def check_buildignore(root, bundle, stage):
+    """`_pkgdown.yml` and `pkgdown/` must stay out of the source tarball.
+
+    `.Rbuildignore` lines are regexes matched against file paths, so each line is matched
+    against the real path instead of searched for a substring.
+    """
     path = Path(root) / ".Rbuildignore"
-    try:
-        lines = path.read_text(encoding="utf-8").splitlines()
-    except OSError:
-        lines = []
     findings = []
-    for label, pattern in (("_pkgdown.yml", r"_pkgdown"), ("pkgdown/", r"\^?pkgdown")):
-        if not any(re.search(pattern, line) for line in lines if not line.lstrip().startswith("#")):
+    try:
+        if not _inside(root, path):
+            _incomplete(stage, ".Rbuildignore: resolves outside the package; not read")
+            return findings
+        lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+    except (OSError, UnicodeDecodeError) as exc:
+        _incomplete(stage, f".Rbuildignore: {type(exc).__name__}")
+        return findings
+    patterns = []
+    for line in lines:
+        if line.strip() and not line.lstrip().startswith("#"):
+            try:
+                patterns.append(re.compile(line, re.IGNORECASE))
+            except re.error:
+                continue  # R skips an invalid pattern with a warning; so does this check
+    for label, targets in (("_pkgdown.yml", ("_pkgdown.yml",)), ("pkgdown/", ("pkgdown", "pkgdown/extra.scss"))):
+        if not any(p.search(t) for p in patterns for t in targets):
             findings.append(_finding(bundle, "standard-buildignore", "warn", ".Rbuildignore",
                                      f"no entry ignores {label}; add one so the site sources stay out of the tarball"))
     return findings
@@ -166,7 +219,7 @@ def audit(root, **_ignored):
     except ImportError:
         _incomplete(stage, "PyYAML is required for --standard and is not installed", "PyYAML")
         return stage
-    findings = check_stylesheet(root, bundle, entry) + check_template(root, bundle, stage) + check_buildignore(root, bundle)
+    findings = check_stylesheet(root, bundle, entry) + check_template(root, bundle, stage) + check_buildignore(root, bundle, stage)
     stage["findings"] = findings
-    stage["counts"] = {"checked": 3, "findings": len(findings)}
+    stage["counts"] = {"checked": 3 if stage["state"] == "complete" else 0, "findings": len(findings)}
     return stage

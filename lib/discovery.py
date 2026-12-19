@@ -419,15 +419,23 @@ def read_site_profile(root: str | os.PathLike) -> dict:
         return out
 
     in_site = False
+    child_indent = None  # indent of the first key under `site:`; deeper lines are nested content
     sections = 0
     seen: set[str] = set()
-    for raw in text.splitlines():
+    for raw in text.lstrip("\ufeff").splitlines():
         if not raw.strip() or raw.lstrip().startswith("#"):
+            continue
+        if raw[0] == "\t" or raw.lstrip(" ")[:1] == "\t":
+            if in_site:
+                out["malformed"] = True  # tab indentation is not valid YAML
             continue
         indent = len(raw) - len(raw.lstrip())
         stripped = raw.strip()
         if indent == 0:
             in_site = stripped.startswith("site:")
+            child_indent = None
+            if stripped[:1] in "\"'" and stripped[1:].startswith("site"):
+                out["malformed"] = True  # quoted `site` key: not read, so not trusted
             if in_site:
                 sections += 1
                 if sections == 2:
@@ -438,8 +446,15 @@ def read_site_profile(root: str | os.PathLike) -> dict:
             continue
         if not in_site:
             continue
+        if child_indent is None:
+            child_indent = indent
+        if indent != child_indent:
+            continue  # nested mapping or block-scalar body, not a direct child of `site:`
         key, sep, value = stripped.partition(":")
-        if not sep or key not in _PROFILE_KEYS:
+        if not sep or key.rstrip().strip("\"'") not in _PROFILE_KEYS:
+            continue
+        if key != key.rstrip() or key[:1] in "\"'" or (value and value[0] != " "):
+            out["malformed"] = True  # quoted key, space before the colon, or no space after it
             continue
         name = f"site.{key}"
         if name in seen:
@@ -451,7 +466,15 @@ def read_site_profile(root: str | os.PathLike) -> dict:
         if not value or value[0] in "|>{[":
             out["malformed"] = True
             continue
-        out[key] = value.strip("\"'")
+        if value[0] in "\"'":
+            if len(value) < 2 or value[-1] != value[0]:
+                out["malformed"] = True
+                continue
+            value = value[1:-1]
+            if not value:
+                out["malformed"] = True
+                continue
+        out[key] = value
     return out
 
 

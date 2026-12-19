@@ -1107,7 +1107,7 @@ def audit(path: str | Path = ".", *, eco: bool = False, package_only: bool = Fal
         return {**env, "scope": scope.to_dict()}
     if ref is not None and site is None:
         raise ValueError("--ref requires --site")
-    if standard and len(scope.packages) != 1:
+    if standard and (eco or len(scope.packages) != 1):
         raise ValueError("--standard requires exactly one resolved package (not --eco)")
     if site is not None and len(scope.packages) != 1:
         raise ValueError("--site requires exactly one resolved package")
@@ -1212,8 +1212,8 @@ def main(argv: Optional[list] = None) -> int:
         ap.error("--examples-budget-seconds requires --run-examples and a positive integer")
     if args.site is not None and len(resolve_scope(args.path, args.eco, package_only=args.package_only).packages) != 1:
         ap.error("--site requires exactly one resolved package")
-    if args.standard and args.eco:
-        ap.error("--standard cannot be combined with --eco")
+    if args.standard and (args.eco or len(resolve_scope(args.path, args.eco, package_only=args.package_only).packages) != 1):
+        ap.error("--standard requires exactly one resolved package and cannot be combined with --eco")
     report = audit(args.path, eco=args.eco, package_only=args.package_only,
                    detailed=args.detailed, since=args.since,
                    max_paragraph_words=args.max_paragraph_words, max_section_words=args.max_section_words,
