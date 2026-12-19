@@ -61,11 +61,12 @@ def test_other_late_blockers_still_warn_and_exit_zero(pkg, monkeypatch):
     def fake(kind, path, **kw):
         base = {"kind": kind, "status": "ok", "engine_missing": [], "messages": []}
         if kind == "check":
-            base["status"] = "error"
-            base["check"] = {"errors": ["x"], "warnings": [], "notes": [], "notes_classified": []}
+            base["check"] = {"errors": [], "warnings": [], "notes": ["N"],
+                             "notes_classified": [{"kind": "real", "text": "a NOTE", "reason": ""}]}
         if kind == "revdep":
             base["revdep"] = {"broken": [], "new_problems": []}
         return base
     monkeypatch.setattr(rcmd, "run", fake)
     code, env = _cli(pkg)
-    assert env["status"] != "ready" and "revdep" not in str(env["blockers"])
+    assert code == 0 and env["status"] == "warn"
+    assert any("real NOTE" in b for b in env["blockers"]) and "reverse" not in str(env["blockers"])
