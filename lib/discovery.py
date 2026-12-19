@@ -393,6 +393,68 @@ def _read_site_allowlist(root: str | os.PathLike) -> tuple[list[str], bool]:
     return _read_allowlist(root, "site")
 
 
+_PROFILE_KEYS = ("profile", "layout")
+
+
+def read_site_profile(root: str | os.PathLike) -> dict:
+    """Read `site.profile` and `site.layout` from `<root>/.rforge.yaml` (#262).
+
+    Block mappings only::
+
+        site:
+          profile: mediationverse
+          layout: B
+
+    Returns ``{"profile", "layout", "duplicates", "malformed"}``. A missing file
+    or key gives ``None`` values. ``duplicates`` lists repeated keys (``site`` or
+    ``site.<key>``), which a plain parse would silently collapse. ``malformed``
+    is true for flow style (`site: {..}`), a block scalar (`|`, `>`) or an empty
+    value on a profile key. Stdlib-only; never raises. `site.allowlist` is read
+    by `_read_allowlist` and is not touched here.
+    """
+    out: dict = {"profile": None, "layout": None, "duplicates": [], "malformed": False}
+    try:
+        text = (Path(root) / ".rforge.yaml").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return out
+
+    in_site = False
+    sections = 0
+    seen: set[str] = set()
+    for raw in text.splitlines():
+        if not raw.strip() or raw.lstrip().startswith("#"):
+            continue
+        indent = len(raw) - len(raw.lstrip())
+        stripped = raw.strip()
+        if indent == 0:
+            in_site = stripped.startswith("site:")
+            if in_site:
+                sections += 1
+                if sections == 2:
+                    out["duplicates"].append("site")
+                if stripped[len("site:"):].strip().split("#")[0].strip():
+                    out["malformed"] = True  # flow style or inline scalar
+                    in_site = False
+            continue
+        if not in_site:
+            continue
+        key, sep, value = stripped.partition(":")
+        if not sep or key not in _PROFILE_KEYS:
+            continue
+        name = f"site.{key}"
+        if name in seen:
+            if name not in out["duplicates"]:
+                out["duplicates"].append(name)
+            continue
+        seen.add(name)
+        value = _strip_inline_comment(value.strip())
+        if not value or value[0] in "|>{[":
+            out["malformed"] = True
+            continue
+        out[key] = value.strip("\"'")
+    return out
+
+
 def _enrich_packages(packages: list[Package], manifest: Manifest) -> Drift:
     """Attach manifest metadata to matching packages (by name, case-insensitive)
     and compute the drift between the manifest and what's on disk.
