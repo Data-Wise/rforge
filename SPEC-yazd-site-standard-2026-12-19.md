@@ -190,7 +190,7 @@ Unsettled: row order and wording inside each row, the DOI test (settled by D29).
 ## Open questions (for the grill)
 
 - Q1. (Resolved by D25.)
-- Q2. When the Design Guide and the shipped tokens disagree (E4), which is authoritative?
+- Q2. (Resolved by D1.)
 - Q3. (Resolved by D24.)
 - Q4. (Resolved by D26.)
 - Q5. (Resolved by E9: verified through the GitHub API. Four sites carry Yazd on `dev` only; `missingmed` has none.)
