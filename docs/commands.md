@@ -1521,6 +1521,7 @@ Reverse-dependency check against CRAN downstream packages via `revdepcheck`.
 - Reports broken downstream packages and incomplete checks separately. `revdep.new_problems` is currently always empty because the engine does not measure new problems yet (#242), so a result is never `🟡 new problems` today
 - `revdepcheck` is optional — if missing, reports 🟡 with install hint
 - Note: can be slow (builds downstream packages)
+- **Exit code:** 1 when a downstream package is broken or the check errors, otherwise 0. Inside `/rforge:r:cran-prep` the same failure makes the verdict `blocked` (exit 1).
 
 **Related commands:** `/rforge:r:cran-prep` (runs revdep as part of the submission gate), `/rforge:deps` / `/rforge:impact` (internal ecosystem deps, not CRAN downstream)
 
@@ -1664,7 +1665,7 @@ Per-package CRAN-readiness gate — runs the full pre-submission sequence and ge
 | `--tag TAG` | optional | Prepare from a local tag, or verify the recorded commit with `--check`. Incompatible with dispatch. |
 | `--check` | optional | Read-only audit of existing comments: freshness, source commit, day counts, read dates and declared platform gaps. CRAN statements are listed for manual comparison. |
 | `--check-log FILE` | optional | Include a retained check log in the `--check` freshness comparison. |
-| `--no-revdep` | optional | Record the reverse-dependency check as not run in `cran-comments.md` (default: false) |
+| `--no-revdep` | optional | Skip the reverse-dependency check and record it as not run in `cran-comments.md` (default: false) |
 | `--no-cran-tests` | optional | Skip the advisory CRAN-mode test report, which runs the package tests once more (default: false) |
 | `--submission-holds` | optional | Add the opt-in network check of CRAN's submission holds: incoming queue, settle time, spacing, version increase (default: false) |
 
@@ -1702,6 +1703,8 @@ Per-package CRAN-readiness gate — runs the full pre-submission sequence and ge
 - **Submission holds** (advisory, opt-in, network): `--submission-holds` adds a `submission-holds` row that reads CRAN's public queue, package and archive pages and warns on a queued tarball, a package published under 48 hours (`settling`) or 30 days (`too_soon`) ago, or a version not above CRAN's. The 1-2 month spacing is CRAN's guidance, not a block. It never blocks `ready`; an unreadable page is `incomplete`.
 - Preparation generates `cran-comments.md` when it reaches the reporting step. A tagged run preserves existing comments and returns a separate draft path. See [release evidence](guides/cran-submission.md#release-evidence).
 - Returns a stage-by-stage status table; lists blockers that must be fixed before submission
+- **Verdict and exit code:** `ready` and `warn` exit 0; `blocked` exits 1. A failed or incomplete reverse-dependency check makes the verdict `blocked`; a `--no-revdep` skip does not block.
+- **`--check` exit codes:** 0 clean, 1 findings, 2 incomplete. Declare read dates and platforms that were not run in one fenced `rforge-cran` block in `cran-comments.md`; see [release evidence](guides/cran-submission.md#release-evidence).
 - Composes with `/rforge:release` (this = single-package gate; release = cross-package submission ordering)
 
 !!! warning "Behavior change in v2.3.0"
@@ -1857,7 +1860,7 @@ the package source to a public service, so it never runs without your yes.
 !!! tip "TL;DR"
     Scaffold tests, dependencies, vignettes, datasets and citations in an existing package. Dry-run by default; nothing is written until you pass `--write`.
 
-Scaffolding commands for **existing** packages. All three are **dry-run by default** — they print the plan and write nothing; pass `--write` to apply and `--force` to overwrite. They never invent expected values or docs prose; generated bodies are left as `# TODO` for you to fill.
+Scaffolding commands for **existing** packages. All five are **dry-run by default** — they print the plan and write nothing; pass `--write` to apply and `--force` to overwrite. They never invent expected values or docs prose; generated bodies are left as `# TODO` for you to fill.
 
 ### /rforge:r:use-test
 

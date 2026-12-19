@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Docs: the CRAN submission guide, `docs/commands.md`, troubleshooting, the release-prep tutorial and `docs/lib-modules.md` now describe the `blocked` revdep verdict and exit codes, the `rforge-cran` block, the policy-watch command and the internal CRAN modules; fixes the "All three" scaffolding count and a stale `rcmd.py` version in `README.md`.
+
 - `/rforge:r:cran-prep` returns `blocked` and exits 1 when the reverse-dependency check fails or is incomplete (behavior change; it was `warn` and exit 0). A `--no-revdep` skip stays `ready` when nothing else blocks, and the other late blockers (`real NOTE(s)`, `tarball-check`) keep `warn` (#243).
 - `/rforge:r:cran-prep --check` reads platforms and dates from one fenced `rforge-cran` block in `cran-comments.md` (`read:` and `not-run:` keys) and no longer parses prose (behavior change). The rules `undated`, `ambiguous-date` and `manual-claim` and the `manual_claims` field are gone; new findings are `malformed-block` (also an unclosed fence or a misspelled `rforge-cran` header), `unfilled-block`, `no-check-log`, `legacy-not-run` (prose `Not run`, a warning), `unknown-platform` (exact flavor names), `no-declaration` (a warning: no block was read), `not-on-cran` and a single `manual-review` note. `not_run` is `null` (was `[]`) when no block was read or CRAN could not be read. The draft that preparation writes ends with a block whose `TODO` values keep the audit incomplete until filled in. A package that is not on CRAN yet no longer skips the flavors page (#252, #255, #256).
 
