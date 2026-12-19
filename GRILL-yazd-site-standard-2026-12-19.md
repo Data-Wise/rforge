@@ -77,11 +77,25 @@ Report-only. Sync never writes `_pkgdown.yml`. Supersedes the sidebar clause of 
 ### D23. Rollout branch and gate, Q14 (answered 2026-12-19)
 Patches target each repo's `dev`. Previews any time; applying waits for the owner's approval of adoption (spec Q3).
 
+### D24. Adoption, Q3 (answered 2026-12-19)
+Approved: the Inside treatment with the shipped tokens (D1). Original and External Nastaliq stay proposals. The owner amends the Design Guide's "No adoption approved" line with a date. Unblocks D20 and D23.
+
+### D25. rforge's own site, Q1 (answered 2026-12-19)
+Stays on Material with its ADHD design system. The standard governs pkgdown sites only.
+
+### D26. Home of the written standard, Q4 and Q7 (answered 2026-12-19)
+`mediation-planning/standards/site/`. No write from this session; the draft stays in rforge until the owner pushes `codex/yazd-branding` and places the text, or grants a per-instance permission.
+
+### D27. Accessibility, Q6 (answered 2026-12-19)
+WCAG 2.2 AA contrast computed statically by rforge (4.5:1 body, 3:1 large text and UI). Rendered-site gates stay package-side and are reported as evidence.
+
+### D28. Versioning, Q8 (answered 2026-12-19)
+Independent bundle version, `yazd-standard vN`, bumped only on a reference change.
+
+### D29. Paper DOI test (answered 2026-12-19)
+Denylist `10.5281/zenodo.*`, `10.32614/CRAN.package.*`, `10.6084/m9.figshare.*`, plus a `journal`, `eprint` or `arxiv` field.
+
 ## Open Questions
-- Q3 (spec): is the Yazd Series approved for adoption? The Design Guide says "No adoption approved".
-- Q1 (spec): does rforge's own MkDocs site adopt Yazd?
-- Q4/Q7 (spec): where the written standard lives, and permission to write to mediation-planning or push `codex/yazd-branding`.
-- Q6/Q8 (spec): accessibility thresholds and versioning of the bundle.
-- Review (2026-12-19): Q9 to Q14 answered (D18 to D23).
-- Badges: still open are badge ordering and wording, and the DOI-prefix exclusion list for Paper. Settled: D4 to D23.
-- Not asked: which repo owns the reference stylesheet refresh after D3, and a license/provenance check of artwork and fonts before bundling (#262 agy note).
+- Badges: row order and wording inside each row (plan: copy what `lib/badges.py` emits and record it as a decision, no question).
+- Review #16: split the badge decisions D4 to D29 into their own spec (awaits the owner).
+- Not asked: the owner's dated amendment to the Design Guide (D24), and pushing `codex/yazd-branding` (D26).

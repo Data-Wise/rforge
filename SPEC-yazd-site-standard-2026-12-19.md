@@ -116,6 +116,12 @@ Naming: `--yz-*` custom properties and `$yz-*` SCSS variables, as medfit uses to
 - D20 (Q11) rforge bundles the stylesheet, marks and favicon recipe, never font files (Inter and Fira Code are referenced by name with fallbacks). The marks are bundled only after the artwork is on a pushed ref with a stated license; provenance records that ref.
 - D21 (Q12) After D3, rforge's bundled stylesheet is the single source of truth; medfit's file is the starting snapshot. A change is one rforge PR with a bundle version bump, and packages adopt it through previewed patches.
 - D22 (Q13) The `_pkgdown.yml` sidebar is report-only: the `sidebar` finding prints the lines to paste and sync never writes that file. This supersedes the sidebar clause of D6.
+- D24 (Q3) The Yazd Series is approved for adoption in one part: the Inside treatment with the shipped tokens (D1). Original and External Nastaliq stay proposals. The Design Guide's "No adoption approved" line needs a dated amendment by the owner. D20 and D23 are unblocked for the marks and tokens.
+- D25 (Q1) rforge's own MkDocs site stays on Material with its ADHD design system; the standard governs pkgdown sites only.
+- D26 (Q4, Q7) The written standard's permanent home is `mediation-planning/standards/site/`. This session writes nothing there; the draft stays in rforge until the owner pushes `codex/yazd-branding` and places the text, or grants a per-instance permission.
+- D27 (Q6) rforge fails a token pair below WCAG 2.2 AA contrast (4.5:1 body, 3:1 large text and UI), computed statically from the token table with no browser. Rendered-site gates (Lighthouse, widths, links) stay package-side, run locally and reported as evidence.
+- D28 (Q8) The standard has its own bundle version (`yazd-standard vN`), bumped only on a reference change and shown in every finding. rforge records which bundle version each release ships.
+- D29 (Paper DOI) Row 4 counts a DOI only if it is not a package DOI (denylist `10.5281/zenodo.*`, `10.32614/CRAN.package.*`, `10.6084/m9.figshare.*`) and its entry has a `journal`, `eprint` or `arxiv` field.
 - D23 (Q14) Rollout patches target each repo's `dev`, never `main`. Previews may be generated at any time; applying waits for the owner's approval of adoption (Q3).
 - D13 (revised) The 13-badge README standard covers R packages other than the hub. The hub (`mediationverse`) has a DESCRIPTION but `lib/badges.py:760` treats it as the dashboard host, so it is exempt from README badge rows and keeps its dashboard tables. Its pkgdown stylesheet is still in scope. `mediation-planning` is exempt. The lagging READMEs to converge are medfit, probmed and missingmed.
 - D14 R-CMD-check applies when a workflow step runs `check-r-package`, `rcmdcheck` or `R CMD check` on a production-branch push; the workflow name is a fallback only.
@@ -132,7 +138,7 @@ Applies to R packages other than the hub (D13). The hub keeps its dashboard; `me
 | 1 | Install and cite | CRAN version | manifest says published, or `--live` | yes, with `--live` or a manifest "published" entry |
 | 2 | Install and cite | r-universe version | manifest says registered, or `--live` | yes, same condition |
 | 3 | Install and cite | GitHub release | a local `vX.Y.Z` tag whose version is in DESCRIPTION or NEWS (D10) | yes |
-| 4 | Install and cite | Paper | a journal or preprint DOI in `inst/CITATION`, package DOIs excluded (D11) | no |
+| 4 | Install and cite | Paper | a non-package DOI with a `journal`, `eprint` or `arxiv` field in `inst/CITATION` (D11, D29) | no |
 | 5 | Install and cite | License | DESCRIPTION has a `License`; static badge, no `LICENSE` file needed (D19) | yes |
 | 6 | Install and cite | Downloads | row 1 holds | yes |
 | 7 | Health | Lifecycle | every package (D12) | no |
@@ -143,7 +149,7 @@ Applies to R packages other than the hub (D13). The hub keeps its dashboard; `me
 | 12 | Health | Website | `_pkgdown.yml` sets `url:`; a DESCRIPTION `URL` alone never counts (D15) | yes |
 | 13 | Health | Commits since release | row 3 holds | yes |
 
-Unsettled: row order and wording inside each row, the DOI-prefix exclusion list (the review notes `10.32614/` also covers The R Journal and `10.5281/zenodo.*` also covers preprints, so a prefix list alone is not enough; D11 needs a field test such as `journal`, `eprint` or `arxiv`).
+Unsettled: row order and wording inside each row, the DOI test (settled by D29).
 
 ### Implementation constraints from the review (verified or inferred; each becomes a test with a planted defect)
 
@@ -183,14 +189,14 @@ Unsettled: row order and wording inside each row, the DOI-prefix exclusion list 
 
 ## Open questions (for the grill)
 
-- Q1. Does rforge's own docs site adopt Yazd, or stay Material?
+- Q1. (Resolved by D25.)
 - Q2. When the Design Guide and the shipped tokens disagree (E4), which is authoritative?
-- Q3. Is the Yazd Series approved for adoption at all (E1 says no), and who approves?
-- Q4. Where does the written standard live and who may write there (E7, E8)?
+- Q3. (Resolved by D24.)
+- Q4. (Resolved by D26.)
 - Q5. (Resolved by E9: verified through the GitHub API. Four sites carry Yazd on `dev` only; `missingmed` has none.)
-- Q6. Accessibility thresholds and who runs the rendered-site gates.
-- Q7. May this session write to mediation-planning, and may `codex/yazd-branding` be pushed or PR'd?
-- Q8. Is the standard versioned independently of rforge releases (bundle version vs rforge version)?
+- Q6. (Resolved by D27.)
+- Q7. (Resolved by D26.)
+- Q8. (Resolved by D28.)
 - Q9. (Resolved by D18.)
 - Q10. (Resolved by D19.)
 - Q11. (Resolved by D20.)
