@@ -295,11 +295,15 @@ _DAY = re.compile(r"\bdays? since (?:the )?last (?:update|submission|release)\s*
 _FENCE = re.compile(r"^( {0,3})(`{3,}|~{3,})(.*)$")
 _LEGACY = re.compile(r"^(?:#+\s*)?(?:platforms? )?not run\b\s*(?::|$)", re.I)
 _KEYS = {"read", "not-run"}
+_FLAVOR_NAME = re.compile(r"r-[a-z0-9]+(?:-[a-z0-9_]+)+")
 _TODO = "TODO"
 BLOCK_TEMPLATE = ("```rforge-cran\n"
                   f"read: {_TODO}\n"
                   f"not-run: {_TODO}\n"
                   "```\n")
+
+
+_VARIANT = re.compile(r"[`~]{3,}[^`]*rforge-cran", re.I)
 
 
 def _scan(text):
@@ -308,33 +312,43 @@ def _scan(text):
     Returns (prose, blocks, problems): prose is [(line number, text)] outside every fence;
     blocks is [(line number, [(line number, body line)])]; problems is [(line number, message)].
     Content of any other fence is skipped. A block must open at column 0 with the info string
-    exactly `rforge-cran`.
+    exactly `rforge-cran`; any other spelling of that header, and any fence left open at the end
+    of the file, is a problem, so nothing can hide a block silently.
     """
     prose, blocks, problems = [], [], []
     fence = None
-    for n, raw in enumerate(text.splitlines(), 1):
+    for n, raw in enumerate(text.lstrip("\ufeff").splitlines(), 1):
         if fence is None:
             m = _FENCE.match(raw)
+            if m and m[2][0] == "`" and "`" in m[3]:
+                m = None  # inline code, not a fence (CommonMark 4.5)
             if not m:
+                if _VARIANT.search(raw):
+                    problems.append((n, "Write the rforge-cran fence at column 0 as exactly "
+                                        "```rforge-cran."))
                 prose.append((n, raw))
                 continue
             indent, marks, info = m.groups()
             info = info.strip()
-            is_block = info.split(" ")[0] == "rforge-cran" if info else False
-            if is_block and (indent or info != "rforge-cran"):
-                problems.append((n, "The rforge-cran fence must start at column 0 with no extra text."))
-                is_block = False
-            fence = {"char": marks[0], "len": len(marks), "line": n, "body": [] if is_block else None}
+            exact = not indent and info == "rforge-cran"
+            if not exact and re.match(r"\W*rforge-cran", info, re.I):
+                problems.append((n, "Write the rforge-cran fence at column 0 as exactly "
+                                    "```rforge-cran."))
+            fence = {"char": marks[0], "len": len(marks), "line": n, "body": [] if exact else None}
             continue
-        closing = re.fullmatch(r" {0,3}([`~]{3,})\s*", raw)
+        closing = re.fullmatch(r" {0,3}(`{3,}|~{3,})\s*", raw)
         if closing and closing[1][0] == fence["char"] and len(closing[1]) >= fence["len"]:
             if fence["body"] is not None:
                 blocks.append((fence["line"], fence["body"]))
             fence = None
         elif fence["body"] is not None:
             fence["body"].append((n, raw))
-    if fence is not None and fence["body"] is not None:
-        problems.append((fence["line"], "The rforge-cran block is not closed."))
+        elif _VARIANT.search(raw):
+            problems.append((n, "An rforge-cran header sits inside another code fence; close "
+                                "that fence first."))
+    if fence is not None:
+        what = "rforge-cran block" if fence["body"] is not None else "code fence"
+        problems.append((fence["line"], f"The {what} is not closed."))
     return prose, blocks, problems
 
 
@@ -348,7 +362,7 @@ def _parse_block(body):
         key, value = key.strip(), value.strip()
         if not sep or key not in _KEYS or not value:
             problems.append((n, f"Expected 'read: YYYY-MM-DD' or 'not-run: <flavor>', got: {raw.strip()[:60]}"))
-        elif value == _TODO:
+        elif value.upper() == _TODO:
             unfilled = True
         elif key == "read":
             if "read" in seen:
@@ -399,6 +413,9 @@ def audit(root, package, *, live=False, logs=(), source=None):
         floor = datetime.fromtimestamp(latest.stat().st_mtime, timezone.utc).date()
         if path.stat().st_mtime_ns < latest.stat().st_mtime_ns:
             add("older-than-check", f"Comments predate {latest}.")
+    else:
+        add("no-check-log", "No 00check.log found, so the read date cannot be compared with a check run.",
+            level="note")
     if source and re.findall(r"^Source commit: (.+)$", text, re.M) != [source["commit"]]:
         add("source-mismatch", "Comments lack the selected release commit.")
     flavors = {}
@@ -441,10 +458,10 @@ def audit(root, package, *, live=False, logs=(), source=None):
             add("stale-date", "The read date predates the newest check log or is in the future.", line)
         if not (bad or unfilled or problems):
             names = [v for _n, v in not_run]
+            for n, v in not_run:
+                if (v not in flavors) if flavors else not _FLAVOR_NAME.fullmatch(v):
+                    add("unknown-platform", f"No current CRAN flavor is named {v}.", n)
             if live and flavors:
-                for n, v in not_run:
-                    if v not in flavors:
-                        add("unknown-platform", f"No current CRAN flavor is named {v}.", n)
                 result["not_run"] = sorted({v for v in names if v in flavors})
     else:
         add("no-declaration", "No rforge-cran block; skipped platforms are undeclared.", level="note")

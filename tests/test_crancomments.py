@@ -163,6 +163,62 @@ def test_render_then_audit_roundtrip_is_incomplete_not_ok(pkg, capsys):
     assert code == 2 and env["status"] == "incomplete" and "unfilled-block" in rules(env)
 
 
+@pytest.mark.parametrize("head", [
+    "```\n",                       # unclosed backtick fence swallows the block
+    "~~~\n",
+    "````\n",
+])
+def test_unclosed_other_fence_cannot_hide_the_block(pkg, capsys, head):
+    code, env = audit(pkg, capsys, head + "```rforge-cran\nread: TODO\nnot-run: TODO\n```\n")
+    assert code == 2 and "malformed-block" in rules(env)
+
+
+@pytest.mark.parametrize("opener", [
+    "```rforge-cran``` inline",
+    "```0 errors | 0 warnings``` here",
+])
+def test_inline_triple_backticks_do_not_open_a_fence(pkg, capsys, opener):
+    code, env = audit(pkg, capsys, opener + "\n```rforge-cran\nread: TODO\n```\n")
+    assert code == 2 and "unfilled-block" in rules(env)
+
+
+def test_mixed_fence_characters_do_not_close_the_block(pkg, capsys):
+    code, env = audit(pkg, capsys, "```rforge-cran\nread: 2026-12-03\n`~~\nnot-run: TODO\n```\n")
+    assert code == 2 and "malformed-block" in rules(env)
+
+
+@pytest.mark.parametrize("header", [
+    "```RFORGE-CRAN", "```{rforge-cran}", "```rforge-cran:", "```rforge-cran\textra",
+    "    ```rforge-cran", "> ```rforge-cran", "\t```rforge-cran",
+])
+def test_variant_block_headers_are_malformed_not_ignored(pkg, capsys, header):
+    code, env = audit(pkg, capsys, header + "\nread: 2026-12-03\n```\n")
+    assert code == 2 and "malformed-block" in rules(env)
+
+
+def test_leading_byte_order_mark_does_not_hide_the_block(pkg, capsys):
+    code, env = audit(pkg, capsys, "\ufeff" + block())
+    assert code == 0 and env["not_run"] == ["r-release-macos-x86_64"]
+
+
+def test_lowercase_todo_is_unfilled(pkg, capsys):
+    code, env = audit(pkg, capsys, "```rforge-cran\nread: todo\nnot-run: Todo\n```\n")
+    assert code == 2 and "unfilled-block" in rules(env)
+
+
+def test_badly_formed_flavor_name_warns_even_offline(pkg, capsys, monkeypatch):
+    from lib import _crancomments as cc
+    path = pkg / "cran-comments.md"
+    path.write_text(block(not_run=("macOS Ventura",)))
+    env = cc.audit(pkg, "medfit", live=False)
+    assert env["status"] == "warn" and "unknown-platform" in rules(env)
+
+
+def test_missing_check_log_is_noted_not_silent(pkg, capsys):
+    code, env = audit(pkg, capsys, block(read="2000-01-01"))
+    assert code == 0 and "no-check-log" in rules(env)
+
+
 def git(root, *args):
     return subprocess.check_output(["git", "-C", str(root), "-c", "user.name=Fixture",
                                     "-c", "user.email=test@example.invalid", *args], text=True).strip()

@@ -332,7 +332,12 @@ duplicate `read`, a second block, an unclosed fence or a bad date gives a
 `malformed-block` finding and an incomplete result (exit 2). A `TODO` value,
 which `r:cran-prep` writes into a new draft, gives `unfilled-block` (incomplete)
 until you replace it. A flavor name that CRAN does not list gives
-`unknown-platform`. Other fenced code, such as a pasted check log, is ignored.
+`unknown-platform` (offline, a name that is not shaped like a flavor). Other fenced
+code, such as a pasted check log, is ignored. A code fence left open, an
+`rforge-cran` header spelled any other way (indented, in another case, with extra text,
+inside a quote or inside another fence) is `malformed-block` too, so a block can never be
+skipped silently. Without a `00check.log` the audit adds a `no-check-log` note, because the
+read date cannot be compared with a check run.
 
 The audit also flags feasibility day counts outside fences, a `read` date before
 the newest check log or in the future (`stale-date`), a file older than the newest
