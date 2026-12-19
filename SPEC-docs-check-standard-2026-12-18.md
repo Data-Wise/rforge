@@ -3,6 +3,18 @@
 Status: draft for owner review (2026-12-18). No code yet. Issue: #262.
 Reviews folded in: Fable and agy `gemini-4-neon-xhigh`, both read-only, 2026-12-18.
 
+## Goals
+
+Goal: `/rforge:docs:check --standard` tells a mediationverse package owner, offline and without false-clean results, whether a site matches the standard.
+
+Done when (each is checkable):
+1. PR 1: every phase-1 rule has a planted-defect test that fails without the rule, and a conforming fixture that passes.
+2. Missing PyYAML, unparseable YAML, SVG, PNG or webmanifest, or an unsupported repo layout reports INCOMPLETE, never clean.
+3. `--standard` never changes `harness:review` status or exit code before PR 4, and the command count stays 50.
+4. PR 3: sync is a separate surface, previews per-file sha256, writes only for a matching digest, and ends with an empty second diff.
+
+Non-goals: pixel-level theme checks, editing `_pkgdown.yml` in place, and any package outside the opted-in profile.
+
 ## Decisions already made by the owner
 
 - Marks and stylesheet ship bundled in rforge under rforge's license (note: agy suggests a one-time provenance check of the vendored CSS and icons; do it before bundling).

@@ -4,6 +4,18 @@ Status: draft for owner review (2026-12-18). No code yet.
 Issues: #257, #258 (PR A); #252, #255, #256 (PR B); #254 (PR C). Related: #243 (separate, revdep exit code).
 Reviews folded in: Fable read-only review and agy `gemini-4-neon-xhigh` read-only review, both 2026-12-18. Findings marked (agy) were spot-checked only where noted.
 
+## Goals
+
+Goal: `r:cran-prep --tag` and `--check` never report a clean result for a source tree or a `cran-comments.md` that they did not actually verify.
+
+Done when (each is checkable):
+1. PR A: the exported tag tree equals the committed bytes (a test with `export-ignore` and `export-subst` proves it), and every `.git` alias and case collision is refused.
+2. PR B: no prose is parsed for platforms or dates; only the `rforge-cran` block is. No block gives `not_run: null`, never `[]`. The `render_cran_comments` then `audit` round trip is `incomplete`, never `ok`.
+3. PR C: the tagged draft path stays inside `~/.rforge/cran-prep/`, a rerun overwrites it, and an existing `cran-comments.md` is never overwritten.
+4. Each PR: the full suite passes in its own worktree with counts quoted, a planted-defect test failed before the fix, and the Codex review of the exact head returns approve.
+
+Non-goals: the revdep exit code (#243), a live CRAN end-to-end run, and parsing free-form prose.
+
 ## Decisions already made by the owner
 
 - Replace the prose parser for `Not run:` and read dates with ONE strict, visible fenced block. No second parser beside it.
