@@ -303,7 +303,9 @@ BLOCK_TEMPLATE = ("```rforge-cran\n"
                   "```\n")
 
 
-_VARIANT = re.compile(r"[`~]{3,}[^`]*rforge-cran", re.I)
+def _mentions(raw):
+    """True for a fence-like line that names rforge-cran in any spelling, case or separator."""
+    return bool(re.search(r"[`~]{3,}", raw)) and "rforgecran" in re.sub(r"[^a-z]", "", raw.lower())
 
 
 def _scan(text):
@@ -323,7 +325,7 @@ def _scan(text):
             if m and m[2][0] == "`" and "`" in m[3]:
                 m = None  # inline code, not a fence (CommonMark 4.5)
             if not m:
-                if _VARIANT.search(raw):
+                if _mentions(raw):
                     problems.append((n, "Write the rforge-cran fence at column 0 as exactly "
                                         "```rforge-cran."))
                 prose.append((n, raw))
@@ -331,7 +333,7 @@ def _scan(text):
             indent, marks, info = m.groups()
             info = info.strip()
             exact = not indent and info == "rforge-cran"
-            if not exact and re.match(r"\W*rforge-cran", info, re.I):
+            if not exact and _mentions(raw):
                 problems.append((n, "Write the rforge-cran fence at column 0 as exactly "
                                     "```rforge-cran."))
             fence = {"char": marks[0], "len": len(marks), "line": n, "body": [] if exact else None}
@@ -343,7 +345,7 @@ def _scan(text):
             fence = None
         elif fence["body"] is not None:
             fence["body"].append((n, raw))
-        elif _VARIANT.search(raw):
+        elif _mentions(raw):
             problems.append((n, "An rforge-cran header sits inside another code fence; close "
                                 "that fence first."))
     if fence is not None:

@@ -196,6 +196,25 @@ def test_variant_block_headers_are_malformed_not_ignored(pkg, capsys, header):
     assert code == 2 and "malformed-block" in rules(env)
 
 
+@pytest.mark.parametrize("text", [
+    "```yaml rforge-cran\nread: TODO\nnot-run: bogus\n```\n",
+    "```{yaml rforge-cran}\nread: TODO\n```\n",
+    "```language-rforge-cran\nread: TODO\n```\n",
+    "```rforge_cran\nread: TODO\n```\n",
+    "```rforge cran\nread: TODO\n```\n",
+    "```r-forge-cran\nread: TODO\n```\n",
+    "```rforgecran\nread: TODO\n```\n",
+    "> ``` `rforge-cran`\n> read: TODO\n> ```\n",
+    "    ``` `rforge-cran`\n    read: TODO\n    ```\n",
+    "~~~\n``` `rforge-cran`\nread: TODO\n```\n~~~\n",
+    "``` `rforge-cran`\nread: TODO\n```\n0 errors\n```\n",
+    block() + "```yaml rforge-cran\nread: TODO\n```\n",
+])
+def test_any_spelling_of_the_header_is_malformed_not_ignored(pkg, capsys, text):
+    code, env = audit(pkg, capsys, text)
+    assert code == 2 and "malformed-block" in rules(env)
+
+
 def test_leading_byte_order_mark_does_not_hide_the_block(pkg, capsys):
     code, env = audit(pkg, capsys, "\ufeff" + block())
     assert code == 0 and env["not_run"] == ["r-release-macos-x86_64"]
