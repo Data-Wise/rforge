@@ -109,6 +109,28 @@ Naming: `--yz-*` custom properties and `$yz-*` SCSS variables, as medfit uses to
 - D8 A missing applicable badge is a warning in V1, an error only after sync lands and the lagging READMEs are converged.
 - D9 Rollout is a convergence table plus a previewed patch per repo, applied as one PR per repo by the owner or the repo's own session; probmed last.
 
+## Badge trigger table (draft from the grill, D4 to D13)
+
+Applies to R packages only (a DESCRIPTION is present). The hub keeps its dashboard; `mediation-planning` is exempt. Severity: a missing applicable badge is a warning (D8). "Sync may insert" is D5.
+
+| # | Row | Badge | Applicable when (offline evidence) | Sync may insert |
+|---|---|---|---|---|
+| 1 | Install and cite | CRAN version | manifest says published, or `--live` | yes, with `--live` or a manifest "published" entry |
+| 2 | Install and cite | r-universe version | manifest says registered, or `--live` | yes, same condition |
+| 3 | Install and cite | GitHub release | a local `vX.Y.Z` tag whose version is in DESCRIPTION or NEWS (D10) | yes |
+| 4 | Install and cite | Paper | a journal or preprint DOI in `inst/CITATION`, package DOIs excluded (D11) | no |
+| 5 | Install and cite | License | DESCRIPTION `License` and a `LICENSE` file | yes |
+| 6 | Install and cite | Downloads | row 1 holds | yes |
+| 7 | Health | Lifecycle | every package (D12) | no |
+| 8 | Health | Repo status | optional, never reported missing (D12) | no |
+| 9 | Health | CRAN checks | row 1 holds | yes |
+| 10 | Health | R-CMD-check | a workflow that runs R CMD check | yes (pinned to the production branch) |
+| 11 | Health | Codecov | a CI step that uploads coverage (`_coverage_upload`) | yes |
+| 12 | Health | Website | a pkgdown `url` in `_pkgdown.yml` or DESCRIPTION | yes |
+| 13 | Health | Commits since release | row 3 holds | yes |
+
+Unsettled: row order and wording inside each row, the DOI-prefix exclusion list, the generated-README case, and an offline test for rows 10 to 12 (the existing audit pins workflow badges only for explicit push branch lists).
+
 ## Success criteria
 
 1. One standard document exists with all ten sections, each rule having an id, severity and evidence.

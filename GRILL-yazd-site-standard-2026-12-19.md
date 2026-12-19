@@ -33,10 +33,22 @@ A missing applicable badge is a warning in V1, and a README without the labeled 
 ### D9. Rollout (answered 2026-12-19)
 Convergence table plus a previewed patch per repo; the package owner or its own session applies each as one PR. rforge writes nothing outside its own tree for this work. probmed goes last (its 348-line divergence is a tested homepage design).
 
+### D10. Release trigger, rows 3 and 13 (answered 2026-12-19)
+GitHub release and Commits since release apply when a local `vX.Y.Z` tag exists and its version appears in DESCRIPTION or NEWS. `--live` confirms the GitHub release object. A package that has never tagged shows neither badge. A pushed tag with no release object still earns the badge offline.
+
+### D11. Paper trigger, row 4 (answered 2026-12-19)
+The Paper badge is applicable when `inst/CITATION` holds a journal or preprint DOI. Package DOIs (Zenodo, CRAN) are excluded by a small prefix list. Without such a DOI nothing is expected and no warning appears. Sync never inserts it (D5).
+
+### D12. Human-only rows (answered 2026-12-19)
+Lifecycle is required for every package (a missing one warns). Repo status is optional and never reported missing. Neither is ever inserted, and the audit never contradicts what the author wrote.
+
+### D13. Badge scope (answered 2026-12-19)
+The 13-badge standard applies to R packages only (repos with a DESCRIPTION). The hub (mediationverse) keeps its dashboard tables; mediation-planning is exempt. Both appear as "not applicable" in the convergence table.
+
 ## Open Questions
 - Q3 (spec): is the Yazd Series approved for adoption? The Design Guide says "No adoption approved".
 - Q1 (spec): does rforge's own MkDocs site adopt Yazd?
 - Q4/Q7 (spec): where the written standard lives, and permission to write to mediation-planning or push `codex/yazd-branding`.
 - Q6/Q8 (spec): accessibility thresholds and versioning of the bundle.
-- Badges: the per-badge trigger table (13 rows), badge ordering and wording, the generated-README case, and the hub's own badge set are not yet settled.
+- Badges: still open are badge ordering and wording, the generated-README case, the DOI-prefix exclusion list for Paper, and a reliable offline test for the R-CMD-check, Codecov and Website triggers. Settled: D4 to D13.
 - Not asked: which repo owns the reference stylesheet refresh after D3, and a license/provenance check of artwork and fonts before bundling (#262 agy note).
