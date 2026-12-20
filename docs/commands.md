@@ -6,6 +6,9 @@
     - **How:** Jump to a category below, or `Ctrl+F` for a specific command.
     - **Next:** [REFCARD](REFCARD.md) for the at-a-glance summary.
 
+⏱️ **Lookup** • 🔵 Reference • ✓ one section per command
+{ .adhd-meta }
+
 Complete reference for all **{{ rforge.command_count }}** RForge commands. Commands are organized by category with usage examples and parameter details.
 
 ## Jump to a command
@@ -2113,3 +2116,6 @@ All analysis commands support:
 
 - **[Quick Start Guide](quickstart.md)** - Getting started with RForge
 - **[Architecture Guide](architecture.md)** - How RForge works
+
+!!! success adhd-next "Next step"
+    Run `/rforge:quick` in a package, or open the [Reference Card](REFCARD.md) for the one-page lookup.

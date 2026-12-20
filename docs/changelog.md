@@ -6,6 +6,9 @@
     - **How:** Scan the version headings; open the full file for every detail.
     - **Next:** [Installation](installation.md) shows how to upgrade.
 
+⏱️ **2 minutes** • 🟢 Beginner • ✓ newest first
+{ .adhd-meta }
+
 Release history for the RForge plugin.
 
 The full changelog lives in the repository:

@@ -182,4 +182,5 @@ that severity or higher. Exit 2 indicates a blocked or incomplete operation.
 `/rforge:docs:check --standard` runs the same offline audit and reports its findings under
 `standard-badge`; see the [site standard guide](site-standard.md).
 
-**Next step** — [Review the command reference](../commands.md#rforgebadges).
+!!! success adhd-next "Next step"
+    Review the [command reference](../commands.md#rforgebadges), then run `/rforge:badges` at a package root.

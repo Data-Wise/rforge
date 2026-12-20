@@ -50,4 +50,5 @@ Logo width (no file or key is named) and a maintainer-link denylist (no profile 
 listed under `not_enforced` in the JSON stage and not checked. The stage also lists the
 files it scanned for emoji. Badge conformance itself is the job of [`/rforge:badges`](badges.md).
 
-**Next step** — [Read the docs audit guide](docs-audit.md).
+!!! success adhd-next "Next step"
+    Read the [docs audit guide](docs-audit.md), then run `/rforge:docs:check --standard` in a package with `site.profile` set.

@@ -78,7 +78,7 @@ Perfect for:
 
 ## 📂 Plugin Structure
 
-```
+```text
 rforge/
 ├── .claude-plugin/            # Claude Code plugin manifest + extras
 │   ├── plugin.json            # Plugin manifest (2.33.0)

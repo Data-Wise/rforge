@@ -131,7 +131,7 @@ You should see output showing your package health status. If you get an error, c
 ```
 
 **Example output:**
-```
+```text
 ╭──────────────────────────────────────────╮
 │ 📊 RForge Status - mypackage             │
 ├──────────────────────────────────────────┤
@@ -269,7 +269,7 @@ No `--mode` flag = default mode. rforge also infers mode from context words
     RForge automatically detects three project types:
 
     **Single Package**
-    ```
+    ```text
     mypackage/
     ├── DESCRIPTION
     ├── NAMESPACE
@@ -279,7 +279,7 @@ No `--mode` flag = default mode. rforge also infers mode from context words
     ```
 
     **Ecosystem (Multiple Packages)**
-    ```
+    ```text
     my-ecosystem/
     ├── base-package/
     │   └── DESCRIPTION
@@ -290,7 +290,7 @@ No `--mode` flag = default mode. rforge also infers mode from context words
     ```
 
     **Hybrid (Mixed Content)**
-    ```
+    ```text
     my-project/
     ├── packages/
     │   ├── pkg-1/DESCRIPTION

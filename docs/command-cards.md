@@ -105,6 +105,7 @@ Handy one-line descriptions grouped by purpose.
 | Command | What it does |
 |---------|-------------|
 | `/rforge:docs:check` | Audit README/vignette calls and signatures against the exports |
+| `/rforge:badges` | Audit README badges against the standard set; `--sync` previews edits, only `--sync --write` applies them |
 | `/rforge:announce` | Draft release posts and check every claim against the release tag (never posts) |
 | `/rforge:r:site` | Build the pkgdown site; `--check-leaks` lints the render surface, `--deploy` is recommend-only |
 
