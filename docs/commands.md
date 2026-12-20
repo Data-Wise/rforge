@@ -935,7 +935,7 @@ R CMD check integration with detailed error reporting.
 
     `--fail-on introduced` (the default) exits non-zero only on findings your branch introduced (incl. `[uncommitted]`), so CI fails on regressions you caused — not pre-existing debt (`--fail-on none` is advisory). Identity is line-shift-immune (findings key on file + message, not raw line). Degrades gracefully: not a git repo / no merge-base / baseline-worktree failure → falls back to a real full check plus a warning (scope-only, no tagging — no regression of v2.10.0); no changes → a clean no-op.
 
-    Out of scope: finding-precise uncommitted attribution (would need a third clean-HEAD run) and cross-run baseline caching (each invocation pays one extra check). `--changed-strict` is a documented no-op.
+    Out of scope: finding-precise uncommitted attribution (would need a third clean-HEAD run). From v2.13.0 the baseline findings are cached per package under `~/.rforge/baseline-cache/`, keyed by repo, merge-base SHA, kind and engine flags; `--no-cache` skips the cache. `--changed-strict` is a documented no-op.
 
 ---
 
