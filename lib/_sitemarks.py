@@ -21,7 +21,7 @@ _PNG = b"\x89PNG\r\n\x1a\n"
 _PICT = ("\U0001F000-\U0001F2FF\U0001F300-\U0001FAFF\u2600-\u26FF\u2700-\u2712\u2714-\u2716\u2718-\u27BF"
          "\u2B50\u2B55\u2B1B\u2B1C\u231A\u231B\u23E9-\u23FA")
 # a pictograph, a regional-indicator flag, a variation selector after one, or a ZWJ joining two
-_EMOJI = re.compile(f"[{_PICT}][\uFE0F]?(?:\u200D[{_PICT}][\uFE0F]?)*|[\U0001F1E6-\U0001F1FF]{{2}}|(?<=[^\s])\uFE0F")
+_EMOJI = re.compile(f"[{_PICT}][\uFE0F]?(?:\u200D[{_PICT}][\uFE0F]?)*|[\U0001F1E6-\U0001F1FF]{{2}}|(?<=\\S)\uFE0F")
 _SVG_NS = "{http://www.w3.org/2000/svg}svg"
 # badge rules that need the ecosystem manifest or the network to reach a verdict
 _NEEDS_MANIFEST = {"cran", "rhub"}
@@ -47,6 +47,8 @@ def check_svg(root, rel, bundle):
     if not _inside(root, path):
         return bad("resolves outside the package")
     try:
+        if not path.is_file():
+            return bad("is not a regular file")
         if path.stat().st_size > MAX_BYTES:
             return bad("file is over the size cap")
         data = path.read_bytes()
@@ -56,6 +58,8 @@ def check_svg(root, rel, bundle):
         text = data.decode("utf-8")  # UTF-16/32 would hide a DTD from the byte scan, so only UTF-8 is accepted
     except UnicodeDecodeError:
         return bad("is not UTF-8 text")
+    if "\x00" in text:
+        return bad("contains NUL bytes (looks like UTF-16 without a BOM)")
     if re.search(r"<!\s*(DOCTYPE|ENTITY)", text, re.IGNORECASE):
         return bad("contains a DTD or entity declaration, which the standard rejects")
     try:
@@ -76,6 +80,8 @@ def check_svg(root, rel, bundle):
 
 def png_size(path):
     """(width, height) from the IHDR chunk, or None when the file is not a complete PNG header."""
+    if not Path(path).is_file():
+        raise OSError("not a regular file")
     with open(path, "rb") as fh:
         data = fh.read(33)
     if len(data) < 33 or data[:8] != _PNG or data[8:12] != b"\x00\x00\x00\x0d" or data[12:16] != b"IHDR":
@@ -86,8 +92,10 @@ def png_size(path):
 
 def _declared_ok(declared, size):
     """`sizes` is a space-separated list of WxH (any case) or `any`; absent or null means nothing to compare."""
-    if not isinstance(declared, str) or not declared.strip():
+    if declared is None:
         return True
+    if not isinstance(declared, str) or not declared.strip():
+        return False
     tokens = declared.lower().split()
     return "any" in tokens or f"{size[0]}x{size[1]}" in tokens
 
@@ -101,10 +109,15 @@ def check_favicons(root, bundle):
     if not _inside(root, base) or not base.is_dir():
         err(FAVICON_DIR, "is not a directory inside the package")
         return findings
-    for png in sorted(p for p in base.iterdir() if p.suffix.lower() == ".png"):
+    try:
+        pngs = sorted(p for p in base.iterdir() if p.suffix.lower() == ".png")
+    except OSError as exc:
+        err(FAVICON_DIR, f"could not be listed: {type(exc).__name__}")
+        return findings
+    for png in pngs:
         rel = f"{FAVICON_DIR}/{png.name}"
         try:
-            size = png_size(png) if _inside(root, png) else None
+            size = png_size(png) if _inside(base, png) else None
         except OSError as exc:
             err(rel, f"unreadable: {type(exc).__name__}")
             continue
@@ -117,13 +130,15 @@ def check_favicons(root, bundle):
     if not manifest.exists() and not manifest.is_symlink():
         return findings
     try:
-        if not _inside(root, manifest):
-            raise ValueError("resolves outside the package")
+        if not _inside(base, manifest) or not manifest.is_file():
+            raise ValueError("is not a regular file inside the favicon directory")
+        if manifest.stat().st_size > MAX_BYTES:
+            raise ValueError("over the size cap")
         doc = json.loads(manifest.read_text(encoding="utf-8"))
         icons = doc.get("icons") if isinstance(doc, dict) else None
         if not isinstance(icons, list):
             raise ValueError("has no `icons` list")
-    except (OSError, UnicodeDecodeError, ValueError) as exc:
+    except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
         err(rel, f"is not a usable web manifest ({type(exc).__name__})")
         return findings
     for icon in icons:
@@ -144,26 +159,50 @@ def check_favicons(root, bundle):
         elif target.suffix.lower() == ".png":
             if size is None:
                 err(rel, f"icon {src!r} is not a complete PNG")
+            elif size[0] != size[1]:
+                err(rel, f"icon {src!r} is {size[0]}x{size[1]}; a favicon must be square")
             elif not _declared_ok(icon.get("sizes"), size):
                 err(rel, f"icon {src!r} declares {icon.get('sizes')!r} but is {size[0]}x{size[1]}")
     return findings
 
 
+def _strip_spans(line):
+    """Remove inline code spans per CommonMark: a run of N backticks closes on the next run of exactly N (linear)."""
+    runs = [(m.start(), m.end()) for m in re.finditer(r"`+", line)]
+    if not runs:
+        return line
+    out, pos, i = [], 0, 0
+    by_len = {}
+    for idx, (st, en) in enumerate(runs):
+        by_len.setdefault(en - st, []).append(idx)
+    while i < len(runs):
+        st, en = runs[i]
+        nxt = next((j for j in by_len[en - st] if j > i), None)
+        if nxt is None:
+            i += 1
+            continue
+        out.append(line[pos:st])
+        pos = runs[nxt][1]
+        i = nxt + 1
+    out.append(line[pos:])
+    return "".join(out)
+
+
 def _strip_code(text):
-    """Blank fenced blocks, indented code and inline code spans in one linear pass (no backtracking regex)."""
+    """Blank fenced blocks, 4-space code and inline code spans in one linear pass (no backtracking regex)."""
     out, fence = [], None
     for line in text.split("\n"):
-        m = re.match(r" {0,3}(`{3,}|~{3,})", line)
+        m = re.match(r" {0,3}(`{3,}|~{3,})(.*)$", line)
         if fence:
-            if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) and not line.strip(" \t").strip(fence[0]):
+            if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) and not m.group(2).strip():
                 fence = None
             continue
-        if m:
+        if m and not (m.group(1)[0] == "`" and "`" in m.group(2)):
             fence = m.group(1)
             continue
         if line.startswith(("    ", "\t")):
             continue
-        out.append(re.sub(r"(`+)(?:(?!\1)[^`]|`+(?!\1))*?\1", "", line) if "`" in line else line)
+        out.append(_strip_spans(line))
     return "\n".join(out)
 
 
@@ -173,10 +212,12 @@ def check_emoji(root, bundle, skipped=None):
     for rel in EMOJI_FILES:
         path = Path(root) / rel
         try:
-            if not path.is_file():
+            if not path.exists() and not path.is_symlink():
                 continue
             if not _inside(root, path):
                 raise ValueError("resolves outside the package")
+            if not path.is_file():
+                raise ValueError("is not a regular file")
             if path.stat().st_size > MAX_BYTES:
                 raise ValueError("over the size cap")
             text = path.read_text(encoding="utf-8")
@@ -197,7 +238,7 @@ def check_badges(root, bundle):
     from . import badges
     try:
         report = badges.audit(Path(root), local=True)
-        items = [(i["rule"], i["message"], i.get("severity", "warn")) for i in report["findings"]]
+        items = [(i["rule"], i["message"], i.get("severity") or "warn") for i in report["findings"]]
     except Exception as exc:  # noqa: BLE001 - a badge failure must not crash the stage
         return [], f"badge audit did not run ({type(exc).__name__})"
     out = []
@@ -219,9 +260,12 @@ def audit_marks(root, bundle, stage):
             else:
                 for svg in sorted(p for p in brand.iterdir() if p.suffix.lower() == ".svg"):
                     findings.extend(check_svg(root, f"{MARK_DIR}/{svg.name}", bundle))
+    except OSError as exc:
+        fail(f"marks could not be listed ({type(exc).__name__})")
+    try:
         findings.extend(check_favicons(root, bundle))
     except OSError as exc:
-        fail(f"marks and favicons could not be listed ({type(exc).__name__})")
+        fail(f"favicons could not be listed ({type(exc).__name__})")
     skipped = []
     emoji, scanned = check_emoji(root, bundle, skipped)
     findings.extend(emoji)

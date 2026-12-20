@@ -238,3 +238,40 @@ def test_unreadable_emoji_file_makes_the_stage_incomplete(tmp_path):
 def test_emoji_edge_cases(tmp_path, text, hit):
     (tmp_path / "README.md").write_text(text, encoding="utf-8")
     assert bool(_sitemarks.check_emoji(tmp_path, B)[0]) is hit, text
+
+
+def test_bomless_utf16_dtd_is_rejected(tmp_path):
+    d = tmp_path / "pkgdown" / "brand"
+    d.mkdir(parents=True)
+    (d / "u.svg").write_bytes(('<!DOCTYPE svg [<!ENTITY a "x">]>' + GOOD_SVG).encode("utf-16-le"))
+    assert sev(_sitemarks.check_svg(tmp_path, "pkgdown/brand/u.svg", B)) == [("standard-mark", "error")]
+
+
+def test_strip_code_is_linear_and_exact():
+    import time
+    t0 = time.time()
+    _sitemarks._strip_code("```" + "``a" * 3000)
+    assert time.time() - t0 < 1
+    assert "\U0001F680" not in _sitemarks._strip_code("``code \U0001F680`` and ```x``` end")
+    assert "\U0001F680" in _sitemarks._strip_code("```foo``` \U0001F680 prose")      # not a fence opener
+    assert "\U0001F680" in _sitemarks._strip_code("` \U0001F680 ``bar``")             # unmatched single tick
+
+
+def test_deep_manifest_and_non_square_icon_and_bad_sizes(tmp_path):
+    d = fav(tmp_path)
+    (d / "site.webmanifest").write_text("[" * 5000 + "]" * 5000)
+    assert sev(_sitemarks.check_favicons(tmp_path, B)) == [("standard-favicon", "error")]
+    (d / "sub").mkdir()
+    (d / "sub" / "r.png").write_bytes(png(192, 100))
+    (d / "site.webmanifest").write_text(json.dumps({"icons": [{"src": "sub/r.png", "sizes": "192x100"}]}))
+    assert sev(_sitemarks.check_favicons(tmp_path, B)) == [("standard-favicon", "error")]
+    (d / "a.png").write_bytes(png(8, 8))
+    (d / "site.webmanifest").write_text(json.dumps({"icons": [{"src": "a.png", "sizes": 8}]}))
+    assert sev(_sitemarks.check_favicons(tmp_path, B)) == [("standard-favicon", "error")]
+
+
+def test_broken_symlink_emoji_file_is_incomplete(tmp_path):
+    (tmp_path / "README.md").symlink_to(tmp_path / "missing")
+    skipped = []
+    _sitemarks.check_emoji(tmp_path, B, skipped)
+    assert skipped
