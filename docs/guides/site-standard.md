@@ -16,7 +16,7 @@ site:
   profile: mediationverse
 ```
 
-Without it, with a duplicate or malformed `site` key, or without PyYAML, the stage reports
+Without it, with a duplicate key, invalid YAML in `.rforge.yaml`, or without PyYAML, the stage reports
 `incomplete` and the run says so. Only the `mediationverse` profile exists. `--standard`
 audits one package; combining it with `--eco` is rejected.
 
