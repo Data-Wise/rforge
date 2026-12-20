@@ -329,10 +329,11 @@ details on the 4 hook rules.
     rules are `info` with "not evaluable offline".
 
 !!! tip "Fix"
-    Nothing is wrong with the site. `docs:check --standard` runs the offline badge audit only, and
-    those two rules need the network or the ecosystem manifest. For the full result run
-    `/rforge:badges --live`, or `/rforge:badges --eco` for the manifest members. The `info` note
-    stays in the `--standard` report either way. See [badges](guides/badges.md).
+    These `info` notes are expected offline and do not mean the check failed, but the `cran` and
+    `rhub` rules stay unverified in a `docs:check --standard` report. That stage runs the offline
+    badge audit without reading the ecosystem manifest. Run `/rforge:badges` (or `--eco`) to read
+    the manifest's CRAN publication record offline; R-hub run state and live CRAN status need
+    `/rforge:badges --live`. See [badges](guides/badges.md).
 
 ---
 
