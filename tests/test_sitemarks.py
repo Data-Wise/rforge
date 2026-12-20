@@ -320,6 +320,11 @@ E = "\U0001F680"
     (f"```\n{E}\n```\n\n- list\n    - {E}\n", True),                  # fence then nested prose
     (f"- a ` tick\n- emoji {E} here\n- b ` tick\n", True),             # a stray tick must not pair across list items
     (f"- item\n# Heading\n\n    code {E}\n", False),                 # a heading ends the list: indented code again
+    (f"- p\n    - a ` tick\n    - {E} emoji\n    - b ` tick\n", True),   # #294: nested items do not pair ticks
+    (f"- p\n\t- a ` tick\n\t- {E} emoji\n\t- b ` tick\n", True),
+    (f"```\ncode\n```\n\nprose {E}\n", True),                        # fence content only: nothing hidden after it
+    (f"```\n{E}\n```\n\nprose\n", False),                            # emoji only inside the fence (no masking)
+    (f"Prose\n    - wrapped\n\n    ```\n\nprose {E}\n", True),           # review: a 4-space "item" after a paragraph is not a list
 ])
 def test_emoji_278_markdown_edges(tmp_path, text, hit):
     (tmp_path / "README.md").write_text(text, encoding="utf-8")
@@ -362,3 +367,10 @@ def test_favicon_directory_symlink_loop_is_an_error_not_a_crash(tmp_path):
     (tmp_path / "pkgdown" / "favicon").symlink_to("favicon")
     got = _sitemarks.check_favicons(tmp_path, B)
     assert sev(got) == [("standard-favicon", "error")]
+
+
+def test_emoji_294_bom_before_a_fence_does_not_invert_fence_state(tmp_path):
+    (tmp_path / "README.md").write_bytes(("\ufeff```\ncode\n```\n\nprose " + E + "\n").encode("utf-8"))
+    assert _sitemarks.check_emoji(tmp_path, B)[0]
+    (tmp_path / "README.md").write_bytes(("\ufeff```\n" + E + "\n```\n\nprose\n").encode("utf-8"))
+    assert not _sitemarks.check_emoji(tmp_path, B)[0]
