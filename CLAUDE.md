@@ -22,6 +22,8 @@ Do not expand this adapter into website generation or a full Claude command port
 
 ## Current state (2026-12-19)
 
+**v2.33.1 (2026-12-20, patch, 50 commands, no command-surface change):** `docs:check --standard` reads `site.profile` from a strict YAML parse (flow style, quoted keys, anchors audited; duplicate keys, merge keys, explicit tags, wrong types stay INCOMPLETE, #276, PR #293) and the emoji rule scans indented list prose, escaped backticks and multi-line spans, with favicon containment (#278, PR #292; leftovers in #294). Records: `.STATUS`, CHANGELOG `[2.33.1]`.
+
 **v2.33.0 (2026-12-20, minor, 50 commands, no command-surface change):** `/rforge:docs:check --standard` (#262, PRs #275 and #277) checks one package site against the Yazd site standard (`yazd-standard v1`) through internal modules `lib/_sitestd.py` and `lib/_sitemarks.py`, bundled `lib/sitestd_assets/`, and `lib.discovery.read_site_profile`; opt-in via `site.profile: mediationverse`, strict PyYAML is the authority, missing or ambiguous input is INCOMPLETE. Known gaps: #276 (false INCOMPLETE on exotic YAML), #278 (Markdown edges in the warn-only emoji rule). Records: `.STATUS`, CHANGELOG `[2.33.0]`.
 
 **v2.32.0 (2026-12-19, minor, 50 commands, no command-surface change):** `/rforge:r:cran-prep` returns `blocked` and exits 1 when the reverse-dependency check fails or is incomplete (#243, PR #267; `--no-revdep` does not block). `--check` reads one strict fenced `rforge-cran` block (`read:`, `not-run:`) and no longer parses prose; the draft ends with a `TODO` block that keeps the audit incomplete, and a missing block is the `no-declaration` warning (#252, PR #265; follow-ups #264, #266). `--tag` exports from the tree object, not `git archive` (#257, #258, PR #263). `/rforge:badges` follows the 2026-12-18 standard badge set. Docs gap fixes in PR #268. Records: `.STATUS`, CHANGELOG `[2.32.0]`.
@@ -73,6 +75,7 @@ Do not expand this adapter into website generation or a full Claude command port
 
 ### Release history — architecture deltas only (release mechanics live in CHANGELOG + git)
 
+- **v2.33.1** — `--standard` profile parse (#276) and emoji/favicon rules (#278); no surface change. 50 commands.
 - **v2.33.0** — `docs:check --standard` (#262, `lib/_sitestd.py`, `lib/_sitemarks.py`, `lib/sitestd_assets/`); 50 commands.
 - **v2.28.0** — `/rforge:harness:review` (PR #202) and `/rforge:harness:setup` (PR #206), public module `lib/harness.py`, `lib/harness_templates/`, hardened git calls; 47 to 49 commands.
 - **v2.27.0** — opt-in `r:cran-prep --submission-holds` + CRAN policy watch (`lib/_cransubmit.py`, #194); docs fixes (#195-#197). 47 commands.
