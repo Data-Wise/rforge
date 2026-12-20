@@ -1,0 +1,158 @@
+"""`lib/_sitemarks.py`: marks, favicons, emoji and the badge call (#262, PR 1b)."""
+import json
+import struct
+import zlib
+from pathlib import Path
+
+import pytest
+
+from lib import _sitemarks, badges
+
+B = "yazd-standard v1"
+GOOD_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-30 0 460 460"><path d="M0 0"/></svg>'
+
+
+def png(w, h):
+    def chunk(t, d):
+        return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(b"\x00" * (w * 3 + 1) * h)) + chunk(b"IEND", b""))
+
+
+def mark(tmp_path, text, name="m.svg"):
+    d = tmp_path / "pkgdown" / "brand"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / name).write_text(text, encoding="utf-8")
+    return f"pkgdown/brand/{name}"
+
+
+def sev(findings):
+    return [(f["check"], f["severity"]) for f in findings]
+
+
+def test_conforming_mark_is_clean(tmp_path):
+    assert _sitemarks.check_svg(tmp_path, mark(tmp_path, GOOD_SVG), B) == []
+
+
+@pytest.mark.parametrize("text", [
+    GOOD_SVG.replace("-30 0 460 460", "0 0 460 460"),
+    GOOD_SVG.replace("-30 0 460 460", "0 0 0 0"),
+    GOOD_SVG.replace(' viewBox="-30 0 460 460"', ""),
+    GOOD_SVG.replace("-30 0 460 460", "-30 0 460 460 9"),
+    GOOD_SVG.replace("-30 0 460 460", "a b c d"),
+    "<svg",                                                    # truncated
+    '<!DOCTYPE svg [<!ENTITY a "x">]>' + GOOD_SVG,             # DTD
+    '<?xml version="1.0"?><!DOCTYPE lolz [<!ENTITY lol "lol"><!ENTITY lol2 "&lol;&lol;&lol;">]>' + GOOD_SVG,  # entity expansion
+    "<html/>",
+])
+def test_bad_marks_are_errors(tmp_path, text):
+    got = _sitemarks.check_svg(tmp_path, mark(tmp_path, text), B)
+    assert sev(got) == [("standard-mark", "error")]
+
+
+def test_namespaced_root_is_accepted_and_oversize_rejected(tmp_path):
+    rel = mark(tmp_path, GOOD_SVG.replace("<svg ", "<svg:svg ", 1).replace("</svg>", "</svg:svg>").replace(
+        'xmlns="http://www.w3.org/2000/svg"', 'xmlns:svg="http://www.w3.org/2000/svg" viewBox="-30 0 460 460" x="1"').replace(' viewBox="-30 0 460 460"><path', "><path", 1))
+    assert _sitemarks.check_svg(tmp_path, rel, B) == []
+    big = mark(tmp_path, GOOD_SVG + " " * (_sitemarks.MAX_BYTES + 1), "big.svg")
+    assert "size cap" in _sitemarks.check_svg(tmp_path, big, B)[0]["message"]
+
+
+def test_symlinked_mark_outside_the_package_is_refused(tmp_path):
+    (tmp_path / "out").mkdir()
+    (tmp_path / "out" / "x.svg").write_text(GOOD_SVG)
+    (tmp_path / "p" / "pkgdown" / "brand").mkdir(parents=True)
+    (tmp_path / "p" / "pkgdown" / "brand" / "m.svg").symlink_to(tmp_path / "out" / "x.svg")
+    assert "outside" in _sitemarks.check_svg(tmp_path / "p", "pkgdown/brand/m.svg", B)[0]["message"]
+
+
+def fav(tmp_path):
+    d = tmp_path / "pkgdown" / "favicon"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def test_conforming_favicons(tmp_path):
+    d = fav(tmp_path)
+    (d / "a.png").write_bytes(png(192, 192))
+    (d / "site.webmanifest").write_text(json.dumps({"icons": [{"src": "a.png", "sizes": "192x192"}]}))
+    assert _sitemarks.check_favicons(tmp_path, B) == []
+
+
+def test_truncated_and_non_square_png_are_errors(tmp_path):
+    d = fav(tmp_path)
+    (d / "cut.png").write_bytes(png(16, 16)[:20])
+    (d / "wide.png").write_bytes(png(20, 10))
+    (d / "junk.png").write_bytes(b"not a png at all, just text padding it out......")
+    assert sev(_sitemarks.check_favicons(tmp_path, B)) == [("standard-favicon", "error")] * 3
+
+
+@pytest.mark.parametrize("manifest", [
+    "{not json", "[]", '{"icons": "x"}',
+    '{"icons": [{"sizes": "1x1"}]}',
+    '{"icons": [{"src": "gone.png"}]}',
+    '{"icons": [{"src": "../../../x.png"}]}',
+    '{"icons": [{"src": "a.png", "sizes": "512x512"}]}',      # declared size lies
+])
+def test_bad_manifests_are_errors(tmp_path, manifest):
+    d = fav(tmp_path)
+    (d / "a.png").write_bytes(png(192, 192))
+    (d / "site.webmanifest").write_text(manifest)
+    assert any(f["severity"] == "error" for f in _sitemarks.check_favicons(tmp_path, B))
+
+
+def test_subpath_icon_resolves_inside_the_package(tmp_path):
+    d = fav(tmp_path)
+    (d / "sub").mkdir()
+    (d / "sub" / "a.png").write_bytes(png(96, 96))
+    (d / "site.webmanifest").write_text(json.dumps({"icons": [{"src": "sub/a.png", "sizes": "96x96"}]}))
+    assert _sitemarks.check_favicons(tmp_path, B) == []
+
+
+@pytest.mark.parametrize("text, hit", [
+    ("Great \U0001F680 package", True),
+    ("Check \u2705 done", True),
+    ("flag \U0001F1FA\U0001F1F8", True),
+    ("family \U0001F468\u200D\U0001F469\u200D\U0001F467", True),
+    ("star \u2B50\uFE0F", True),
+    ("plain text, an arrow \u2192 and a dash \u2014", False),
+    ("```r\nx <- '\U0001F680'\n```\n", False),           # fenced code
+    ("inline `\U0001F680` code", False),
+])
+def test_emoji_rule(tmp_path, text, hit):
+    (tmp_path / "README.md").write_text(text, encoding="utf-8")
+    got, scanned = _sitemarks.check_emoji(tmp_path, B)
+    assert bool(got) is hit and scanned == ["README.md"]
+    assert all(f["severity"] == "warn" for f in got)
+
+
+def test_badge_findings_reuse_badges_audit_and_mark_manifest_rules(tmp_path, monkeypatch):
+    fake = {"findings": [{"rule": "cran", "severity": "warn", "message": "no CRAN badge"},
+                         {"rule": "alt", "severity": "warn", "message": "alt text"}]}
+    monkeypatch.setattr(badges, "audit", lambda p, local=False: fake)
+    got, why = _sitemarks.check_badges(tmp_path, B)
+    assert why is None
+    by = {f["message"].split(":")[0]: f for f in got}
+    assert by["cran"]["severity"] == "info" and "not evaluable offline" in by["cran"]["message"]
+    assert by["alt"]["severity"] == "warn" and "offline" not in by["alt"]["message"]
+
+
+def test_badge_audit_passes_local_true(tmp_path, monkeypatch):
+    seen = {}
+    monkeypatch.setattr(badges, "audit", lambda p, local=False: seen.update(local=local) or {"findings": []})
+    _sitemarks.check_badges(tmp_path, B)
+    assert seen == {"local": True}
+
+
+def test_badge_audit_failure_is_incomplete_not_clean(tmp_path):
+    (tmp_path / "DESCRIPTION").write_text("Package: p\nVersion: 1\n")   # no README: audit raises
+    got, why = _sitemarks.check_badges(tmp_path, B)
+    assert got == [] and "did not run" in why
+
+
+def test_audit_marks_records_scope_and_gaps(tmp_path, monkeypatch):
+    monkeypatch.setattr(_sitemarks, "check_badges", lambda r, b: ([], "badge audit did not run (ValueError)"))
+    stage = {"state": "complete", "reasons": []}
+    (tmp_path / "README.md").write_text("hi")
+    _sitemarks.audit_marks(tmp_path, B, stage)
+    assert stage["state"] == "incomplete" and stage["scanned"] == ["README.md"] and stage["not_enforced"]

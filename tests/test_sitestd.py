@@ -7,8 +7,16 @@ import pytest
 
 from lib import _sitestd
 
+from lib import _sitemarks  # noqa: E402
+
 ASSETS = Path(_sitestd.__file__).resolve().parent / "sitestd_assets"
 CONFIG = "template:\n  bootstrap: 5\n  bslib:\n    primary: '#0054AD'\n"
+
+
+@pytest.fixture(autouse=True)
+def _no_badge_audit(monkeypatch, request):
+    """Fixtures here have no README; the badge call has its own tests (tests/test_sitemarks.py)."""
+    monkeypatch.setattr(_sitemarks, "check_badges", lambda root, bundle: ([], None))
 
 
 def site(tmp_path, config=CONFIG, scss=None, profile="site:\n  profile: mediationverse\n", buildignore=True):

@@ -278,6 +278,8 @@ def audit(root, **_ignored):
     findings = check_stylesheet(root, bundle, entry, stage) + check_template(root, bundle, stage)
     configs = tuple(stage.pop("_configs", ())) or ("_pkgdown.yml",)
     findings += check_buildignore(root, bundle, stage, configs)
+    from . import _sitemarks
+    findings += _sitemarks.audit_marks(root, bundle, stage)
     stage["findings"] = findings
-    stage["counts"] = {"checked": 3 if stage["state"] == "complete" else 0, "findings": len(findings)}
+    stage["counts"] = {"checked": 6 if stage["state"] == "complete" else 0, "findings": len(findings)}
     return stage

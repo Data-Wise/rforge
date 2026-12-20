@@ -98,6 +98,10 @@ State it before any finding: "audited `medfit`" is not "audited the ecosystem".
 | `standard-stylesheet` | error (`--standard`) | `pkgdown/extra.scss` is missing, its markers are not the four expected, the core block differs from the bundled `yazd-standard` core, or rules sit outside the two blocks. |
 | `standard-template` | error or warn (`--standard`) | `template.bootswatch`, `theme`, `package`, `bslib.preset` or `bslib.bootswatch` in a pkgdown config (error); unknown template keys and a light/dark switch (warn). |
 | `standard-buildignore` | warn (`--standard`) | `.Rbuildignore` lacks `_pkgdown.yml` or `pkgdown/`. |
+| `standard-mark` | error (`--standard`) | A `pkgdown/brand/*.svg` mark has a DTD or entity, is over the size cap, is not parseable SVG, or its `viewBox` is not exactly `-30 0 460 460`. |
+| `standard-favicon` | error (`--standard`) | A `pkgdown/favicon/*.png` is truncated or not square, or `site.webmanifest` is not valid JSON, lists a missing icon, or declares a size the PNG does not have. |
+| `standard-emoji` | warn (`--standard`) | Emoji, variation selectors or joiners in the prose of `README`, `NEWS.md` or `pkgdown/index.md` (code is ignored). |
+| `standard-badge` | warn or info (`--standard`) | The offline `badges.audit(local=True)` findings, unchanged. Rules that need the manifest or the network (`cran`, `rhub`) are `info` and marked "not evaluable offline". |
 | `release-status-version` | info (`--release-docs`, `--detailed`) | `.STATUS` `version:` or the `CLAUDE.md` `**Version:**` line names a version that is neither the `DESCRIPTION` version nor the latest tag. |
 
 Functions with a `...` formal are exempt from the three signature checks. Unlabeled code fences downgrade
