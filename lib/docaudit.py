@@ -31,7 +31,7 @@ how many exports that covers ("checked N of M").
 CLI::
 
     python3 -m lib.docaudit [--path <package-dir-or-name>] [--eco | --package-only] [--detailed] [--since TAG]
-        [--release-docs] [--fail-on none|warn|error] [--format text|json]
+        [--release-docs] [--standard] [--fail-on none|warn|error] [--format text|json]
 
 Scope (D0): walks up from --path (default: the cwd) to the nearest DESCRIPTION; with none, sweeps the ecosystem
 only if a .rforge.yaml manifest exists or --eco is given. --package-only prevents
@@ -1051,11 +1051,12 @@ def exit_code(report: dict, threshold: str) -> int:
 
 
 def _optional_stages(root: Path, *, site=None, ref=None, run_examples=False,
-                     examples_deadline=None) -> dict:
+                     examples_deadline=None, standard=False) -> dict:
     stages = {}
     for name, requested, module, kwargs in (
         ("site", site is not None, "_docsite", {"url": site, "ref": ref}),
         ("examples", run_examples, "_docexamples", {"deadline": examples_deadline}),
+        ("standard", standard, "_sitestd", {}),
     ):
         if not requested:
             continue
@@ -1098,14 +1099,18 @@ def audit(path: str | Path = ".", *, eco: bool = False, package_only: bool = Fal
           detailed: bool = False, since: Optional[str] = None,
           max_paragraph_words: int = 110, max_section_words: int = 800, min_h3: int = 3,
           site: Optional[str] = None, ref: Optional[str] = None, run_examples: bool = False,
-          examples_budget_seconds: int = 300, release_docs: bool = False) -> dict:
+          examples_budget_seconds: int = 300, release_docs: bool = False, standard: bool = False) -> dict:
     """Audit the package (or packages) D0 resolves `path` to. `info` findings appear only when `detailed`."""
+    if standard and eco:
+        raise ValueError("--standard cannot be combined with --eco")
     scope = resolve_scope(path, eco, package_only=package_only)
     if not scope.packages:
         env = _envelope([], [scope.reason, *scope.notes], {}, incomplete=bool(scope.notes), audited=False)
         return {**env, "scope": scope.to_dict()}
     if ref is not None and site is None:
         raise ValueError("--ref requires --site")
+    if standard and len(scope.packages) != 1:
+        raise ValueError("--standard requires exactly one resolved package (not --eco)")
     if site is not None and len(scope.packages) != 1:
         raise ValueError("--site requires exactly one resolved package")
     if examples_budget_seconds <= 0:
@@ -1115,8 +1120,8 @@ def audit(path: str | Path = ".", *, eco: bool = False, package_only: bool = Fal
     reports = [(p, audit_package(p, since=since, max_paragraph_words=max_paragraph_words,
                                  max_section_words=max_section_words, min_h3=min_h3,
                                  release_docs=release_docs)) for p in scope.packages]
-    if site is not None or run_examples:
-        reports = [(p, _merge_stages(p, r, _optional_stages(p, site=site, ref=ref, run_examples=run_examples, examples_deadline=deadline))) for p, r in reports]
+    if site is not None or run_examples or standard:
+        reports = [(p, _merge_stages(p, r, _optional_stages(p, site=site, ref=ref, run_examples=run_examples, examples_deadline=deadline, standard=standard))) for p, r in reports]
     if not detailed:
         reports = [(p, _hide_info(r)) for p, r in reports]
     if len(reports) == 1:
@@ -1198,6 +1203,8 @@ def main(argv: Optional[list] = None) -> int:
     ap.add_argument("--ref", help="Local immutable deployment-source ref; requires --site")
     ap.add_argument("--release-docs", action="store_true",
                     help="Also check README/NEWS/articles/status files for stale release wording (opt in; advisory)")
+    ap.add_argument("--standard", action="store_true",
+                    help="Also check the package site against the Yazd site standard (opt in; one package, not --eco)")
     ap.add_argument("--run-examples", action="store_true", help="Execute supported README transcripts; opt in")
     ap.add_argument("--examples-budget-seconds", type=int, default=None, help="Total example-stage budget (default 300); requires --run-examples")
     args = ap.parse_args(argv)
@@ -1207,11 +1214,13 @@ def main(argv: Optional[list] = None) -> int:
         ap.error("--examples-budget-seconds requires --run-examples and a positive integer")
     if args.site is not None and len(resolve_scope(args.path, args.eco, package_only=args.package_only).packages) != 1:
         ap.error("--site requires exactly one resolved package")
+    if args.standard and (args.eco or len(resolve_scope(args.path, args.eco, package_only=args.package_only).packages) != 1):
+        ap.error("--standard requires exactly one resolved package and cannot be combined with --eco")
     report = audit(args.path, eco=args.eco, package_only=args.package_only,
                    detailed=args.detailed, since=args.since,
                    max_paragraph_words=args.max_paragraph_words, max_section_words=args.max_section_words,
                    min_h3=args.min_h3, site=args.site, ref=args.ref, run_examples=args.run_examples,
-                   examples_budget_seconds=args.examples_budget_seconds or 300, release_docs=args.release_docs)
+                   examples_budget_seconds=args.examples_budget_seconds or 300, release_docs=args.release_docs, standard=args.standard)
     stage_reports = [report] if "stages" in report else report.get("packages", [])
     for r in stage_reports:
         for name, stage in r.get("stages", {}).items():

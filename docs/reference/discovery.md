@@ -199,3 +199,24 @@ def read_manifest(path: 'str | os.PathLike') -> 'Optional[Manifest]'
 ```
 
 Read and parse an ecosystem manifest. Returns None on any read error.
+
+### `read_site_profile()`
+
+```python
+def read_site_profile(root: 'str | os.PathLike') -> 'dict'
+```
+
+Read `site.profile` and `site.layout` from `<root>/.rforge.yaml` (#262).
+
+Block mappings only::
+
+    site:
+      profile: mediationverse
+      layout: B
+
+Returns ``{"profile", "layout", "duplicates", "malformed"}``. A missing file
+or key gives ``None`` values. ``duplicates`` lists repeated keys (``site`` or
+``site.<key>``), which a plain parse would silently collapse. ``malformed``
+is true for flow style (`site: {..}`), a block scalar (`|`, `>`) or an empty
+value on a profile key. Stdlib-only; never raises. `site.allowlist` is read
+by `_read_allowlist` and is not touched here.

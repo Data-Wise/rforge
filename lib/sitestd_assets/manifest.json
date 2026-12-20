@@ -1,0 +1,33 @@
+{
+  "bundle": "yazd-standard v1",
+  "note": "Reference stylesheet owned by rforge (D21); no font files (D20).",
+  "files": {
+    "extra.scss": {
+      "sha256": "20f4ccc2319f730c6ba647baa0314d6b91e992dfcff4ce48095a9352a35c5407",
+      "core_sha256": "355c653af4bbcfd3d92a787b3cd2a57f36d82616955dc56b548478eca81d7c5a",
+      "sources": [
+        {
+          "repo": "Data-Wise/medfit",
+          "ref": "main",
+          "path": "pkgdown/extra.scss",
+          "commit": "8d6c6fc6dc072592ab80592b64abfa81819905fa",
+          "use": "base (209 lines)"
+        },
+        {
+          "repo": "Data-Wise/rmediation",
+          "ref": "dev",
+          "path": "pkgdown/extra.scss",
+          "commit": "4986d3cff55ef8532a7357d6412db2a659d7a924",
+          "use": "badge-paragraph rule"
+        },
+        {
+          "repo": "Data-Wise/mediationverse",
+          "ref": "dev",
+          "path": "pkgdown/extra.scss",
+          "commit": "69c0fec89c2020a9f9bd497b4a5675aa1f669350",
+          "use": "reduced-motion rule"
+        }
+      ]
+    }
+  }
+}

@@ -393,6 +393,97 @@ def _read_site_allowlist(root: str | os.PathLike) -> tuple[list[str], bool]:
     return _read_allowlist(root, "site")
 
 
+_PROFILE_KEYS = ("profile", "layout")
+
+
+def read_site_profile(root: str | os.PathLike) -> dict:
+    """Read `site.profile` and `site.layout` from `<root>/.rforge.yaml` (#262).
+
+    Block mappings only::
+
+        site:
+          profile: mediationverse
+          layout: B
+
+    Returns ``{"profile", "layout", "duplicates", "malformed"}``. A missing file
+    or key gives ``None`` values. ``duplicates`` lists repeated keys (``site`` or
+    ``site.<key>``), which a plain parse would silently collapse. ``malformed``
+    is true for flow style (`site: {..}`), a block scalar (`|`, `>`) or an empty
+    value on a profile key. Stdlib-only; never raises. `site.allowlist` is read
+    by `_read_allowlist` and is not touched here.
+    """
+    out: dict = {"profile": None, "layout": None, "duplicates": [], "malformed": False}
+    try:
+        text = (Path(root) / ".rforge.yaml").read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return out
+    except (OSError, UnicodeDecodeError):
+        out["malformed"] = True  # present but unreadable: not the same as absent
+        return out
+
+    in_site = False
+    child_indent = None  # indent of the first key under `site:`; deeper lines are nested content
+    sections = 0
+    seen: set[str] = set()
+    for raw in text.lstrip("\ufeff").splitlines():
+        if not raw.strip() or raw.lstrip().startswith("#"):
+            continue
+        if raw[0] == "\t" or raw.lstrip(" ")[:1] == "\t":
+            if in_site:
+                out["malformed"] = True  # tab indentation is not valid YAML
+            continue
+        indent = len(raw) - len(raw.lstrip())
+        stripped = raw.strip()
+        if indent == 0:
+            in_site = stripped.startswith("site:")
+            child_indent = None
+            if in_site:
+                sections += 1
+                if sections == 2:
+                    out["duplicates"].append("site")
+                if stripped[len("site:"):].strip().split("#")[0].strip():
+                    out["malformed"] = True  # flow style or inline scalar
+                    in_site = False
+            continue
+        if not in_site:
+            continue
+        if child_indent is None:
+            child_indent = indent
+        if indent < child_indent:
+            out["malformed"] = True  # dedent that is neither `site:` nor a sibling key
+            continue
+        if indent != child_indent:
+            continue  # nested mapping or block-scalar body, not a direct child of `site:`
+        key, sep, value = stripped.partition(":")
+        if not sep:
+            continue  # a block-sequence item (`- x`) under a sibling key; not a profile key
+        if key.rstrip().strip("\"'") not in _PROFILE_KEYS:
+            continue
+        if key not in _PROFILE_KEYS or (value and value[0] != " "):
+            out["malformed"] = True  # quoted key, space before the colon, or no space after it
+            continue
+        name = f"site.{key}"
+        if name in seen:
+            if name not in out["duplicates"]:
+                out["duplicates"].append(name)
+            continue
+        seen.add(name)
+        value = _strip_inline_comment(value.strip())
+        if not value or value[0] in "|>{[":
+            out["malformed"] = True
+            continue
+        if value[0] in "\"'":
+            if len(value) < 2 or value[-1] != value[0]:
+                out["malformed"] = True
+                continue
+            value = value[1:-1]
+            if not value:
+                out["malformed"] = True
+                continue
+        out[key] = value
+    return out
+
+
 def _enrich_packages(packages: list[Package], manifest: Manifest) -> Drift:
     """Attach manifest metadata to matching packages (by name, case-insensitive)
     and compute the drift between the manifest and what's on disk.

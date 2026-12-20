@@ -1,6 +1,6 @@
 # SPEC: `docs:check --standard` (mediationverse site standard)
 
-Status: draft for owner review (2026-12-18). No code yet. Issue: #262.
+Status: draft for owner review (2026-12-18); reconciled with the Yazd and badge decisions D1 to D29 on 2026-12-19 (see `SPEC-yazd-site-standard-2026-12-19.md`). Issue: #262. PR 1 is built in two parts, 1a and 1b (`PLAN-standard-check-pr1-2026-12-19.md`).
 Reviews folded in: Fable and agy `gemini-4-neon-xhigh`, both read-only, 2026-12-18.
 
 ## Goals
@@ -8,7 +8,7 @@ Reviews folded in: Fable and agy `gemini-4-neon-xhigh`, both read-only, 2026-12-
 Goal: `/rforge:docs:check --standard` tells a mediationverse package owner, offline and without false-clean results, whether a site matches the standard.
 
 Done when (each is checkable):
-1. PR 1: every phase-1 rule has a planted-defect test that fails without the rule, and a conforming fixture that passes.
+1. PR 1: every phase-1 rule has a planted-defect test that fails without the rule, and a conforming fixture that passes; the documentation in the Documentation section ships in the same PR.
 2. Missing PyYAML, unparseable YAML, SVG, PNG or webmanifest, or an unsupported repo layout reports INCOMPLETE, never clean.
 3. `--standard` never changes `harness:review` status or exit code before PR 4, and the command count stays 50.
 4. PR 3: sync is a separate surface, previews per-file sha256, writes only for a matching digest, and ends with an empty second diff.
@@ -17,7 +17,10 @@ Non-goals: pixel-level theme checks, editing `_pkgdown.yml` in place, and any pa
 
 ## Decisions already made by the owner
 
-- Marks and stylesheet ship bundled in rforge under rforge's license (note: agy suggests a one-time provenance check of the vendored CSS and icons; do it before bundling).
+- The stylesheet ships bundled in rforge; rforge's bundled copy owns the reference after the D3 merge, and medfit's file is only the starting snapshot (D21).
+- No font files are bundled (Inter and Fira Code are SIL OFL; D20). Marks are bundled only after the artwork is on a pushed ref with a stated license, so provenance is reachable (D20). Mark checks (viewBox, PNG size, webmanifest) need no bundled marks.
+- The standard carries its own bundle version, `yazd-standard vN`, shown in every finding (D28).
+- Only the Inside treatment with the shipped tokens is approved (D24).
 - `--standard` requires PyYAML and reports INCOMPLETE without it (never clean).
 - Sync (`--write`) lives on a separate surface, not on `docs:check`. Command count stays 50 through phase 1; a sync command would make it 51.
 
@@ -51,7 +54,7 @@ Stock system Python and the `real-r-tests` CI job lack PyYAML, and `package.json
 6. Emoji and maintainer links (`warn` only): fixed codepoint table that includes `\uFE0F`, ZWJ sequences and flags, with code blocks stripped; an explicit denylist from the profile for maintainer links. State which files are scanned.
 7. Badge audit: call `badges.audit(path, local=True)` the way `lib/harness.py:1815` does; never reimplement it. Expect the same badge findings if both commands run.
 
-Scope guards (agy): `docaudit.audit()` auto-runs `--eco` and refuses repos without a `DESCRIPTION` (`lib/docaudit.py:864,994-1031`). PR 1 must say what `--standard` does for the non-package hub (own layout, or explicitly unsupported) and reject `--eco --standard` until PR 4.
+Scope guards (agy): `docaudit.audit()` auto-runs `--eco` and refuses repos without a `DESCRIPTION` (`lib/docaudit.py:864,994-1031`). The hub (`mediationverse`) does have a `DESCRIPTION` and a `pkgdown/extra.scss` (verified 2026-12-19), so `docaudit` does not refuse it; for README badges it is exempt by role (D13), while its stylesheet is checked. PR 1 rejects `--eco --standard` until PR 4.
 
 ## PR plan
 
@@ -69,8 +72,8 @@ PR 4 note: `lib/harness.py` is stdlib-only. Gate the call on `site.profile` and 
 - "All-or-nothing" is not possible with several `os.replace` calls. Use a staged apply: write all files to temp names, verify, rename in order, and on a mid-batch failure restore from kept backups and report `partial`, like `lib/harness.py:3188-3225`.
 - Preview shows a per-file sha256 diff; apply is bound to that preview's digest (the `badges` model asks with `input()` at `lib/badges.py:984`, which fails in CLI/agent calls, so use `--write` plus the digest instead).
 - Refuse a dirty tree, `main`, and a symlinked `pkgdown/`.
-- Editing `_pkgdown.yml` must preserve comments (`yaml.safe_dump` would wipe them); prefer replacing whole bundled files and leaving `_pkgdown.yml` to a reported manual fix.
-- Maintainer refresh script keeps the bundle in step with medfit (which authors the stylesheet), recording source commit and sha256.
+- Editing `_pkgdown.yml` must preserve comments (`yaml.safe_dump` would wipe them); replace whole bundled files and leave `_pkgdown.yml` to a reported manual fix: the sidebar is report-only and sync never writes that file (D22).
+- Refreshing the reference is an rforge PR with a bundle version bump (D21); packages adopt it through previewed patches, one PR per repo, targeting each repo's `dev` and applied only after the owner approves adoption (D23, D24). The manifest records source commit and sha256.
 - Bare-repo smoke test before release (MUTATING path).
 
 ## Tests (new, per phase)
@@ -79,12 +82,45 @@ PR 1: planted defect per rule plus a conforming fixture; PyYAML missing gives IN
 PR 2: mixed opted-in and unconfigured packages under `--eco` (PR 4).
 PR 3: mid-batch failure gives `partial`, digest mismatch, dirty and `main` refusal, symlinked `pkgdown/`, manifest sha256 self-check, byte preservation, empty second diff.
 
+## Documentation (create and update)
+
+Documentation ships in the same PR as the behavior it describes, never after. `lib/_sitestd.py` is an internal module, so it gets no reference page and no `lib-modules.md` entry (the public-module cascade does not apply).
+
+**Create (PR 1a)**
+
+| File | Content |
+|---|---|
+| `docs/guides/site-standard.md` | The Command Guide for `--standard`: what it checks, rule ids and severities, the profile in `.rforge.yaml`, the INCOMPLETE cases (PyYAML missing, bad YAML, unsupported layout), the bundle version, what is not enforced (logo width, sidebar), and how to read a finding. Uses the ADHD design-system page pattern (TL;DR, time line, next-step block). |
+| `mkdocs.yml` nav entry | Under the Command Guides group, next to `guides/docs-audit.md`; `test-all.sh` fails on an orphan page. |
+| `docs/tutorials/` walkthrough (PR 1b) | "Bring a package site to the standard": run the check, read one finding, fix it, re-run to clean. Only after the rules it uses exist. |
+
+**Update (PR 1a unless noted)**
+
+| File | Change |
+|---|---|
+| `commands/docs/check.md` | `--standard` in the frontmatter `arguments:` and the `## Usage` body, kept in sync; the `--eco --standard` rejection. |
+| `docs/commands.md` | The `--standard` flag literally (`tests/_check_commands_doc.py` requires `--<name>`). |
+| `docs/guides/docs-audit.md` | A short section and a link to the new guide. |
+| `docs/REFCARD.md`, `docs/command-cards.md` | The flag on the `docs:check` entries. |
+| `docs/configuration.md` | The `site.profile` and `site.layout` keys, with `site.allowlist` unchanged. |
+| `docs/guides/badges.md` | A note that `--standard` calls the same audit and that rows 1, 2, 6 and 9 are not evaluable offline (C1). PR 1b. |
+| `docs/installation.md` | PyYAML as a requirement for `--standard`, and the INCOMPLETE behavior without it. |
+| `CHANGELOG.md` and `docs/changelog.md` | `[Unreleased]` entry; both files mirror. |
+| `CLAUDE.md` and `AGENTS.md` | Only the facts that change (the flag, the module list is unchanged because `_sitestd` is internal); edit CLAUDE.md, then copy to AGENTS.md. |
+| `README.md` | Only if it lists `docs:check` flags. |
+
+**Written standard (outside this repo).** The standard's rule text belongs in `mediation-planning/standards/site/` (D26). rforge keeps the draft in `SPEC-yazd-site-standard-2026-12-19.md`; this session writes nothing there. Each rule in the guide carries an id, a severity and the evidence behind it, so the guide and the future standard stay in step.
+
+**Keeping it current.** Run `python3 scripts/check_docs_adhd.py` (advisory) on the new guide, `python3 tests/_check_commands_doc.py`, `bash tests/test-all.sh` (nav and count gates) and `mkdocs build --strict`. A rule added later updates the guide, the changelog and the planted-defect test in one commit. Each bundle version bump (`yazd-standard vN`) updates the guide's version line and the CHANGELOG.
+
+**Done when:** the guide renders under `mkdocs build --strict`, every updated file above is touched or recorded as already current (`git log -1 -- <file>`), and `grep -rn -- "--standard" docs commands` shows the flag in each place the table names.
+
 ## A2 and counts
 
 `--standard` is additive and does not touch the frozen A2 spec. Edit `tests/a2/test_docs.py` only if a pinned file changes, then run `python3 scripts/refresh_a2_manifest.py --rehash-only`. PR 1 keeps 50 commands; PR 3 may make it 51 (then `version_sync.py` cascade and docs counts apply).
 
 ## Open items
 
-1. Logo width rule: which file and key.
-2. Provenance check of vendored CSS and icons before bundling.
-3. Hub layout: confirm whether the hub is a pkgdown site.
+1. Logo width rule: which file and key. Not enforced until the owner names one.
+2. Provenance: resolved by D20 (no fonts; marks after a pushed, licensed source). The stylesheet is Data-Wise's own medfit file.
+3. Hub layout: resolved (the hub is a pkgdown site with a `DESCRIPTION`; D13 exempts it from README badge rows only).

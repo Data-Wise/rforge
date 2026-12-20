@@ -1,7 +1,7 @@
 ---
 name: rforge:docs:check
 description: Audit documentation content against the package API — calls and signatures in README/vignettes that no longer match the exports
-argument-hint: "[package] [--detailed] [--eco] [--since <tag>] [--fail-on none|warn|error] [--release-docs] [--site URL] [--ref REF] [--run-examples] [--examples-budget-seconds N]"
+argument-hint: "[package] [--detailed] [--eco] [--since <tag>] [--fail-on none|warn|error] [--release-docs] [--standard] [--site URL] [--ref REF] [--run-examples] [--examples-budget-seconds N]"
 arguments:
   - name: package
     description: Package path or name. Omitted, the package you are in (walks up to the nearest DESCRIPTION); outside a package it audits the ecosystem only when a .rforge.yaml manifest exists or --eco is passed.
@@ -34,6 +34,11 @@ arguments:
     description: Local deployment-source ref; requires --site. Never fetches.
     required: false
     type: string
+  - name: standard
+    description: Opt in to the Yazd site-standard stage (stylesheet bundle, pkgdown template keys, .Rbuildignore). Needs `site.profile` in .rforge.yaml and PyYAML; one package, not --eco. Advisory by default; offline.
+    required: false
+    type: boolean
+    default: false
   - name: run-examples
     description: Opt in to supervised working-tree R replay of supported root README transcripts.
     required: false
@@ -66,7 +71,7 @@ python3 -m lib.docaudit --path "<package-or-dir>" --format json
 
 Map the flags straight through: `--detailed` → `--detailed`, `--eco` → `--eco`, `--since <tag>` → `--since <tag>`,
 `--fail-on <level>` → `--fail-on <level>`, `--release-docs` → `--release-docs`, `--site URL` → `--site URL`,
-`--ref REF` → `--ref REF`, `--run-examples` → `--run-examples`,
+`--ref REF` → `--ref REF`, `--standard` → `--standard`, `--run-examples` → `--run-examples`,
 `--examples-budget-seconds N` → `--examples-budget-seconds N`. Omit `--path` to use the current directory (the module itself must be run from the plugin/repo root, so pass `--path` unless you are already there). Read the JSON; render the
 text form with `python3 -m lib.docaudit ...` (no `--format`) when the user wants the plain report.
 
@@ -90,6 +95,9 @@ State it before any finding: "audited `medfit`" is not "audited the ecosystem".
 | `release-news-heading` | warn (`--release-docs`) | `NEWS.md` has no `# <pkg> X.Y.Z` heading for the `DESCRIPTION` version (development `.9000` versions are skipped). |
 | `release-news-wording` | warn (`--release-docs`, needs a tag) | The current NEWS entry says "development version" or "unreleased"; older entries are never scanned. |
 | `release-prose-wording` | warn (`--release-docs`, needs a tag) | README or an article says "development version" or "unreleased" outside code, blockquotes and quoted text. |
+| `standard-stylesheet` | error (`--standard`) | `pkgdown/extra.scss` is missing, its markers are not the four expected, the core block differs from the bundled `yazd-standard` core, or rules sit outside the two blocks. |
+| `standard-template` | error or warn (`--standard`) | `template.bootswatch`, `theme`, `package`, `bslib.preset` or `bslib.bootswatch` in a pkgdown config (error); unknown template keys and a light/dark switch (warn). |
+| `standard-buildignore` | warn (`--standard`) | `.Rbuildignore` lacks `_pkgdown.yml` or `pkgdown/`. |
 | `release-status-version` | info (`--release-docs`, `--detailed`) | `.STATUS` `version:` or the `CLAUDE.md` `**Version:**` line names a version that is neither the `DESCRIPTION` version nor the latest tag. |
 
 Functions with a `...` formal are exempt from the three signature checks. Unlabeled code fences downgrade

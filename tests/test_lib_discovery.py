@@ -540,3 +540,42 @@ def test_site_wrapper_matches_helper(tmp_path):
     _yaml(tmp_path, "site:\n  allowlist:\n    - a.md\n")
     assert discovery._read_site_allowlist(tmp_path) == discovery._read_allowlist(tmp_path, "site") == (["a.md"], False)
     assert discovery._read_site_allowlist(tmp_path / "missing") == ([], False)
+
+
+# --- read_site_profile (#262, T3) -------------------------------------------
+
+def _profile(tmp_path, text):
+    from lib import discovery
+    (tmp_path / ".rforge.yaml").write_text(text, encoding="utf-8")
+    return discovery.read_site_profile(tmp_path)
+
+
+def test_site_profile_reads_two_scalar_keys(tmp_path):
+    got = _profile(tmp_path, "site:\n  profile: mediationverse\n  layout: B  # hub layout\n")
+    assert got == {"profile": "mediationverse", "layout": "B", "duplicates": [], "malformed": False}
+
+
+def test_site_profile_absent_is_all_none(tmp_path):
+    from lib import discovery
+    assert discovery.read_site_profile(tmp_path)["profile"] is None  # no file
+    assert _profile(tmp_path, "manifest: m.yaml\n")["profile"] is None  # no site key
+
+
+def test_site_profile_coexists_with_the_allowlist(tmp_path):
+    from lib import discovery
+    _profile(tmp_path, "site:\n  profile: mediationverse\n  allowlist:\n    - a.md\n")
+    assert discovery._read_site_allowlist(tmp_path) == (["a.md"], False)
+    assert discovery.read_site_profile(tmp_path)["profile"] == "mediationverse"
+
+
+def test_site_profile_reports_duplicate_keys_and_sections(tmp_path):
+    got = _profile(tmp_path, "site:\n  profile: a\n  profile: b\n")
+    assert got["duplicates"] == ["site.profile"]
+    got = _profile(tmp_path, "site:\n  profile: a\nsite:\n  layout: B\n")
+    assert "site" in got["duplicates"]
+
+
+def test_site_profile_flow_style_and_block_scalars_are_malformed(tmp_path):
+    assert _profile(tmp_path, "site: {profile: mediationverse}\n")["malformed"] is True
+    assert _profile(tmp_path, "site:\n  profile: |\n    mediationverse\n")["malformed"] is True
+    assert _profile(tmp_path, "site:\n  profile:\n")["malformed"] is True  # empty value
