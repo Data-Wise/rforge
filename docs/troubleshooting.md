@@ -315,21 +315,24 @@ details on the 4 hook rules.
     Read the reason in the stage, then fix the matching cause:
 
     - PyYAML is not installed: install it (`pip install pyyaml`).
-    - `.rforge.yaml` has no `site.profile: mediationverse` (only that profile exists).
+    - `.rforge.yaml` does not set the profile (only `mediationverse` exists). Write it nested:
+      `site:` on one line, then `profile: mediationverse` indented beneath it.
     - The `site` key is duplicated or malformed in `.rforge.yaml`.
     - No pkgdown configuration was found: add `_pkgdown.yml` (or `pkgdown/_pkgdown.yml`, `inst/_pkgdown.yml`).
 
     See [Check a package site against the Yazd standard](guides/site-standard.md#opt-in).
 
-### `/rforge:badges` marks `cran` or `rhub` "not evaluable offline"
+### `docs:check --standard` marks `cran` or `rhub` badges "not evaluable offline"
 
 !!! warning "Symptom"
-    Under `--standard`, the `standard-badge` findings for the `cran` and `rhub` rules are `info`
-    with "not evaluable offline".
+    In the `docs:check --standard` report, the `standard-badge` findings for the `cran` and `rhub`
+    rules are `info` with "not evaluable offline".
 
 !!! tip "Fix"
-    Those rules need the ecosystem manifest or the network. Re-run with `/rforge:badges --live`
-    or with the manifest available. `--standard` stays offline by design, so the `info` note remains there; the full result comes from `/rforge:badges --live`. See [badges](guides/badges.md).
+    Nothing is wrong with the site. `docs:check --standard` runs the offline badge audit only, and
+    those two rules need the network or the ecosystem manifest. For the full result run
+    `/rforge:badges --live`, or `/rforge:badges --eco` for the manifest members. The `info` note
+    stays in the `--standard` report either way. See [badges](guides/badges.md).
 
 ---
 
