@@ -16,6 +16,12 @@ The full changelog lives in the repository:
 
 ---
 
+## 2.33.1 — 2026-12-20
+
+A patch release with no command-surface change. `/rforge:docs:check --standard` now reads `site.profile` from a strict YAML parse, so flow style, quoted keys, block scalars and anchors are audited instead of returning a false INCOMPLETE (duplicate keys, merge keys, explicit tags, wrong types and invalid YAML stay INCOMPLETE). The emoji rule scans indented list prose, ignores escaped backticks, and handles code spans that cross lines; a favicon symlink that leaves `pkgdown/favicon` is a containment error.
+
+---
+
 ## 2.33.0 — 2026-12-20
 
 `/rforge:docs:check --standard` (#262) checks a package site against the Yazd site standard: stylesheet core, template keys, `.Rbuildignore`, brand marks, favicons, emoji and the offline badge audit. Opt-in through `site.profile: mediationverse`; incomplete input is reported as INCOMPLETE, never clean. 50 commands.
