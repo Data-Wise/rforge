@@ -293,3 +293,65 @@ def test_unlistable_favicon_dir_makes_the_stage_incomplete(tmp_path):
         assert stage["state"] == "incomplete"
     finally:
         d.chmod(0o755)
+
+
+# --- #278: emoji rule markdown edge cases and favicon containment -------------------------------------------
+
+E = "\U0001F680"
+
+
+@pytest.mark.parametrize("text, hit", [
+    (f"- item\n    - nested {E} prose\n", True),                       # 4-space nested list item is prose
+    (f"- item\n\t- nested {E} prose\n", True),                         # tab-indented nested item
+    (f"1. item\n\n    continued {E} paragraph in the item\n", True),   # list continuation after a blank line
+    (f"para\n    lazy {E} continuation\n", True),                      # indented line right after a paragraph
+    (f"- item\n\n    {E} still inside the list\n", True),
+    (f"    {E} real indented code\n", False),                          # start of document
+    (f"para\n\n    {E} code after a blank line\n", False),
+    (f"para\n\n    one\n    {E} two\n", False),                       # multi-line indented code
+    (f"- item\n    ```\n    {E}\n    ```\n", False),                  # indented fence inside a list item
+    (f"- item\n\n    ```r\n    {E}\n    ```\n- next {E}\n", True),    # prose after the fence is still scanned
+    (f"a \\`{E}\\` b\n", True),                                       # escaped backticks are not a span
+    (f"a \\`b `{E}` c\n", False),                                     # escaped tick, then a real span
+    (f"a `x\n{E} y` b\n", False),                                     # span crossing a line break
+    (f"a ``x\n{E}\ny`` b\n", False),
+    (f"a `x\n\n{E} y` b\n", True),                                    # a span cannot cross a blank line
+    (f"a `unclosed\n{E} still prose\n", True),
+    (f"```\n{E}\n```\n\n- list\n    - {E}\n", True),                  # fence then nested prose
+    (f"- a ` tick\n- emoji {E} here\n- b ` tick\n", True),             # a stray tick must not pair across list items
+    (f"- item\n# Heading\n\n    code {E}\n", False),                 # a heading ends the list: indented code again
+])
+def test_emoji_278_markdown_edges(tmp_path, text, hit):
+    (tmp_path / "README.md").write_text(text, encoding="utf-8")
+    assert bool(_sitemarks.check_emoji(tmp_path, B)[0]) is hit, text
+
+
+def test_emoji_278_eight_space_code_in_a_list_is_read_as_prose():
+    """Documented approximation: the list item's content offset is not tracked, so this is flagged."""
+    assert E in _sitemarks._strip_code(f"- item\n\n        {E}\n")
+
+
+def test_emoji_278_planted_defect_control(tmp_path):
+    """The same emoji is flagged in nested list prose and ignored in real fenced and inline code."""
+    (tmp_path / "README.md").write_text(f"- a\n    - nested {E}\n", encoding="utf-8")
+    assert len(_sitemarks.check_emoji(tmp_path, B)[0]) == 1
+    (tmp_path / "README.md").write_text(f"- a\n    - nested `{E}`\n\n```\n{E}\n```\n", encoding="utf-8")
+    assert _sitemarks.check_emoji(tmp_path, B)[0] == []
+
+
+def test_strip_code_278_stays_linear():
+    import time
+    for text in ("- a\n    - `x\n" * 100000, "\\`" * 200000, "\\" * 1000000, "\\" * 500000 + "`", "`a\n" * 200000, "`" * 2000 + "a``" * 50000):
+        t0 = time.time()
+        _sitemarks._strip_code(text)
+        assert time.time() - t0 < 3, text[:12]
+
+
+def test_favicon_symlink_outside_the_directory_gets_a_containment_message(tmp_path):
+    d = fav(tmp_path)
+    outside = tmp_path / "elsewhere.png"
+    outside.write_bytes(png(16, 16))
+    (d / "link.png").symlink_to(outside)
+    got = _sitemarks.check_favicons(tmp_path, B)
+    assert sev(got) == [("standard-favicon", "error")]
+    assert "outside" in got[0]["message"] and "not a complete PNG" not in got[0]["message"]

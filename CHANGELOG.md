@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `docs:check --standard` emoji rule (#278): 4-space or tab-indented prose in lists is scanned (indented code needs a blank line before it and no enclosing list), backslash-escaped backticks no longer open code spans, inline spans may cross line breaks within a paragraph, and a favicon symlink that leaves `pkgdown/favicon` reports a containment error instead of "not a complete PNG".
+
 ---
 
 ## [2.33.0] - 2026-12-20
