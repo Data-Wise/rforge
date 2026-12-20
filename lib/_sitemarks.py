@@ -208,6 +208,7 @@ _FENCE = re.compile(r"[ \t]*(`{3,}|~{3,})(.*)$")
 _FENCE_TOP = re.compile(r" {0,3}(`{3,}|~{3,})(.*)$")
 _HEADING = re.compile(r" {0,3}#{1,6}(?:[ \t]|$)")
 _LIST_ITEM = re.compile(r"[ \t]*(?:[-*+]|\d{1,9}[.)])(?:[ \t]|$)")
+_LIST_ITEM_TOP = re.compile(r" {0,3}(?:[-*+]|\d{1,9}[.)])(?:[ \t]|$)")  # outside a list a 4-space indent is code, not an item
 
 
 def _strip_code(text):
@@ -220,6 +221,7 @@ def _strip_code(text):
     tracked (code indented 8+ spaces inside an item is read as prose); a list is considered over only by a
     non-indented non-list line after a blank; block quotes, setext headings, HTML blocks and tables are not modeled.
     """
+    text = text.removeprefix("\ufeff")
     paras, cur = [], []
     fence, in_list, boundary = None, False, True  # boundary: start, blank line or end of a block
 
@@ -246,13 +248,13 @@ def _strip_code(text):
         if indented and not in_list and boundary:
             flush()
             continue  # indented code; boundary stays True so the next indented line is code too
-        if not indented:
+        if (_LIST_ITEM if in_list else _LIST_ITEM_TOP).match(line):
+            flush()  # each item, nested or not, is its own paragraph, so a stray tick cannot pair across items
+            in_list = True
+        elif not indented:
             if _HEADING.match(line):
                 flush()
                 in_list = False
-            elif _LIST_ITEM.match(line):
-                flush()  # each item is its own paragraph, so a stray tick cannot pair across items
-                in_list = True
             elif boundary:
                 in_list = False
         boundary = False
