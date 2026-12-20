@@ -320,7 +320,7 @@ Other fenced code, such as a pasted check log, is ignored. A code fence left ope
 
 The audit also flags feasibility day counts outside fences (`day-count`), a `read` date before the newest check log or in the future (`stale-date`), a file older than the newest check log (`older-than-check`), a missing `cran-comments.md` (`missing-comments`), a source commit that does not match `--tag` (`source-mismatch`), and CRAN pages that could not be read (`cran-unavailable`). Prose that starts with `Not run` gives `legacy-not-run` (a warning); move the list into the block. Without a block, `not_run` is `null` and a `no-declaration` warning appears (exit 1), so text the audit does not recognize as a block can never read as clean.
 
-It is `null` as well when CRAN could not be read. `not_run` holds the declared flavor names only after a successful CRAN read. A package that is not on CRAN yet is checked against the flavors page alone (`not-on-cran` note).
+`not_run` is `null` as well when CRAN could not be read. `not_run` holds the declared flavor names only after a successful CRAN read. A package that is not on CRAN yet is checked against the flavors page alone (`not-on-cran` note).
 
 Every audit carries one `manual-review` note: prose is not read, so compare each
 CRAN statement with the CRAN check page yourself. An `ok` result covers structure
