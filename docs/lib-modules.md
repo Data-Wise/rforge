@@ -351,4 +351,4 @@ stages gate warn/error. No site build/deploy/fetch; example replay is opt-in.
 
 ## Internal modules
 
-The CRAN stages sit on internal modules with no reference page (`_crancomments`, `_cransubmit`, `_crantests`, `_cranio`, `_cranparse`, `_cranclassify`, `_cranstate`, `_crandiff`). They are subject to refactor: call them through `lib.rcmd` or `lib.cranstatus`, not directly. The one documented direct call is `python3 -m lib._cransubmit policy`.
+The CRAN stages sit on internal modules with no reference page (`_crancomments`, `_cransubmit`, `_crantests`, `_cranio`, `_cranparse`, `_cranclassify`, `_cranstate`, `_crandiff`). The `docs:check` stages sit on their own internal modules (`_sitestd`, `_sitemarks`, `_docsite`, `_docrelease`, `_docexamples`), reached through `lib.docaudit`. They are subject to refactor: call the CRAN ones through `lib.rcmd` or `lib.cranstatus` and the docs ones through `lib.docaudit`, not directly. The one documented direct call is `python3 -m lib._cransubmit policy`.

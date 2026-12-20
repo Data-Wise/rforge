@@ -83,7 +83,7 @@ are not a replacement for reading the release over.
 
 ## Site standard (opt in)
 
-`--standard` adds the Yazd site-standard stage (stylesheet, template keys, `.Rbuildignore`). It is
+`--standard` adds the Yazd site-standard stage (stylesheet, template keys, `.Rbuildignore`, SVG marks, favicons and web manifest, emoji in prose, offline badge audit). It is
 offline, needs `site.profile` in `.rforge.yaml`, and covers one package. See the
 [site standard guide](site-standard.md).
 
