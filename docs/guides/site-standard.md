@@ -32,6 +32,11 @@ audits one package; combining it with `--eco` is rejected.
 Every finding names the bundle version. Put package-specific rules between the
 `package-local` markers; the core block is not edited by hand.
 
+| `standard-mark` | error | A `pkgdown/brand/*.svg` has a DTD or entity, is over 5 MB, is not parseable SVG, or its `viewBox` is not `-30 0 460 460`. |
+| `standard-favicon` | error | A `pkgdown/favicon/*.png` is truncated or not square; `site.webmanifest` is invalid JSON, names a missing icon, or declares a wrong size. |
+| `standard-emoji` | warn | Emoji in the prose of `README`, `NEWS.md` or `pkgdown/index.md`; code spans and fences are ignored. |
+| `standard-badge` | warn / info | The offline `/rforge:badges` findings. `cran` and `rhub` need the manifest or the network, so they show as `info`, "not evaluable offline". |
+
 ## Fix a finding
 
 1. Copy the bundled stylesheet: `lib/sitestd_assets/extra.scss` in the plugin.
@@ -41,7 +46,8 @@ Every finding names the bundle version. Put package-specific rules between the
 
 ## Not covered yet
 
-Logo width, image formats and the web manifest are planned for the next release. Badge
-conformance is the job of [`/rforge:badges`](badges.md).
+Logo width (no file or key is named) and a maintainer-link denylist (no profile key) are
+listed under `not_enforced` in the JSON stage and not checked. The stage also lists the
+files it scanned for emoji. Badge conformance itself is the job of [`/rforge:badges`](badges.md).
 
 **Next step** — [Read the docs audit guide](docs-audit.md).

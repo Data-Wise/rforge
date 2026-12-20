@@ -561,7 +561,7 @@ Audit documentation content against the package API: calls and signatures in `RE
 /rforge:docs:check --eco --detailed
 ```
 
-**Checks:** `signature-named-arg` (error), `signature-names` and `signature-arity` (warn), `scannability` (info), `coverage` (warn, `--since` only), with `--standard` the `standard-*` checks (error/warn), and with `--release-docs` the `release-*` checks (warn, plus info for stale status files). The first report line states the resolved scope; the summary line states how many exports were checked. Suppress findings with `docs.allowlist` in `.rforge.yaml`.
+**Checks:** `signature-named-arg` (error), `signature-names` and `signature-arity` (warn), `scannability` (info), `coverage` (warn, `--since` only), with `--standard` the `standard-*` checks (stylesheet, template, buildignore, mark, favicon, emoji, badge), and with `--release-docs` the `release-*` checks (warn, plus info for stale status files). The first report line states the resolved scope; the summary line states how many exports were checked. Suppress findings with `docs.allowlist` in `.rforge.yaml`.
 
 ---
 

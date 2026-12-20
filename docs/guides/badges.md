@@ -179,4 +179,7 @@ python3 -m lib.badges --path /path/to/package --format json --fail-on error
 The default threshold is `none`. Choose `error` or `warn` to exit 1 at
 that severity or higher. Exit 2 indicates a blocked or incomplete operation.
 
+`/rforge:docs:check --standard` runs the same offline audit and reports its findings under
+`standard-badge`; see the [site standard guide](site-standard.md).
+
 **Next step** — [Review the command reference](../commands.md#rforgebadges).
