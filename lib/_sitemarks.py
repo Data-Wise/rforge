@@ -36,7 +36,7 @@ def _inside(root, path):
     try:
         Path(path).resolve().relative_to(Path(root).resolve())
         return True
-    except (ValueError, OSError):
+    except (ValueError, OSError, RuntimeError):  # RuntimeError: symlink loop on Python 3.11 and 3.12
         return False
 
 
@@ -112,8 +112,11 @@ def check_favicons(root, bundle):
     pngs = sorted(p for p in base.iterdir() if p.suffix.lower() == ".png")  # OSError -> audit_marks marks INCOMPLETE
     for png in pngs:
         rel = f"{FAVICON_DIR}/{png.name}"
+        if not _inside(base, png):
+            err(rel, f"resolves outside {FAVICON_DIR}/ (a symlink or path that leaves the favicon directory)")
+            continue
         try:
-            size = png_size(png) if _inside(base, png) else None
+            size = png_size(png)
         except OSError as exc:
             err(rel, f"unreadable: {type(exc).__name__}")
             continue
@@ -162,49 +165,100 @@ def check_favicons(root, bundle):
     return findings
 
 
-def _strip_spans(line):
-    """Remove inline code spans per CommonMark: a run of N backticks closes on the next run of exactly N (linear)."""
-    runs = [(m.start(), m.end()) for m in re.finditer(r"`+", line)]
+def _strip_spans(text):
+    """Remove inline code spans per CommonMark: a run of N backticks closes on the next run of exactly N.
+
+    `text` is one paragraph (lines joined by newlines), so a span may cross a line break. A backtick preceded by an
+    odd number of backslashes is literal: it is dropped from the front of an opening run (inside a span a backslash
+    is literal, so a closing run uses its raw length). Linear: per-length cursors only move forward.
+    """
+    runs = []  # (start, end, opener length, closer length)
+    for m in re.finditer(r"(?<!\\)(\\*)(`+)", text):
+        st, en = m.start(2), m.end(2)
+        opener = en - st - (1 if len(m.group(1)) % 2 else 0)
+        runs.append((st, en, opener, en - st))
     if not runs:
-        return line
-    out, pos, i = [], 0, 0
+        return text
     by_len = {}
-    for idx, (st, en) in enumerate(runs):
-        by_len.setdefault(en - st, []).append(idx)
-    cursor = dict.fromkeys(by_len, 0)  # per-length index; only moves forward, so the scan stays linear
+    for idx, run in enumerate(runs):
+        by_len.setdefault(run[3], []).append(idx)
+    cursor = dict.fromkeys(by_len, 0)
+    out, pos, i = [], 0, 0
     while i < len(runs):
-        st, en = runs[i]
-        lst, k = by_len[en - st], cursor[en - st]
-        while k < len(lst) and lst[k] <= i:
-            k += 1
-        cursor[en - st] = k
-        nxt = lst[k] if k < len(lst) else None
-        if nxt is None:
+        st, en, want, _ = runs[i]
+        lst = by_len.get(want)
+        if not lst:  # escaped single tick (want 0) or a length with no run at all
             i += 1
             continue
-        out.append(line[pos:st])
-        pos = runs[nxt][1]
-        i = nxt + 1
-    out.append(line[pos:])
+        k = cursor[want]
+        while k < len(lst) and lst[k] <= i:
+            k += 1
+        cursor[want] = k
+        if k == len(lst):
+            i += 1
+            continue
+        out.append(text[pos:en - want])
+        pos = runs[lst[k]][1]
+        i = lst[k] + 1
+    out.append(text[pos:])
     return "".join(out)
 
 
+_FENCE = re.compile(r"[ \t]*(`{3,}|~{3,})(.*)$")
+_FENCE_TOP = re.compile(r" {0,3}(`{3,}|~{3,})(.*)$")
+_HEADING = re.compile(r" {0,3}#{1,6}(?:[ \t]|$)")
+_LIST_ITEM = re.compile(r"[ \t]*(?:[-*+]|\d{1,9}[.)])(?:[ \t]|$)")
+
+
 def _strip_code(text):
-    """Blank fenced blocks, 4-space code and inline code spans in one linear pass (no backtracking regex)."""
-    out, fence = [], None
+    """Blank fenced blocks, indented code and inline code spans in one linear pass (no backtracking regex).
+
+    Approximation of CommonMark, not a parser. A line indented 4+ spaces or a tab is indented code only at the start
+    of the document or after a blank line, and never inside a list (it is a list item, nested item or continuation:
+    prose). A fence inside a list may be indented any amount. Inline spans are matched per paragraph, so they may
+    cross line breaks but not blank lines or block code. Still wrong: a list item's real content offset is not
+    tracked (code indented 8+ spaces inside an item is read as prose); a list is considered over only by a
+    non-indented non-list line after a blank; block quotes, setext headings, HTML blocks and tables are not modeled.
+    """
+    paras, cur = [], []
+    fence, in_list, boundary = None, False, True  # boundary: start, blank line or end of a block
+
+    def flush():
+        if cur:
+            paras.append(_strip_spans("\n".join(cur)))
+            cur.clear()
+
     for line in text.split("\n"):
-        m = re.match(r" {0,3}(`{3,}|~{3,})(.*)$", line)
+        m = (_FENCE if in_list else _FENCE_TOP).match(line)
         if fence:
             if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) and not m.group(2).strip():
-                fence = None
+                fence, boundary = None, True
             continue
         if m and not (m.group(1)[0] == "`" and "`" in m.group(2)):
+            flush()
             fence = m.group(1)
             continue
-        if line.startswith(("    ", "\t")):
+        if not line.strip():
+            flush()
+            boundary = True
             continue
-        out.append(_strip_spans(line))
-    return "\n".join(out)
+        indented = line.startswith(("    ", "\t"))
+        if indented and not in_list and boundary:
+            flush()
+            continue  # indented code; boundary stays True so the next indented line is code too
+        if not indented:
+            if _HEADING.match(line):
+                flush()
+                in_list = False
+            elif _LIST_ITEM.match(line):
+                flush()  # each item is its own paragraph, so a stray tick cannot pair across items
+                in_list = True
+            elif boundary:
+                in_list = False
+        boundary = False
+        cur.append(line)
+    flush()
+    return "\n".join(paras)
 
 
 def check_emoji(root, bundle, skipped=None):
