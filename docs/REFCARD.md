@@ -102,7 +102,7 @@ The slash commands below are for Claude Code.
 │                           [check (incoming)], description, build-hygiene,   │
 │                           docs-consistency, site-leaks, cran-tests,         │
 │                           [submission-holds], revdep                        │
-│                           (strict ERROR or failed revdep blocks ready)      │
+│                           (strict ERROR, failed or incomplete revdep blocks)│
 │                                                                             │
 │  DIFF-AWARE --changed on r:check / r:test / r:lint (v2.11-2.13)             │
 │    --changed [--base <ref>]  scope to changed packages vs the baseline      │

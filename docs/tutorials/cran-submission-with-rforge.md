@@ -226,7 +226,8 @@ With a green gate and reviewed `cran-comments.md`, hand off to the ecosystem-lev
 
 - **[CRAN release prep](cran-release-prep.md)** — the broader ecosystem release workflow
 - **[CRAN submission command guide](../guides/cran-submission.md)** — the per-command reference + safety model
-- **[Read CRAN check results](read-cran-check-results.md)** and **[macbuilder safely](macbuilder-safely.md)** — after you submit
+- **[macbuilder safely](macbuilder-safely.md)** — a macOS check before you submit
+- **[Read CRAN check results](read-cran-check-results.md)** — after you submit
 - **[R-universe early-access](r-universe-early-access.md)** — ship binaries to users *while* CRAN reviews (`r:submit --universe`)
 
 ??? note "Related commands"
