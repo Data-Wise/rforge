@@ -3,15 +3,15 @@
 !!! tip "TL;DR (30 seconds)"
     - **What:** one-command answers to "how do I find out X about my packages?", most run for real.
     - **Why:** you know what you want to check and just need the command.
-    - **How:** find your question in the headings below, copy the command. Mostly read-only, no R needed; `announce` writes a local draft file.
-    - **Next:** recipes that write files live in the [tutorials](tutorials/README.md).
+    - **How:** find your question in the headings below, copy the command. Mostly read-only; `tidy` needs R, and `announce` writes a local draft file.
+    - **Next:** recipes that change a package live in the [tutorials](tutorials/README.md).
 
 ⏱️ **1 minute** per recipe • 🟢 Beginner • ✓ 1 command each
 
 Every recipe that shows output was run against a throwaway two-package ecosystem: `corepkg` (no dependencies) and
 `apppkg` (imports `corepkg`). The ecosystem path is shortened to `~/r-eco`, and long output is trimmed to the lines
 that matter. The deps-sync and tidy recipes only point to a tutorial and show no output. The badges, announce, harness and site-standard recipes show the command and what it reports, not captured output. The `/rforge:` commands run the same
-`python3 -m lib.*` modules shown here.
+`python3 -m lib.*` modules; the last four recipes show the slash command.
 
 For intent-driven examples that run several analyses at once, see the
 [Orchestrator cookbook](tutorials/orchestrator-cookbook.md).
@@ -148,7 +148,7 @@ Needs R with `lintr`, `usethis` and `styler`. Full walkthrough: [Tidy a package]
 /rforge:badges ~/r-eco/corepkg
 ```
 
-Audits the package README against the standard badge set, offline. Add `--sync` to preview the diff; only `--sync --write` applies it. Full walkthrough: [Check README badges](guides/badges.md).
+Audits the package README against the standard badge set, offline. Add `--sync` to preview the README badge changes; only `--sync --write` applies it. Full walkthrough: [Check README badges](guides/badges.md).
 
 ## Is my release post accurate?
 
@@ -156,7 +156,7 @@ Audits the package README against the standard badge set, offline. Add `--sync` 
 /rforge:announce ~/r-eco/corepkg --tag v1.0.0
 ```
 
-Drafts LinkedIn, Bluesky and Mastodon posts to a local file and checks each claim against the release tag. It never posts and writes the draft to `announce/<pkg>-<version>-posts.md` in the current directory. Full walkthrough: [Release announcements](guides/announce.md).
+Drafts LinkedIn, Bluesky and Mastodon posts to a local file and checks each claim against the release tag. It never posts. It writes the draft to `announce/<pkg>-<version>-posts.md` in the current directory, so run it outside the package repo. Full walkthrough: [Release announcements](guides/announce.md).
 
 ## Is my agent harness sound?
 
