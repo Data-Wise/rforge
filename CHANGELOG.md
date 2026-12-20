@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `docs:check --standard`: a symlink loop in the audited tree no longer raises `RuntimeError` on Python 3.11 and 3.12 in `lib/_sitestd.py` (found in the v2.33.1 release review).
+
 ---
 
 ## [2.33.1] - 2026-12-20
