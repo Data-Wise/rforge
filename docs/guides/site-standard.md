@@ -3,7 +3,7 @@
 5 minutes · One package · Offline
 
 !!! tip "TL;DR (30 seconds)"
-    - **What:** `/rforge:docs:check --standard` checks that a pkgdown site uses the shared Yazd identity: the bundled stylesheet core, no stock Bootswatch theme, and the build-ignore entries.
+    - **What:** `/rforge:docs:check --standard` checks that a pkgdown site uses the shared Yazd identity: the bundled stylesheet core, no stock Bootswatch theme, the build-ignore entries, the SVG marks, the favicons and web manifest, no emoji in prose (warn), and the offline badge audit.
     - **Run:** `/rforge:docs:check --standard --fail-on error` in a package whose `.rforge.yaml` sets `site.profile: mediationverse`.
     - **Read:** `error` = the site departs from the standard; `INCOMPLETE` = the check could not run, which is not a pass.
 

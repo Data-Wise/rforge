@@ -100,7 +100,9 @@ The slash commands below are for Claude Code.
 │    r:check --incoming     + opt-in CRAN-incoming _R_CHECK_* bundle          │
 │    cran-prep stages:      check, check (noSuggests), check (suggests-only), │
 │                           [check (incoming)], description, build-hygiene,   │
-│                           docs-consistency  (strict ERROR blocks ready)     │
+│                           docs-consistency, site-leaks, cran-tests,         │
+│                           [submission-holds], revdep                        │
+│                           (strict ERROR or failed revdep blocks ready)      │
 │                                                                             │
 │  DIFF-AWARE --changed on r:check / r:test / r:lint (v2.11-2.13)             │
 │    --changed [--base <ref>]  scope to changed packages vs the baseline      │
@@ -205,6 +207,14 @@ As of v1.3.0 the plugin is self-contained — slash commands dispatch to pure-Py
 | `lib.s7review` | S7 convention checker; `--eco`/`--runtime` (v2.10.0) | <2s |
 | `lib.changed` | Diff-aware `--changed` + baseline cache (v2.10.0) | <2s |
 | `lib.scaffold` | `r:use-*` scaffolding (v2.10.0) | <1s |
+| `lib.sitelint` | pkgdown deploy leak guard (v2.16.0) | <2s |
+| `lib.tidyaudit` | Tidyverse-conventions audit (v2.19.0) | <2s |
+| `lib.rstatus` | `.STATUS` recap and sync for `restore`/`finish` (v2.20.0) | <1s |
+| `lib.docaudit` | `docs:check` content audit (v2.21.0) | <5s |
+| `lib.announce` | Release-post accuracy gate (v2.24.0) | <2s |
+| `lib.cranstatus` | CRAN check-status reader (v2.26.0) | net |
+| `lib.harness` | Agent-harness review and setup (v2.28.0) | <2s |
+| `lib.badges` | README badge audit (v2.29.0) | <2s |
 
 See [`docs/lib-modules.md`](lib-modules.md) and the [reference API docs](reference/discovery.md) for full call signatures.
 

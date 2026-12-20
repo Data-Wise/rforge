@@ -159,7 +159,10 @@ Restart Claude Code so the commands register, then verify with `/help` (look for
 
 ## 🆕 What's new in {{ rforge.version }}
 
-**Stricter CRAN-prep verdicts and a structured comments audit, no new commands.** `/rforge:r:cran-prep` now returns `blocked` and exits 1 when the reverse-dependency check fails or is incomplete (a `--no-revdep` skip does not block). `--check` reads one fenced `rforge-cran` block in `cran-comments.md` instead of parsing prose, and the draft ends with a block of `TODO` values that keeps the audit incomplete until you fill them in. `--tag` builds from the commit's tree object, so `export-ignore` no longer drops files. See the [changelog](changelog.md).
+**A site-standard audit, no new commands.** `/rforge:docs:check --standard` checks one package site against the Yazd site standard: the `extra.scss` core by hash, forbidden template keys, `.Rbuildignore`, SVG marks, favicons and the web manifest, emoji in prose (warn) and the offline badge audit. It is opt-in through `site.profile: mediationverse` in `.rforge.yaml`, and missing or ambiguous input reports INCOMPLETE, never clean. See the [site standard guide](guides/site-standard.md) and the [changelog](changelog.md).
+
+??? note "From 2.32.0"
+    **Stricter CRAN-prep verdicts and a structured comments audit, no new commands.** `/rforge:r:cran-prep` now returns `blocked` and exits 1 when the reverse-dependency check fails or is incomplete (a `--no-revdep` skip does not block). `--check` reads one fenced `rforge-cran` block in `cran-comments.md` instead of parsing prose, and the draft ends with a block of `TODO` values that keeps the audit incomplete until you fill them in. `--tag` builds from the commit's tree object, so `export-ignore` no longer drops files. See the [changelog](changelog.md).
 
 ??? note "From 2.31.0"
     **Release-tag preparation and a comments audit, no new commands.** `/rforge:r:cran-prep --tag TAG`
