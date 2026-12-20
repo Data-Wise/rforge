@@ -324,7 +324,7 @@ read: 2026-12-03
 not-run: r-release-macos-x86_64
 not-run: r-devel-windows-x86_64
 ```
-````text
+````
 
 Keys are `read` (one ISO date, required) and `not-run` (zero or more, one exact
 CRAN flavor name per line, as listed on CRAN's flavors page). An unknown key, a

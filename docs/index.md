@@ -81,7 +81,7 @@ flowchart TD
     J -- "no" --> L["Browse the Reference Card"]
 ```
 
-*In words:* to ship to CRAN run `cran-prep`; for ecosystem health run `status`; after changing code run `analyze`; for docs against the API run `docs:check`; for a quick pre-commit sanity pass run `quick`; for a deep dive or release prep run `thorough`; otherwise browse the Reference Card.
+*In words:* to ship to CRAN run `r:cran-prep`; for ecosystem health run `status`; after changing code run `analyze`; for docs against the API run `docs:check`; for a quick pre-commit sanity pass run `quick`; for a deep dive or release prep run `thorough`; otherwise browse the Reference Card.
 
 Not sure yet? Start with `/rforge:quick`, then see the [Reference Card](REFCARD.md) for all {{ rforge.command_count }} commands.
 
