@@ -1,17 +1,17 @@
 # 🍳 Cookbook: task recipes
 
 !!! tip "TL;DR (30 seconds)"
-    - **What:** one-command answers to "how do I find out X about my packages?", each run for real.
+    - **What:** one-command answers to "how do I find out X about my packages?", most run for real.
     - **Why:** you know what you want to check and just need the command.
-    - **How:** find your question in the headings below, copy the command. Read-only, no R needed.
-    - **Next:** recipes that write files live in the [tutorials](tutorials/README.md).
+    - **How:** find your question in the headings below, copy the command. Mostly read-only and no R needed, except `tidy` (needs R) and `announce` (writes a local draft file).
+    - **Next:** recipes that change a package live in the [tutorials](tutorials/README.md).
 
 ⏱️ **1 minute** per recipe • 🟢 Beginner • ✓ 1 command each
 
 Every recipe that shows output was run against a throwaway two-package ecosystem: `corepkg` (no dependencies) and
 `apppkg` (imports `corepkg`). The ecosystem path is shortened to `~/r-eco`, and long output is trimmed to the lines
-that matter. The last two recipes only point to a tutorial and show no output. The `/rforge:` commands run the same
-`python3 -m lib.*` modules shown here.
+that matter. The deps-sync and tidy recipes show a command and point to a tutorial, with no captured output. The badges, announce, harness and site-standard recipes show the command and what it reports, not captured output. The `/rforge:` commands run the same
+`python3 -m lib.*` modules; the last four recipes show the slash command.
 
 For intent-driven examples that run several analyses at once, see the
 [Orchestrator cookbook](tutorials/orchestrator-cookbook.md).
@@ -141,6 +141,38 @@ python3 -m lib.rcmd --kind tidy --path ~/r-eco/corepkg
 ```
 
 Needs R with `lintr`, `usethis` and `styler`. Full walkthrough: [Tidy a package](tutorials/tidy-your-package.md).
+
+## Are my README badges correct?
+
+```text
+/rforge:badges ~/r-eco/corepkg
+```
+
+Audits the package README against the standard badge set, offline. Add `--sync` to preview the rewrite of the hub dashboard badge table; only `--sync --write` applies it, after you approve the diff. Full walkthrough: [Check README badges](guides/badges.md).
+
+## Is my release post accurate?
+
+```text
+/rforge:announce ~/r-eco/corepkg --tag v1.0.0
+```
+
+Drafts LinkedIn, Bluesky and Mastodon posts to a local file and checks each claim against the release tag. It never posts. It writes the draft to `announce/<pkg>-<version>-posts.md` in the current directory, so run it outside the package repo. Full walkthrough: [Release announcements](guides/announce.md).
+
+## Is my agent harness sound?
+
+```text
+/rforge:harness:review ~/r-eco/corepkg
+```
+
+Read-only audit of the package's agent harness; reports `status: none` when there is none. Full walkthrough: [Agent harness](guides/harness.md).
+
+## Does my site match the Yazd standard?
+
+```text
+/rforge:docs:check ~/r-eco/corepkg --standard --fail-on error
+```
+
+Offline check of one package's pkgdown site; needs `site.profile` in `.rforge.yaml`. `error` means the site departs from the standard; `INCOMPLETE` is not a pass. Full walkthrough: [Site standard](guides/site-standard.md).
 
 ---
 
