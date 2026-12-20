@@ -196,7 +196,7 @@ flowchart TD
     F --> G
 ```
 
-*In words:* `r:cran-prep` runs the dev cycle, builds the tarball and inspects it; leaked artifacts are surfaced as an advisory, then `rcmdcheck` runs on the tarball, where errors, warnings or real NOTEs block, and otherwise the ecosystem pass ends in ready.
+*In words:* `r:cran-prep` runs the dev cycle, builds the tarball and inspects it; leaked artifacts are surfaced as an advisory, then `rcmdcheck` runs on the tarball, where errors, warnings or real NOTEs block, and otherwise the ecosystem pass can end in ready.
 
 → [Win-builder + tarball-check tutorial](../tutorials/cran-winbuilder-tarball-check.md)
 
@@ -268,7 +268,7 @@ flowchart LR
     B -- "no" --> E
 ```
 
-*In words:* Run `r:deps-sync` as a report; if entries are missing or misclassified, `--write` applies the adds and moves and a rerun leaves only unused entries, which you review by hand, and with no problems you go straight to that review.
+*In words:* Run `r:deps-sync` as a report; if entries are missing or misclassified, `--write` applies the adds and moves and a rerun leaves only unused entries, which you review by hand, and with none you skip `--write` and go straight to that review.
 
 → [Dependency reconciliation](../tutorials/dependency-reconciliation.md) (~6 min)
 
