@@ -60,6 +60,8 @@ def _parsed_profile(path):
         pass
 
     def mapping(loader, node, deep=False):
+        if not isinstance(node, yaml.MappingNode):
+            raise yaml.YAMLError("not a mapping")
         seen = set()
         for key_node, _ in node.value:
             key = loader.construct_object(key_node, deep=True)
@@ -72,7 +74,7 @@ def _parsed_profile(path):
     Strict.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, mapping)
     try:
         site = (yaml.load(path.read_text(encoding="utf-8"), Loader=Strict) or {}).get("site")
-    except (yaml.YAMLError, OSError, UnicodeDecodeError, AttributeError, RecursionError):
+    except (yaml.YAMLError, OSError, UnicodeDecodeError, AttributeError, RecursionError, ValueError, TypeError):
         return "ambiguous"
     value = site.get("profile") if isinstance(site, dict) else None
     return value if isinstance(value, str) else None
@@ -228,9 +230,14 @@ def check_buildignore(root, bundle, stage, configs=("_pkgdown.yml",)):
             except re.error:
                 continue  # R skips an invalid pattern with a warning; so does this check
     checks_ = [(rel, (rel,)) for rel in configs if not rel.startswith("pkgdown/")]
-    checks_.append(("pkgdown/", ("pkgdown", "pkgdown/index.html")))
+    checks_.append(("pkgdown/", None))
     for label, targets in checks_:
-        if not any(p.search(t) for p in patterns for t in targets):
+        if targets is None:  # the directory: a rule for "pkgdown", or one that matches unrelated file types under it
+            covered = any(p.search("pkgdown") or all(p.search(t) for t in ("pkgdown/extra.scss", "pkgdown/zz-probe", "pkgdown/a.html"))
+                          for p in patterns)
+        else:
+            covered = any(p.search(t) for p in patterns for t in targets)
+        if not covered:
             findings.append(_finding(bundle, "standard-buildignore", "warn", ".Rbuildignore",
                                      f"no entry ignores {label}; add one so the site sources stay out of the tarball"))
     return findings

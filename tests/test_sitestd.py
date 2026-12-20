@@ -424,3 +424,20 @@ def test_duplicate_keys_in_any_yaml_form_are_incomplete(tmp_path, profile):
 def test_quoted_site_prefixed_keys_are_valid(tmp_path):
     prof = 'site_url: x\n"site_url": y\n' if False else "'sitemap': true\nsite:\n  profile: mediationverse\n"
     assert _sitestd.audit(site(tmp_path, profile=prof))["state"] == "complete"
+
+
+# --- fifth round ---
+@pytest.mark.parametrize("rules", ["\\.html$", "html$", "index\\.html$"])
+def test_html_rules_do_not_cover_pkgdown(tmp_path, rules):
+    root = site(tmp_path, buildignore=False)
+    (root / ".Rbuildignore").write_text("^_pkgdown\\.yml$\n" + rules + "\n", encoding="utf-8")
+    assert any("pkgdown/" in f["message"] for f in _sitestd.audit(root)["findings"] if f["check"] == "standard-buildignore")
+
+
+@pytest.mark.parametrize("profile", [
+    "x: !!map hello\nsite:\n  profile: mediationverse\n",
+    "x: !!map [1]\nsite:\n  profile: mediationverse\n",
+    "d: 2026-02-30\nsite:\n  profile: mediationverse\n",
+])
+def test_yaml_constructor_errors_are_incomplete_not_a_crash(tmp_path, profile):
+    assert _sitestd.audit(site(tmp_path, profile=profile))["state"] == "incomplete"
