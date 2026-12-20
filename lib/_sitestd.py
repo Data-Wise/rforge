@@ -49,31 +49,40 @@ def _inside(root, path):
         return False
 
 
+class _Ambiguous(Exception):
+    """A form the standard stage refuses to guess at; the message is a fixed reason, never file text."""
+
+
 def _parsed_profile(path):
     """`{"profile", "layout"}` from a strict YAML parse of `.rforge.yaml` `site:`; values are a string or None.
 
-    Returns "unavailable" when PyYAML is missing and `("ambiguous", reason)` when the file cannot be read or parsed,
-    has a duplicate key or a `<<` merge key, or has a value of the wrong type (root and `site` must be mappings;
-    `profile` and `layout` must be strings). A missing file or key gives None. The parser is the authority.
+    Returns "unavailable" when PyYAML is missing and `("ambiguous", reason)` for anything it cannot be sure of: an
+    unreadable file, invalid YAML, several documents, an explicit tag, a `<<` merge key, a duplicate key, or a value
+    of the wrong type (root and `site` must be mappings; `profile` and `layout` strings). Any other failure of the
+    parse or the extraction is ambiguous too. A missing file or key gives None. Reasons never quote the file.
     """
     try:
         import yaml
     except ImportError:
         return "unavailable"
+
+    class _DuplicateKeyError(yaml.YAMLError):
+        pass
+
     class Strict(yaml.SafeLoader):
         pass
 
     def mapping(loader, node, deep=False):
         if not isinstance(node, yaml.MappingNode):
-            raise yaml.YAMLError("not a mapping")
+            raise _Ambiguous("not a mapping")
         seen = set()
         for key_node, _ in node.value:
             if key_node.tag == "tag:yaml.org,2002:merge":
-                raise yaml.YAMLError("merge key `<<`")  # merged keys would skip the duplicate check
+                raise _Ambiguous("a `<<` merge key")  # merged keys would skip the duplicate check
             key = loader.construct_object(key_node, deep=True)
             ident = ("nan",) if isinstance(key, float) and key != key else key
-            if ident in seen:  # unhashable keys raise TypeError, which the caller treats as ambiguous
-                raise yaml.YAMLError(f"duplicate key {key!r}")
+            if ident in seen:  # an unhashable key raises TypeError, caught below as ambiguous
+                raise _DuplicateKeyError()
             seen.add(ident)
         return yaml.SafeLoader.construct_mapping(loader, node, deep)
 
@@ -85,24 +94,28 @@ def _parsed_profile(path):
     except (OSError, UnicodeDecodeError) as exc:
         return ("ambiguous", f"could not be read ({type(exc).__name__})")
     try:
+        for event in yaml.parse(text, Loader=yaml.SafeLoader):
+            if getattr(event, "tag", None) is not None:
+                raise _Ambiguous("an explicit YAML tag")  # !!set, !!omap, !!binary, !python/... and the like
         root = yaml.load(text, Loader=Strict)
-    except (yaml.YAMLError, RecursionError, ValueError, TypeError) as exc:
-        why = "the YAML parser rejected the file (invalid YAML, multiple documents, a duplicate key or a merge key)"
-        if "duplicate key" in str(exc):
-            why = "duplicate key in the YAML: " + str(exc).split("duplicate key", 1)[1].strip()
-        return ("ambiguous", why)
-    if root is not None and not isinstance(root, dict):
-        return ("ambiguous", "the top level is not a mapping")
-    site = (root or {}).get("site")
-    if site is not None and not isinstance(site, dict):
-        return ("ambiguous", "site: is not a mapping")
-    out = {}
-    for key in ("profile", "layout"):
-        value = (site or {}).get(key)
-        if value is not None and not isinstance(value, str):
-            return ("ambiguous", f"site.{key} is not a string")
-        out[key] = value.removesuffix("\n") if value and value.strip() else None  # a block scalar ends in a newline
-    return out
+        if root is not None and not isinstance(root, dict):
+            raise _Ambiguous("the top level is not a mapping")
+        site = (root or {}).get("site")
+        if site is not None and not isinstance(site, dict):
+            raise _Ambiguous("site: is not a mapping")
+        out = {}
+        for key in ("profile", "layout"):
+            value = (site or {}).get(key)
+            if value is not None and not isinstance(value, str):
+                raise _Ambiguous(f"site.{key} is not a string")
+            out[key] = value.removesuffix("\n") if value and value.strip() else None  # a block scalar ends in a newline
+        return out
+    except _Ambiguous as exc:
+        return ("ambiguous", str(exc))
+    except _DuplicateKeyError:
+        return ("ambiguous", "a duplicate key")
+    except Exception:  # noqa: BLE001 - fail safe: whatever the parser or extraction raises is "cannot be sure"
+        return ("ambiguous", "the YAML parser rejected the file or could not read it safely")
 
 
 def _incomplete(stage, reason, missing=None):

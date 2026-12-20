@@ -411,10 +411,13 @@ def test_valid_exotic_rforge_yaml_forms_are_audited_not_incomplete(tmp_path, pro
     "site: {profile: other, profile: mediationverse}\n",           # duplicate key in flow style
     '"site":\n  profile: other\nsite:\n  profile: mediationverse\n',
     "site:\n  profile: other\n  profile: mediationverse\n",
-    "d: 2020-01-01\nd: 2020-01-01\nsite: {profile: mediationverse}\n",   # date keys
+    "d: 1\nd: 2\nsite: {profile: mediationverse}\n",                    # plain duplicate before the site
     "? 2020-01-01\n: a\n? 2020-01-01\n: b\nsite: {profile: mediationverse}\n",
-    "? !!binary YQ==\n: a\n? !!binary YQ==\n: b\nsite: {profile: mediationverse}\n",  # bytes keys
     "? .nan\n: a\n? .nan\n: b\nsite: {profile: mediationverse}\n",  # nan keys
+    "? 2020-01-01\n: a\n? 2020-01-01\n: b\nsite: {profile: mediationverse}\n",  # date keys (repeated on purpose)
+    "true: a\n1: b\nsite: {profile: mediationverse}\n",              # bool and int collide
+    "1: a\n1.0: b\nsite: {profile: mediationverse}\n",               # int and float collide
+    "~: a\nnull: b\nsite: {profile: mediationverse}\n",              # null duplicate key
 ])
 def test_duplicate_keys_stay_incomplete_by_duplicate_detection(tmp_path, profile):
     stage = _sitestd.audit(site(tmp_path, profile=profile))
@@ -434,11 +437,27 @@ def test_duplicate_keys_stay_incomplete_by_duplicate_detection(tmp_path, profile
     "- site\n",
     '""\n',
     "0\n",
+    "site: !!set {a, b}\n",                                           # explicit tags
+    "site: !!omap [a: 1]\nx: {profile: mediationverse}\n",
+    "site: {profile: mediationverse}\nb: !!binary YQ==\n",
+    "site: {profile: !!str mediationverse}\n",
+    "site: !!python/object:os.system {}\n",
+    "? [a]\n: 1\nsite: {profile: mediationverse}\n",                # unhashable key
+    "site: {profile: mediationverse}\nt: 1:30\n? 1:30\n: x\n? 90\n: y\n",  # sexagesimal keys collide
+    "? !!binary YQ==\n: a\n? !!binary YQ==\n: b\nsite: {profile: mediationverse}\n",  # bytes keys carry a tag
 ])
 def test_wrong_types_merge_keys_and_multi_document_are_incomplete(tmp_path, profile):
     stage = _sitestd.audit(site(tmp_path, profile=profile))
     assert stage["state"] == "incomplete" and stage["findings"] == []
     assert "unambiguously" in stage["reasons"][0]
+    assert "mediationverse" not in stage["reasons"][0]  # reasons never quote file text
+
+
+def test_unexpected_parser_errors_are_ambiguous_not_crashes(tmp_path, monkeypatch):
+    import yaml
+    monkeypatch.setattr(yaml, "parse", lambda *a, **k: (_ for _ in ()).throw(KeyError("x")))
+    stage = _sitestd.audit(site(tmp_path))
+    assert stage["state"] == "incomplete" and "unambiguously" in stage["reasons"][0]
 
 
 def test_alias_dereferenced_into_profile_is_audited(tmp_path):
