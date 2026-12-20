@@ -408,15 +408,54 @@ def test_valid_exotic_rforge_yaml_forms_are_audited_not_incomplete(tmp_path, pro
 
 
 @pytest.mark.parametrize("profile", [
-    "site: {profile: mediationverse, profile: other}\n",           # duplicate key in flow style
-    '"site":\n  profile: mediationverse\nsite:\n  profile: other\n',
-    "site:\n  profile: mediationverse\n  profile: mediationverse\n",
-    "site: {profile: mediationverse\n",                            # invalid YAML
-    "site:\n  profile: mediationverse\n  layout:\tB\n",           # tab after the colon: PyYAML rejects it, so fail safe
+    "site: {profile: other, profile: mediationverse}\n",           # duplicate key in flow style
+    '"site":\n  profile: other\nsite:\n  profile: mediationverse\n',
+    "site:\n  profile: other\n  profile: mediationverse\n",
+    "d: 2020-01-01\nd: 2020-01-01\nsite: {profile: mediationverse}\n",   # date keys
+    "? 2020-01-01\n: a\n? 2020-01-01\n: b\nsite: {profile: mediationverse}\n",
+    "? !!binary YQ==\n: a\n? !!binary YQ==\n: b\nsite: {profile: mediationverse}\n",  # bytes keys
+    "? .nan\n: a\n? .nan\n: b\nsite: {profile: mediationverse}\n",  # nan keys
 ])
-def test_ambiguous_forms_stay_incomplete_without_findings(tmp_path, profile):
+def test_duplicate_keys_stay_incomplete_by_duplicate_detection(tmp_path, profile):
     stage = _sitestd.audit(site(tmp_path, profile=profile))
     assert stage["state"] == "incomplete" and stage["findings"] == []
+    assert "duplicate" in stage["reasons"][0]
+
+
+@pytest.mark.parametrize("profile", [
+    "base: &b {profile: other}\nsite:\n  <<: *b\n  profile: mediationverse\n",   # merge key hides a duplicate
+    "base: &b {profile: mediationverse}\nsite:\n  <<: *b\n",
+    "site: {profile: mediationverse}\n---\nsite: {profile: other}\n",              # multi-document
+    "site:\n  profile: mediationverse\n  layout: [B]\n",
+    "site:\n  profile: mediationverse\n  layout: yes\n",
+    "site:\n  profile: true\n",
+    "site:\n  profile: [mediationverse]\n",
+    "site: mediationverse\n",
+    "- site\n",
+    '""\n',
+    "0\n",
+])
+def test_wrong_types_merge_keys_and_multi_document_are_incomplete(tmp_path, profile):
+    stage = _sitestd.audit(site(tmp_path, profile=profile))
+    assert stage["state"] == "incomplete" and stage["findings"] == []
+    assert "unambiguously" in stage["reasons"][0]
+
+
+def test_alias_dereferenced_into_profile_is_audited(tmp_path):
+    stage = _sitestd.audit(site(tmp_path, profile="p: &p mediationverse\nsite:\n  profile: *p\n"))
+    assert stage["state"] == "complete", stage["reasons"]
+
+
+def test_unreadable_or_directory_rforge_yaml_is_incomplete_without_crash(tmp_path):
+    root = site(tmp_path)
+    (root / ".rforge.yaml").unlink()
+    (root / ".rforge.yaml").mkdir()
+    stage = _sitestd.audit(root)
+    assert stage["state"] == "incomplete" and "IsADirectoryError" in stage["reasons"][0]
+    (root / ".rforge.yaml").rmdir()
+    (root / ".rforge.yaml").write_bytes(b"site: \xff\n")
+    stage = _sitestd.audit(root)
+    assert stage["state"] == "incomplete" and "UnicodeDecodeError" in stage["reasons"][0]
 
 
 def test_exotic_form_with_other_profile_stays_out_of_scope(tmp_path):

@@ -12,7 +12,6 @@ import json
 import re
 from pathlib import Path
 
-from . import discovery
 
 ASSETS = Path(__file__).resolve().parent / "sitestd_assets"
 CONFIG_CANDIDATES = ("_pkgdown.yml", "_pkgdown.yaml", "pkgdown/_pkgdown.yml", "pkgdown/_pkgdown.yaml",
@@ -53,8 +52,9 @@ def _inside(root, path):
 def _parsed_profile(path):
     """`{"profile", "layout"}` from a strict YAML parse of `.rforge.yaml` `site:`; values are a string or None.
 
-    Returns "unavailable" when PyYAML is missing and "ambiguous" when the file cannot be read or parsed, or has a
-    duplicate key. A missing file gives no profile. The parser is the authority for every valid YAML form.
+    Returns "unavailable" when PyYAML is missing and `("ambiguous", reason)` when the file cannot be read or parsed,
+    has a duplicate key or a `<<` merge key, or has a value of the wrong type (root and `site` must be mappings;
+    `profile` and `layout` must be strings). A missing file or key gives None. The parser is the authority.
     """
     try:
         import yaml
@@ -68,11 +68,13 @@ def _parsed_profile(path):
             raise yaml.YAMLError("not a mapping")
         seen = set()
         for key_node, _ in node.value:
+            if key_node.tag == "tag:yaml.org,2002:merge":
+                raise yaml.YAMLError("merge key `<<`")  # merged keys would skip the duplicate check
             key = loader.construct_object(key_node, deep=True)
-            if isinstance(key, (str, int, float, bool)) or key is None:
-                if key in seen:
-                    raise yaml.YAMLError(f"duplicate key {key!r}")
-                seen.add(key)
+            ident = ("nan",) if isinstance(key, float) and key != key else key
+            if ident in seen:  # unhashable keys raise TypeError, which the caller treats as ambiguous
+                raise yaml.YAMLError(f"duplicate key {key!r}")
+            seen.add(ident)
         return yaml.SafeLoader.construct_mapping(loader, node, deep)
 
     Strict.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, mapping)
@@ -80,16 +82,26 @@ def _parsed_profile(path):
         text = path.read_text(encoding="utf-8")
     except FileNotFoundError:
         return {"profile": None, "layout": None}
-    except (OSError, UnicodeDecodeError):
-        return "ambiguous"
+    except (OSError, UnicodeDecodeError) as exc:
+        return ("ambiguous", f"could not be read ({type(exc).__name__})")
     try:
-        site = (yaml.load(text, Loader=Strict) or {}).get("site")
-    except (yaml.YAMLError, AttributeError, RecursionError, ValueError, TypeError):
-        return "ambiguous"
+        root = yaml.load(text, Loader=Strict)
+    except (yaml.YAMLError, RecursionError, ValueError, TypeError) as exc:
+        why = "the YAML parser rejected the file (invalid YAML, multiple documents, a duplicate key or a merge key)"
+        if "duplicate key" in str(exc):
+            why = "duplicate key in the YAML: " + str(exc).split("duplicate key", 1)[1].strip()
+        return ("ambiguous", why)
+    if root is not None and not isinstance(root, dict):
+        return ("ambiguous", "the top level is not a mapping")
+    site = (root or {}).get("site")
+    if site is not None and not isinstance(site, dict):
+        return ("ambiguous", "site: is not a mapping")
     out = {}
     for key in ("profile", "layout"):
-        value = site.get(key) if isinstance(site, dict) else None
-        out[key] = value.rstrip("\n") if isinstance(value, str) and value.strip() else None  # a block scalar ends in a newline
+        value = (site or {}).get(key)
+        if value is not None and not isinstance(value, str):
+            return ("ambiguous", f"site.{key} is not a string")
+        out[key] = value.removesuffix("\n") if value and value.strip() else None  # a block scalar ends in a newline
     return out
 
 
@@ -267,16 +279,8 @@ def audit(root, **_ignored):
     parsed = _parsed_profile(rforge)  # the YAML parser is the authority for profile and layout
     if parsed == "unavailable":
         return _incomplete(stage, "PyYAML is required for --standard and is not installed", "PyYAML")
-    if parsed == "ambiguous":
-        notes = discovery.read_site_profile(root)  # the line reader only explains why
-        detail = ""
-        if notes["duplicates"]:
-            detail = ": duplicate keys " + ", ".join(notes["duplicates"])
-        elif notes["malformed"]:
-            detail = ": the site: block is malformed"
-        else:
-            detail = ": the YAML parser rejected the file (invalid YAML or a duplicate key)"
-        return _incomplete(stage, ".rforge.yaml could not be read unambiguously" + detail + "; nothing was audited")
+    if isinstance(parsed, tuple):
+        return _incomplete(stage, f".rforge.yaml could not be read unambiguously: {parsed[1]}; nothing was audited")
     profile = parsed["profile"]
     if profile is None:
         return _incomplete(stage, "no site.profile in .rforge.yaml; nothing was audited")

@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- `docs:check --standard` (#276): `site.profile` (and `site.layout`, parsed but not yet checked) now come from the strict YAML parse, so flow style, quoted keys, block scalars, anchors, `site :` and an empty `layout` are audited instead of returning a false INCOMPLETE; a duplicate key, invalid YAML or missing PyYAML still reports INCOMPLETE. `audit()` returns right after an unreadable or unsupported profile, so findings never sit beside `state: incomplete`.
+- `docs:check --standard` (#276): `site.profile` (and `site.layout`, parsed but not yet checked) now come from the strict YAML parse, so flow style, quoted keys, block scalars, anchors, `site :` and an empty `layout` are audited instead of returning a false INCOMPLETE; a duplicate key, invalid YAML or missing PyYAML still reports INCOMPLETE. `audit()` returns right after a profile failure (unreadable, ambiguous, missing or unsupported), so those never leave findings beside `state: incomplete`. A `<<` merge key, a duplicate key of any type, multiple documents or a wrong-typed `site`, `profile` or `layout` is INCOMPLETE.
 - `docs:check --standard` emoji rule (#278): 4-space or tab-indented prose in lists is scanned (indented code needs a blank line before it and no enclosing list), backslash-escaped backticks no longer open code spans, inline spans may cross line breaks within a paragraph, and a favicon symlink that leaves `pkgdown/favicon` reports a containment error instead of "not a complete PNG".
 
 ---
