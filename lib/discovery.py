@@ -437,8 +437,6 @@ def read_site_profile(root: str | os.PathLike) -> dict:
         if indent == 0:
             in_site = stripped.startswith("site:")
             child_indent = None
-            if stripped[:1] in "\"'" and stripped[1:].startswith("site"):
-                out["malformed"] = True  # quoted `site` key: not read, so not trusted
             if in_site:
                 sections += 1
                 if sections == 2:

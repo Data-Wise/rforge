@@ -56,10 +56,24 @@ def _parsed_profile(path):
         import yaml
     except ImportError:
         return "unavailable"
+    class Strict(yaml.SafeLoader):
+        pass
+
+    def mapping(loader, node, deep=False):
+        seen = set()
+        for key_node, _ in node.value:
+            key = loader.construct_object(key_node, deep=True)
+            if isinstance(key, (str, int, float, bool)) or key is None:
+                if key in seen:
+                    raise yaml.YAMLError(f"duplicate key {key!r}")
+                seen.add(key)
+        return yaml.SafeLoader.construct_mapping(loader, node, deep)
+
+    Strict.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, mapping)
     try:
-        site = (yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get("site")
+        site = (yaml.load(path.read_text(encoding="utf-8"), Loader=Strict) or {}).get("site")
     except (yaml.YAMLError, OSError, UnicodeDecodeError, AttributeError, RecursionError):
-        return None
+        return "ambiguous"
     value = site.get("profile") if isinstance(site, dict) else None
     return value if isinstance(value, str) else None
 
@@ -214,7 +228,7 @@ def check_buildignore(root, bundle, stage, configs=("_pkgdown.yml",)):
             except re.error:
                 continue  # R skips an invalid pattern with a warning; so does this check
     checks_ = [(rel, (rel,)) for rel in configs if not rel.startswith("pkgdown/")]
-    checks_.append(("pkgdown/", ("pkgdown", "pkgdown/__rforge_probe__")))
+    checks_.append(("pkgdown/", ("pkgdown", "pkgdown/index.html")))
     for label, targets in checks_:
         if not any(p.search(t) for p in patterns for t in targets):
             findings.append(_finding(bundle, "standard-buildignore", "warn", ".Rbuildignore",
@@ -237,7 +251,7 @@ def audit(root, **_ignored):
     if profile["malformed"]:
         _incomplete(stage, ".rforge.yaml site: block is not a block mapping of scalar keys")
     if profile["profile"] is None:
-        if parsed not in (None, "unavailable"):
+        if parsed not in (None, "unavailable", "ambiguous"):
             _incomplete(stage, ".rforge.yaml: the YAML parser finds a site.profile the line reader cannot; nothing was audited")
         else:
             _incomplete(stage, "no site.profile in .rforge.yaml; nothing was audited")
@@ -251,7 +265,7 @@ def audit(root, **_ignored):
         _incomplete(stage, "PyYAML is required for --standard and is not installed", "PyYAML")
         return stage
     # The stdlib reader is line-based and cannot see every YAML form; a real parse must agree with it.
-    if parsed != profile["profile"]:
+    if parsed == "ambiguous" or parsed != profile["profile"]:
         _incomplete(stage, ".rforge.yaml: site.profile is not unambiguous (the line reader and the YAML parser disagree); nothing was audited")
         return stage
     findings = check_stylesheet(root, bundle, entry, stage) + check_template(root, bundle, stage)

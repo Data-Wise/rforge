@@ -280,7 +280,7 @@ def test_unreadable_candidate_does_not_crash(tmp_path, monkeypatch):
     ("site:\n  profile: \"mediationverse'\n", {"malformed": True}),                           # mismatched quotes
     ("site:\n  profile:mediationverse\n", {"malformed": True}),                                 # no space after colon
     ("site:\n  profile : mediationverse\n", {"malformed": True}),                               # space before colon
-    ('"site":\n  profile: mediationverse\n', {"malformed": True}),
+    ('"site":\n  profile: mediationverse\n', {"profile": None}),                               # audit() then defers to the YAML parser
     ("site:\n\tprofile: mediationverse\n", {"malformed": True}),                                # tab indent
     ("site:\n  \"profile\": mediationverse\n", {"malformed": True}),
     ("site:\n  profile: 'mediationverse'\n", {"profile": "mediationverse"}),
@@ -402,3 +402,25 @@ def test_buildignore_with_bom_still_matches(tmp_path):
     root = site(tmp_path, buildignore=False)
     (root / ".Rbuildignore").write_text("\ufeff^_pkgdown\\.yml$\n^pkgdown$\n", encoding="utf-8")
     assert not [f for f in _sitestd.audit(root)["findings"] if f["check"] == "standard-buildignore"]
+
+
+# --- fourth round ---
+def test_unrelated_rule_matching_the_old_probe_name_does_not_cover_pkgdown(tmp_path):
+    root = site(tmp_path, buildignore=False)
+    (root / ".Rbuildignore").write_text("^_pkgdown\\.yml$\n.rforge\n", encoding="utf-8")
+    got = [f for f in _sitestd.audit(root)["findings"] if f["check"] == "standard-buildignore"]
+    assert len(got) == 1 and "pkgdown/" in got[0]["message"]
+
+
+@pytest.mark.parametrize("profile", [
+    "site :\n  profile: other\nsite:\n  profile: mediationverse\n",
+    "site:\n  profile: other\n  ? profile\n  : mediationverse\n",
+    'site:\n  profile: other\n  "pro\\x66ile": mediationverse\n',
+])
+def test_duplicate_keys_in_any_yaml_form_are_incomplete(tmp_path, profile):
+    assert _sitestd.audit(site(tmp_path, profile=profile))["state"] == "incomplete"
+
+
+def test_quoted_site_prefixed_keys_are_valid(tmp_path):
+    prof = 'site_url: x\n"site_url": y\n' if False else "'sitemap': true\nsite:\n  profile: mediationverse\n"
+    assert _sitestd.audit(site(tmp_path, profile=prof))["state"] == "complete"
