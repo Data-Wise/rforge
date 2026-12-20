@@ -36,7 +36,7 @@ def _inside(root, path):
     try:
         Path(path).resolve().relative_to(Path(root).resolve())
         return True
-    except (ValueError, OSError):
+    except (ValueError, OSError, RuntimeError):  # RuntimeError: symlink loop on Python 3.11 and 3.12
         return False
 
 

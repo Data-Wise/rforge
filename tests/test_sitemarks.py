@@ -355,3 +355,10 @@ def test_favicon_symlink_outside_the_directory_gets_a_containment_message(tmp_pa
     got = _sitemarks.check_favicons(tmp_path, B)
     assert sev(got) == [("standard-favicon", "error")]
     assert "outside" in got[0]["message"] and "not a complete PNG" not in got[0]["message"]
+
+
+def test_favicon_directory_symlink_loop_is_an_error_not_a_crash(tmp_path):
+    (tmp_path / "pkgdown").mkdir()
+    (tmp_path / "pkgdown" / "favicon").symlink_to("favicon")
+    got = _sitemarks.check_favicons(tmp_path, B)
+    assert sev(got) == [("standard-favicon", "error")]
