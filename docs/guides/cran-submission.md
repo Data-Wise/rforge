@@ -286,9 +286,9 @@ LaTeX is available.
 
 Use trusted source only. The checks execute package code. Rforge skips `document` to keep the tagged documentation intact and refuses `--multi-platform`.
 
-The CRAN-mode stage builds its own tarball from that archive before other checks. The draft identifies the tag and commit. Test cases count reported expectations and skips, including failures, rather than `test_that()` blocks. Check the filtered file count and warnings before quoting numbers.
+The CRAN-mode stage builds its own tarball from that archive before other checks. The draft identifies the tag and commit. Test cases count reported expectations and skips, including failures, rather than `test_that()` blocks. Check the filtered file count and warnings before quoting numbers. Skipped or unavailable measurements supply no counts.
 
-Skipped or unavailable measurements supply no counts. These are local measurements. They say nothing about which tests CRAN actually ran.
+The counts are local measurements. They say nothing about which tests CRAN actually ran.
 
 **Review the draft.** The tagged run writes `cran-comments.md` in the package root
 if absent. If present, it preserves that file and returns a temporary draft in
@@ -345,9 +345,9 @@ The result table is one row per stage with its status dot; `🔴 blocked` lists 
 `--multi-platform` adds a "Dispatched (async)" section, and the footer reports
 `cran-comments.md`'s path.
 
-Read the reverse-dependency section of `cran-comments.md` before submission. With `--no-revdep`, it says the checks were not run. A missing engine, a failed check or an unavailable summary leaves results incomplete and makes the verdict `blocked` with exit 1; `--no-revdep` alone does not block.
+Read the reverse-dependency section of `cran-comments.md` before submission. With `--no-revdep`, it says the checks were not run. A missing engine, a failed check or an unavailable summary leaves results incomplete and makes the verdict `blocked` with exit 1; `--no-revdep` alone does not block. Resolve the problem and rerun the check.
 
-Resolve the problem and rerun the check. If the report names broken packages, contact their maintainers separately. Rforge does not send notifications.
+If the report names broken packages, contact their maintainers separately. Rforge does not send notifications.
 
 ### Strict passes and Tier 4
 

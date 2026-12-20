@@ -56,9 +56,9 @@ should produce no diff.
 
 ## What the check can establish
 
-The audit uses DESCRIPTION, the local ecosystem manifest when available, and workflow files. It checks linked Markdown badges on individual header lines. It can pin native and Shields workflow badges with explicit push branch lists containing main or master.
+The audit uses DESCRIPTION, the local ecosystem manifest when available, and workflow files. It checks linked Markdown badges on individual header lines. It can pin native and Shields workflow badges with explicit push branch lists containing main or master. Review other triggers manually.
 
-Review other triggers manually. A branch pin cannot establish that a build passed. Publication, registration and coverage remain unverified offline.
+A branch pin cannot establish that a build passed. Publication, registration and coverage remain unverified offline.
 
 Sync collects adjacent recognized badges into the managed block, preserves custom badges and repository status, and removes R-hub badges. In the labeled layout it reports a missing R-CMD-check badge instead of inserting one. Resolve duplicate or conflicting badges before applying changes. Put notes and links on separate lines from badges.
 

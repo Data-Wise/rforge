@@ -90,9 +90,9 @@ prose claims, wrong default values, reordered arguments, and S3/S4/S7 method sig
 
 ## Known limitations
 
-The default static audit reads R text without running it. When a document gives a package function's name to something else, a later call to that name is skipped rather than judged. It recognizes `f <- ...`, `f <<- ...`, `... -> f`, `assign("f", ...)`, a statement-level `f = ...` (top level or directly inside `{ }`), `function(f)` and `\(f)` parameters (backticked names too), and `for (f in ...)`.
+The default static audit reads R text without running it. When a document gives a package function's name to something else, a later call to that name is skipped rather than judged. It recognizes `f <- ...`, `f <<- ...`, `... -> f`, `assign("f", ...)`, a statement-level `f = ...` (top level or directly inside `{ }`), `function(f)` and `\(f)` parameters (backticked names too), and `for (f in ...)`. Bindings it does **not** recognize, which can therefore still draw a false `error` when the bound name equals an export: `with(list(f = ...), f(...))`, `list2env()`, `attach()`, `delayedAssign()`, and formula or lambda shorthands.
 
-Bindings it does **not** recognize, which can therefore still draw a false `error` when the bound name equals an export: `with(list(f = ...), f(...))`, `list2env()`, `attach()`, `delayedAssign()`, and formula or lambda shorthands. Suppress such a file with `docs.allowlist` (`<relpath>::signature-named-arg`). Calls the scan cannot finish (an unclosed call, an unterminated string, an over-large region) make the report `INCOMPLETE` instead of clean.
+Suppress such a file with `docs.allowlist` (`<relpath>::signature-named-arg`). Calls the scan cannot finish (an unclosed call, an unterminated string, an over-large region) make the report `INCOMPLETE` instead of clean.
 
 !!! warning "Symptom"
     `status: ok` but the docs are clearly wrong.
@@ -148,6 +148,7 @@ Sitemap absence does not prove HTTP 404, availability or deployment freshness. E
       `python`, `source`/`.`, `./path`, `make [-f] [-C]`, and `source()`/`sys.source()`/`system()` inside R) are read at the pinned ref, honoring `working-directory` and `cd`, followed up to five levels and 40 files, and scanned with the same detections as a `run:` body. A signal in a reached script blocks, even inside a comment. `make` follows `include`, `-include` and `sinclude`.
 
         In a pkgdown repository, a reference that is missing, a symlink, outside the repository, absolute, dynamic (`$VAR`, `paste0()`, a glob, a wildcard include), binary, over 1 MiB or over a cap is `incomplete` ("script reference unsupported"). A clean readable script never blocks. Scripts fetched or generated at runtime show up as missing or dynamic.
+
     - **Which workflows are strict.** Every workflow and local action in a pkgdown repository,
       unless the workflow shows no ability to publish. Two tiers of evidence make it publish-capable and strict. **Tier 1, always:** the word pkgdown; a Pages or deploy action (`JamesIves/github-pages-deploy-action`, `peaceiris/actions-gh-pages`, `actions/deploy-pages`, `upload-pages-artifact`, `configure-pages`, Netlify, Vercel, Firebase, Cloudflare, rsync, scp and S3 sync actions); `deploy_to_branch` or `gh-pages` text; `pages` or `id-token` write, or `write-all`; a checkout given a secret token or key; an **explicit-branch push**, meaning any `git push` whose literal branch is not `HEAD`, `main` or `master` (forms `<remote> <branch>`, `<src>:<branch>`, `refs/heads/<branch>`, with `-u`, `--force`, `--force-with-lease`, `+`; a dynamic remote or refspec, `--all` and `--mirror` fail closed to tier 1; the default branch is decided by name only); a command that names a remote target (`rsync` or `scp` to a host, `aws s3 sync|cp|mv` to `s3://`, `gsutil` to `gs://`, `netlify` or `firebase deploy`, `surge`, `vercel`, `wrangler pages`, `ghp-import`); a command that **builds or stages the destination**, whether or not the pinned tree tracks it yet (`git add` or `git commit` naming the destination, `git add -A`/`.`/`-u` or `git commit -a` when a pkgdown build appears in the same workflow or a script it reaches, `git subtree push`, `git worktree add <destination>`, `cp`/`mv`/`rsync`/`ln` into the destination), because such a workflow can create and push `docs/` from nothing. A push that stages something else, such as `git add data/history.csv`, is not stage evidence.
 
@@ -162,6 +163,7 @@ Sitemap absence does not prove HTTP 404, availability or deployment freshness. E
         **Tier 2, only when the pinned tree tracks the pkgdown destination:** plain `contents: write`; a push action such as `ad-m/github-push-action`; a job with no `permissions:` key at either level; a push with no refspec or to the default branch; the same publish programs with no remote target. The destination is the config `destination:` (default `docs/`, under the package directory) plus any destination a pkgdown build call names (`destination =`, `dest_dir =`, `destination:`, `--destination`; a value that is not a literal counts as tracked). A directory holding only `.gitkeep`, `.keep`, `.gitignore` or `.gitattributes` is not tracked; anything else is, including `.nojekyll`, a file or symlink at the path, and a gitlink (submodule) at or below it. Paths compare case-sensitively, as git does.
 
         A destination that is a variable, a list, absolute or `..`, or an unreadable config, counts as tracked. Evidence from the scripts and local actions a workflow reaches counts the same way. A caller job that `uses:` a local reusable workflow shares capability with it in both directions (callee gets the caller's permissions, caller gets the callee's evidence); an unresolvable callee (missing, another repository, dynamic) is assumed tier 1. The reason names the tier and the evidence, for example "tier 2: permissions contents: write (workflow); destination docs/ is tracked".
+
     - **Declaring a branch that never carries site files.** A repository can list literal branch names
       in `.rforge.yaml` (package directory or repository root, read at the pinned ref):
 
@@ -218,9 +220,9 @@ A selected source never certifies its asserted rendered markdown. Zero eligible 
 
 Read all six coverage counts: discovered, eligible, checked, excluded, unverified and blocked. Checked groups divide into matched and mismatched. Discovered equals checked plus excluded plus unverified plus blocked; eligible records the replay scope.
 
-Unpaired rendered assertions stay unverified even when source comparisons match. Completed numeric mismatch is warn; it exits 1 under `--fail-on warn`, 0 under `--fail-on error` when nothing else gates. Incomplete/unavailable stages exit 2 under either threshold.
+Unpaired rendered assertions stay unverified even when source comparisons match. Completed numeric mismatch is warn; it exits 1 under `--fail-on warn`, 0 under `--fail-on error` when nothing else gates. Incomplete/unavailable stages exit 2 under either threshold. Default none exits 0 with explicit diagnostics.
 
-Default none exits 0 with explicit diagnostics. Allowlists never clear incomplete coverage. Source-less extra sitemap URLs are outside file allowlists.
+Allowlists never clear incomplete coverage. Source-less extra sitemap URLs are outside file allowlists.
 
 Numeric comparison reads the precision of the documented value. Decimals and scientific
 notation tolerate one unit in the last documented place (`0.19` matches `0.20`). A
@@ -239,9 +241,9 @@ The `a2-release` job in normal CI and the release-evidence workflow both call
 `a2-platform.yml`, which provisions and tests the same locked Ubuntu/macOS matrix.
 Normal CI does not run the separate aggregate release-acceptance gate.
 
-A passing developer suite does not complete the A2 release gate. Both required platform artifacts must be retrieved and verified. Aggregate acceptance also requires the `a2-acceptance-evidence` artifact from a completed workflow run for the candidate.
+A passing developer suite does not complete the A2 release gate. Both required platform artifacts must be retrieved and verified. Aggregate acceptance also requires the `a2-acceptance-evidence` artifact from a completed workflow run for the candidate. Supply its numeric run ID through `acceptance-evidence-run`.
 
-Supply its numeric run ID through `acceptance-evidence-run`. Its `index.json` names each observation file, SHA-256 digest and producer run ID; the verifier checks the downloaded file's candidate, kind, status and required facts. Bare passing claims, missing files, altered hashes, stale candidates and unresolved review findings fail acceptance.
+The artifact's `index.json` names each observation file, SHA-256 digest and producer run ID; the verifier checks the downloaded file's candidate, kind, status and required facts. Bare passing claims, missing files, altered hashes, stale candidates and unresolved review findings fail acceptance.
 
 The `a2-observations.yml` workflow produces that artifact in one run bound to the
 candidate commit. It computes the full-gate record, a live-site smoke against a
@@ -277,9 +279,9 @@ and the sole normal termination owner. Emergency parent cleanup uses its owned
 pin object, not a PID recovered from a checkpoint. The parent closes the signal
 capability before reaping the pin and observes group disappearance afterward.
 
-The pin ignores TERM during the guardian’s grace period and has no independent expiry that could release ownership before a delayed guardian resumes. The guardian releases it after its final possible group signal. The parent reaps it on ordinary shutdown; total parent/guardian loss still cannot guarantee cleanup. `os.posix_spawn(setpgroup=...)` assigns group membership before the launcher runs.
+The pin ignores TERM during the guardian’s grace period and has no independent expiry that could release ownership before a delayed guardian resumes. The guardian releases it after its final possible group signal. The parent reaps it on ordinary shutdown; total parent/guardian loss still cannot guarantee cleanup.
 
-An isolated `python -I -S` bootstrap changes to the workload directory and checks the original deadline before exec. This supports Python 3.10 and prevents project-local `lib` files from replacing the launcher. Workload and pin reaping are reported separately; a missing guardian terminal record remains incomplete even when emergency cleanup succeeds.
+`os.posix_spawn(setpgroup=...)` assigns group membership before the launcher runs. An isolated `python -I -S` bootstrap changes to the workload directory and checks the original deadline before exec. This supports Python 3.10 and prevents project-local `lib` files from replacing the launcher. Workload and pin reaping are reported separately; a missing guardian terminal record remains incomplete even when emergency cleanup succeeds.
 
 Ownership assignment remains inside signal deferral through the caller’s handle
 assignment, including pin construction; children restore the original signal
