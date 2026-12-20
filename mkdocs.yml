@@ -119,6 +119,7 @@ nav:
       - Dependency sync: tutorials/dependency-reconciliation.md
       - Scaffold a package: tutorials/scaffolding-existing-packages.md
       - Fix a docs:check finding: tutorials/fix-a-docs-check-finding.md
+      - Site standard (docs:check --standard): tutorials/site-standard.md
     - Ecosystems:
       - Orchestration: tutorials/ecosystem-orchestration.md
       - Orchestrator cookbook: tutorials/orchestrator-cookbook.md
