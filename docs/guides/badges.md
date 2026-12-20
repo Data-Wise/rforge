@@ -56,24 +56,15 @@ should produce no diff.
 
 ## What the check can establish
 
-The audit uses DESCRIPTION, the local ecosystem manifest when available,
-and workflow files. It checks linked Markdown badges on individual header
-lines. It can pin native and Shields workflow badges with explicit
-push branch lists containing main or master. Review other triggers manually.
-A branch pin cannot establish that a build passed. Publication, registration
-and coverage remain unverified offline.
+The audit uses DESCRIPTION, the local ecosystem manifest when available, and workflow files. It checks linked Markdown badges on individual header lines. It can pin native and Shields workflow badges with explicit push branch lists containing main or master.
 
-Sync collects adjacent recognized badges into the managed block, preserves
-custom badges and repository status, and removes R-hub badges. In the
-labeled layout it reports a missing R-CMD-check badge instead of inserting
-one. Resolve duplicate or conflicting
-badges before applying changes. Put notes and links on separate lines from badges.
-Balanced parentheses in URLs such as `pmed()` are fine. Keep the badge block
-above the first section heading, including headings underlined with dashes.
-Sync skips YAML metadata and fenced or indented examples, including
-fences that start on a list item. If the README starts with `---`, use a
-clear YAML key and closing delimiter. Sync rejects ambiguous opening rules
-and backslash escapes in badge URLs. Use percent encoding for literal escapes.
+Review other triggers manually. A branch pin cannot establish that a build passed. Publication, registration and coverage remain unverified offline.
+
+Sync collects adjacent recognized badges into the managed block, preserves custom badges and repository status, and removes R-hub badges. In the labeled layout it reports a missing R-CMD-check badge instead of inserting one. Resolve duplicate or conflicting badges before applying changes. Put notes and links on separate lines from badges.
+
+Balanced parentheses in URLs such as `pmed()` are fine. Keep the badge block above the first section heading, including headings underlined with dashes. Sync skips YAML metadata and fenced or indented examples, including fences that start on a list item. If the README starts with `---`, use a clear YAML key and closing delimiter.
+
+Sync rejects ambiguous opening rules and backslash escapes in badge URLs. Use percent encoding for literal escapes.
 
 !!! warning "When edits are blocked"
     Use a feature branch with a clean, tracked README at the Git root.
@@ -106,21 +97,13 @@ sync converts the legacy overview or the earlier two tables into one table:
 whose README predates the labeled rows gets the same set built from its
 evidence.
 
-Migration stops for an unfamiliar table header, handwritten notes in a
-legacy row, or dashboard markers and tables in fenced examples. Move notes
-outside the table before retrying, including links next to package names or badges.
-Each legacy row must start with a pipe in the first column. Keep links
-separate from badge markup. Only standalone marker lines delimit the dashboard.
-Inline examples can stay in the surrounding text.
-Sync preserves up to three leading spaces and any trailing spaces on the
-Quick Links and GitHub Actions headings.
+Migration stops for an unfamiliar table header, handwritten notes in a legacy row, or dashboard markers and tables in fenced examples. Move notes outside the table before retrying, including links next to package names or badges. Each legacy row must start with a pipe in the first column. Keep links separate from badge markup.
 
-Keep notes outside `<!-- rforge:badges start -->` and `<!-- rforge:badges end -->`.
-Sync also updates the package workflow bullets under **Quick Links → GitHub
-Actions** in their existing order. Keep notes separate from these bullets.
-If both headings are absent, sync adds the links after the table. Sync leaves all member
-READMEs alone. Space-separated badges can be audited together. Give each
-badge its own line before requesting a package edit.
+Only standalone marker lines delimit the dashboard. Inline examples can stay in the surrounding text. Sync preserves up to three leading spaces and any trailing spaces on the Quick Links and GitHub Actions headings.
+
+Keep notes outside `<!-- rforge:badges start -->` and `<!-- rforge:badges end -->`. Sync also updates the package workflow bullets under **Quick Links → GitHub Actions** in their existing order. Keep notes separate from these bullets. If both headings are absent, sync adds the links after the table.
+
+Sync leaves all member READMEs alone. Space-separated badges can be audited together. Give each badge its own line before requesting a package edit.
 
 On the first migration, only repository statuses declared in package READMEs
 carry over. Review any status that appears only in the old table before
@@ -130,16 +113,11 @@ marked table supplies the status if the README has none.
 **Site build** opens the pkgdown workflow. Sync removes earlier **R-hub
 history** links. A dash means no eligible badge was found.
 
-Coverage needs a Codecov badge in the README or existing dashboard and a
-local workflow that lists the production branch under `push.branches` and
-uses `codecov/codecov-action`. The image is pinned to that branch. A manual
-upload alone does not qualify. The check reads standard two-space workflow
-indentation and excludes manual-only jobs and steps. Complex conditions
-can cause a qualifying upload to be omitted. This static check cannot confirm that an
-upload ran or succeeded. Use `--live` to check the declared coverage sources,
-including those omitted from the preview.
-Check the live report for current results. The table stays stable across
-network outages and CI runs.
+Coverage needs a Codecov badge in the README or existing dashboard and a local workflow that lists the production branch under `push.branches` and uses `codecov/codecov-action`. The image is pinned to that branch. A manual upload alone does not qualify.
+
+The check reads standard two-space workflow indentation and excludes manual-only jobs and steps. Complex conditions can cause a qualifying upload to be omitted. This static check cannot confirm that an upload ran or succeeded.
+
+Use `--live` to check the declared coverage sources, including those omitted from the preview. Check the live report for current results. The table stays stable across network outages and CI runs.
 
 ## Verify live evidence
 
