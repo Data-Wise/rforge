@@ -48,6 +48,9 @@ warn  standard-badge       README.md:1  unknown: Verify repository identity manu
 checked 0 of 1 exported functions (1 no-usage not checked)
 ```
 
+The header counts 7 findings but 6 lines show: the seventh is an `info` finding, hidden unless you add
+`--detailed`.
+
 `standard: complete` means every standard check ran. Read the first line, the scope, before the findings.
 
 ## Step 3: Read the severities
@@ -56,7 +59,7 @@ checked 0 of 1 exported functions (1 no-usage not checked)
 |---|---|---|
 | `error` | The site departs from the standard. Fix it. | `standard-stylesheet`, `standard-template` (banned key), `standard-mark`, `standard-favicon` |
 | `warn` | Likely a gap; the owner decides. | `standard-buildignore`, `standard-emoji`, `standard-badge` |
-| `info` | Not evaluable offline. | `cran` and `rhub` badge rules |
+| `info` | Not evaluable offline; shown only with `--detailed`. | `cran` and `rhub` badge rules |
 
 The run exits 0 whatever it finds, unless you gate it. Add `--fail-on error` and any `error` finding exits 1:
 
@@ -68,7 +71,7 @@ The run exits 0 whatever it finds, unless you gate it. Add `--fail-on error` and
 
 1. Copy the bundled stylesheet, `lib/sitestd_assets/extra.scss` in the plugin, to `pkgdown/extra.scss`.
 2. Put your own rules between the `package-local` markers. Do not edit the core block by hand.
-3. Delete the banned template keys: `template.bootswatch`, `theme`, `package`, `bslib.preset`, `bslib.bootswatch`.
+3. Delete the banned template keys: `template.bootswatch`, `template.theme`, `template.package`, `template.bslib.preset`, `template.bslib.bootswatch`.
 4. Add `_pkgdown.yml` and `pkgdown/` to `.Rbuildignore`.
 5. Re-run the check from Step 2 until no `error` remains.
 
