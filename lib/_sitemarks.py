@@ -109,11 +109,7 @@ def check_favicons(root, bundle):
     if not _inside(root, base) or not base.is_dir():
         err(FAVICON_DIR, "is not a directory inside the package")
         return findings
-    try:
-        pngs = sorted(p for p in base.iterdir() if p.suffix.lower() == ".png")
-    except OSError as exc:
-        err(FAVICON_DIR, f"could not be listed: {type(exc).__name__}")
-        return findings
+    pngs = sorted(p for p in base.iterdir() if p.suffix.lower() == ".png")  # OSError -> audit_marks marks INCOMPLETE
     for png in pngs:
         rel = f"{FAVICON_DIR}/{png.name}"
         try:
@@ -127,9 +123,9 @@ def check_favicons(root, bundle):
             err(rel, f"is {size[0]}x{size[1]}; a favicon must be square")
     manifest = base / "site.webmanifest"
     rel = f"{FAVICON_DIR}/site.webmanifest"
-    if not manifest.exists() and not manifest.is_symlink():
-        return findings
     try:
+        if not manifest.exists() and not manifest.is_symlink():
+            return findings
         if not _inside(base, manifest) or not manifest.is_file():
             raise ValueError("is not a regular file inside the favicon directory")
         if manifest.stat().st_size > MAX_BYTES:
@@ -175,9 +171,14 @@ def _strip_spans(line):
     by_len = {}
     for idx, (st, en) in enumerate(runs):
         by_len.setdefault(en - st, []).append(idx)
+    cursor = dict.fromkeys(by_len, 0)  # per-length index; only moves forward, so the scan stays linear
     while i < len(runs):
         st, en = runs[i]
-        nxt = next((j for j in by_len[en - st] if j > i), None)
+        lst, k = by_len[en - st], cursor[en - st]
+        while k < len(lst) and lst[k] <= i:
+            k += 1
+        cursor[en - st] = k
+        nxt = lst[k] if k < len(lst) else None
         if nxt is None:
             i += 1
             continue

@@ -275,3 +275,21 @@ def test_broken_symlink_emoji_file_is_incomplete(tmp_path):
     skipped = []
     _sitemarks.check_emoji(tmp_path, B, skipped)
     assert skipped
+
+
+def test_strip_spans_many_runs_is_fast():
+    import time
+    t0 = time.time()
+    _sitemarks._strip_code("`a` " * 200000)
+    assert time.time() - t0 < 3
+
+
+def test_unlistable_favicon_dir_makes_the_stage_incomplete(tmp_path):
+    d = fav(tmp_path)
+    d.chmod(0)
+    try:
+        stage = {"state": "complete", "reasons": []}
+        _sitemarks.audit_marks(tmp_path, B, stage)
+        assert stage["state"] == "incomplete"
+    finally:
+        d.chmod(0o755)
