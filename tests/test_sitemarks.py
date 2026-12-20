@@ -50,10 +50,13 @@ def test_bad_marks_are_errors(tmp_path, text):
     assert sev(got) == [("standard-mark", "error")]
 
 
-def test_namespaced_root_is_accepted_and_oversize_rejected(tmp_path):
-    rel = mark(tmp_path, GOOD_SVG.replace("<svg ", "<svg:svg ", 1).replace("</svg>", "</svg:svg>").replace(
-        'xmlns="http://www.w3.org/2000/svg"', 'xmlns:svg="http://www.w3.org/2000/svg" viewBox="-30 0 460 460" x="1"').replace(' viewBox="-30 0 460 460"><path', "><path", 1))
-    assert _sitemarks.check_svg(tmp_path, rel, B) == []
+def test_prefixed_svg_namespace_is_accepted_wrong_or_missing_is_not_and_oversize_rejected(tmp_path):
+    prefixed = ('<s:svg xmlns:s="http://www.w3.org/2000/svg" viewBox="-30 0 460 460"><s:path d="M0 0"/></s:svg>')
+    assert _sitemarks.check_svg(tmp_path, mark(tmp_path, prefixed), B) == []
+    wrong = mark(tmp_path, GOOD_SVG.replace("http://www.w3.org/2000/svg", "http://example.com"), "w.svg")
+    none = mark(tmp_path, '<svg viewBox="-30 0 460 460"/>', "n.svg")
+    assert sev(_sitemarks.check_svg(tmp_path, wrong, B)) == [("standard-mark", "error")]
+    assert sev(_sitemarks.check_svg(tmp_path, none, B)) == [("standard-mark", "error")]
     big = mark(tmp_path, GOOD_SVG + " " * (_sitemarks.MAX_BYTES + 1), "big.svg")
     assert "size cap" in _sitemarks.check_svg(tmp_path, big, B)[0]["message"]
 
@@ -156,3 +159,82 @@ def test_audit_marks_records_scope_and_gaps(tmp_path, monkeypatch):
     (tmp_path / "README.md").write_text("hi")
     _sitemarks.audit_marks(tmp_path, B, stage)
     assert stage["state"] == "incomplete" and stage["scanned"] == ["README.md"] and stage["not_enforced"]
+
+
+def test_utf16_svg_with_a_dtd_is_rejected(tmp_path):
+    d = tmp_path / "pkgdown" / "brand"
+    d.mkdir(parents=True)
+    (d / "u.svg").write_bytes(('<!DOCTYPE svg [<!ENTITY a "x">]>' + GOOD_SVG).encode("utf-16"))
+    assert sev(_sitemarks.check_svg(tmp_path, "pkgdown/brand/u.svg", B)) == [("standard-mark", "error")]
+
+
+def test_zero_size_png_and_bad_ihdr_length_are_errors(tmp_path):
+    d = fav(tmp_path)
+    (d / "zero.png").write_bytes(png(1, 1)[:16] + struct.pack(">II", 0, 0) + png(1, 1)[24:])
+    (d / "len.png").write_bytes(png(8, 8)[:8] + struct.pack(">I", 99) + png(8, 8)[12:])
+    assert len(_sitemarks.check_favicons(tmp_path, B)) == 2
+
+
+def test_manifest_sizes_forms_and_src_forms(tmp_path):
+    d = fav(tmp_path)
+    (d / "a.png").write_bytes(png(192, 192))
+    for icon in ({"src": "a.png", "sizes": None}, {"src": "a.png", "sizes": " 192X192 "}, {"src": "a.png", "sizes": "any"},
+                 {"src": "/a.png?v=2"}, {"src": "a.png", "sizes": "48x48 192x192"}):
+        (d / "site.webmanifest").write_text(json.dumps({"icons": [icon]}))
+        assert _sitemarks.check_favicons(tmp_path, B) == [], icon
+
+
+def test_manifest_icon_may_not_escape_the_favicon_directory_or_be_a_corrupt_subfile(tmp_path):
+    d = fav(tmp_path)
+    (tmp_path / "DESCRIPTION").write_text("x")
+    (d / "sub").mkdir()
+    (d / "sub" / "bad.png").write_bytes(b"junk" * 20)
+    for src in ("../../DESCRIPTION", "sub/bad.png"):
+        (d / "site.webmanifest").write_text(json.dumps({"icons": [{"src": src}]}))
+        assert sev(_sitemarks.check_favicons(tmp_path, B)) == [("standard-favicon", "error")], src
+
+
+def test_unreadable_png_is_an_error_not_a_crash(tmp_path):
+    d = fav(tmp_path)
+    p = d / "a.png"
+    p.write_bytes(png(8, 8))
+    p.chmod(0)
+    try:
+        assert sev(_sitemarks.check_favicons(tmp_path, B)) == [("standard-favicon", "error")]
+    finally:
+        p.chmod(0o644)
+
+
+def test_symlinked_or_uppercase_mark_dirs(tmp_path):
+    (tmp_path / "out").mkdir()
+    (tmp_path / "p" / "pkgdown").mkdir(parents=True)
+    (tmp_path / "p" / "pkgdown" / "brand").symlink_to(tmp_path / "out")
+    stage = {"state": "complete", "reasons": []}
+    got = _sitemarks.audit_marks(tmp_path / "p", B, stage)
+    assert ("standard-mark", "error") in sev(got)
+    d = tmp_path / "q" / "pkgdown" / "brand"
+    d.mkdir(parents=True)
+    (d / "M.SVG").write_text(GOOD_SVG.replace("-30 0 460 460", "0 0 1 1"))
+    assert ("standard-mark", "error") in sev(_sitemarks.audit_marks(tmp_path / "q", B, {"state": "complete", "reasons": []}))
+
+
+def test_unreadable_emoji_file_makes_the_stage_incomplete(tmp_path):
+    (tmp_path / "README.md").write_bytes(b"\xff\xfe bad")
+    skipped = []
+    _sitemarks.check_emoji(tmp_path, B, skipped)
+    assert skipped and "README.md" in skipped[0]
+
+
+@pytest.mark.parametrize("text, hit", [
+    ("A check \u2713 and a copyright \u00A9 are plain symbols", False),
+    ("Persian zwj a\u200Db", False),
+    ("new \U0001F195 badge", True),
+    ("````md\n```\n\U0001F680\n```\n````\n", False),             # nested fence
+    ("``code \U0001F680 with `tick` ``", False),                      # multi-backtick span
+    ("    \U0001F680 indented code\n", False),
+    ("  ```\n\U0001F680\n  ```\n", False),                          # indented fence
+    ("prose \U0001F680 after\n```\ncode\n```\n", True),            # fence must not swallow the prose before it
+])
+def test_emoji_edge_cases(tmp_path, text, hit):
+    (tmp_path / "README.md").write_text(text, encoding="utf-8")
+    assert bool(_sitemarks.check_emoji(tmp_path, B)[0]) is hit, text
