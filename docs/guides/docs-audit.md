@@ -279,7 +279,7 @@ and the sole normal termination owner. Emergency parent cleanup uses its owned
 pin object, not a PID recovered from a checkpoint. The parent closes the signal
 capability before reaping the pin and observes group disappearance afterward.
 
-The pin ignores TERM during the guardian’s grace period and has no independent expiry that could release ownership before a delayed guardian resumes. The guardian releases it after its final possible group signal. The parent reaps it on ordinary shutdown; total parent/guardian loss still cannot guarantee cleanup.
+The pin ignores TERM during the guardian’s grace period and has no independent expiration that could release ownership before a delayed guardian resumes. The guardian releases it after its final possible group signal. The parent reaps it on ordinary shutdown; total parent/guardian loss still cannot guarantee cleanup.
 
 `os.posix_spawn(setpgroup=...)` assigns group membership before the launcher runs. An isolated `python -I -S` bootstrap changes to the workload directory and checks the original deadline before exec. This supports Python 3.10 and prevents project-local `lib` files from replacing the launcher. Workload and pin reaping are reported separately; a missing guardian terminal record remains incomplete even when emergency cleanup succeeds.
 
