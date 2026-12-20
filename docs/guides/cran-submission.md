@@ -286,7 +286,7 @@ LaTeX is available.
 
 Use trusted source only. The checks execute package code. Rforge skips `document` to keep the tagged documentation intact and refuses `--multi-platform`.
 
-The CRAN-mode stage builds its own tarball from that archive before other checks. The draft identifies the tag and commit. Test cases count reported expectations and skips, including failures, rather than `test_that()` blocks. Check the filtered file count and warnings before quoting numbers. Skipped or unavailable measurements supply no counts.
+The CRAN-mode stage builds its own tarball from the exported tag tree before other checks. The draft identifies the tag and commit. Test cases count reported expectations and skips, including failures, rather than `test_that()` blocks. Check the filtered file count and warnings before quoting numbers. Skipped or unavailable measurements supply no counts.
 
 The counts are local measurements. They say nothing about which tests CRAN actually ran.
 
@@ -316,7 +316,7 @@ not-run: r-devel-windows-x86_64
 
 Keys are `read` (one ISO date, required) and `not-run` (zero or more, one exact CRAN flavor name per line, as listed on CRAN's flavors page). An unknown key, a duplicate `read`, a second block, an unclosed fence or a bad date gives a `malformed-block` finding and an incomplete result (exit 2). A `TODO` value, which `r:cran-prep` writes into a new draft, gives `unfilled-block` (incomplete) until you replace it. A flavor name that CRAN does not list gives `unknown-platform` (offline, a name that is not shaped like a flavor).
 
-Other fenced code, such as a pasted check log, is ignored. A code fence left open, an `rforge-cran` header spelled any other way (indented, in another case, with extra text, inside a quote or inside another fence) is `malformed-block` too, so a block can never be skipped silently. Without a `00check.log` the audit adds a `no-check-log` note, because the read date cannot be compared with a check run.
+Fenced code other than the `rforge-cran` block, such as a pasted check log, is ignored. A code fence left open, an `rforge-cran` header spelled any other way (indented, in another case, with extra text, inside a quote or inside another fence) is `malformed-block` too, so a block can never be skipped silently. Without a `00check.log` the audit adds a `no-check-log` note, because the read date cannot be compared with a check run.
 
 The audit also flags feasibility day counts outside fences (`day-count`), a `read` date before the newest check log or in the future (`stale-date`), a file older than the newest check log (`older-than-check`), a missing `cran-comments.md` (`missing-comments`), a source commit that does not match `--tag` (`source-mismatch`), and CRAN pages that could not be read (`cran-unavailable`). Prose that starts with `Not run` gives `legacy-not-run` (a warning); move the list into the block. Without a block, `not_run` is `null` and a `no-declaration` warning appears (exit 1), so text the audit does not recognize as a block can never read as clean.
 

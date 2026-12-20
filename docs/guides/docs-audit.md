@@ -90,9 +90,9 @@ prose claims, wrong default values, reordered arguments, and S3/S4/S7 method sig
 
 ## Known limitations
 
-The default static audit reads R text without running it. When a document gives a package function's name to something else, a later call to that name is skipped rather than judged. It recognizes `f <- ...`, `f <<- ...`, `... -> f`, `assign("f", ...)`, a statement-level `f = ...` (top level or directly inside `{ }`), `function(f)` and `\(f)` parameters (backticked names too), and `for (f in ...)`. Bindings it does **not** recognize, which can therefore still draw a false `error` when the bound name equals an export: `with(list(f = ...), f(...))`, `list2env()`, `attach()`, `delayedAssign()`, and formula or lambda shorthands.
+The default static audit reads R text without running it. When a document gives a package function's name to something else, a later call to that name is skipped rather than judged. It recognizes `f <- ...`, `f <<- ...`, `... -> f`, `assign("f", ...)`, a statement-level `f = ...` (top level or directly inside `{ }`), `function(f)` and `\(f)` parameters (backticked names too), and `for (f in ...)`. Bindings it does **not** recognize, which can therefore still draw a false `error` when the bound name equals an export: `with(list(f = ...), f(...))`, `list2env()`, `attach()`, `delayedAssign()`, and formula or lambda shorthands. Suppress such a file with `docs.allowlist` (`<relpath>::signature-named-arg`).
 
-Suppress such a file with `docs.allowlist` (`<relpath>::signature-named-arg`). Calls the scan cannot finish (an unclosed call, an unterminated string, an over-large region) make the report `INCOMPLETE` instead of clean.
+Calls the scan cannot finish (an unclosed call, an unterminated string, an over-large region) make the report `INCOMPLETE` instead of clean.
 
 !!! warning "Symptom"
     `status: ok` but the docs are clearly wrong.
@@ -230,9 +230,9 @@ documented whole number of up to six digits must match exactly (`100` against `1
 mismatch), so a stale count, size or index fails. Seven or more digits keep the loose
 tolerance, because R prints seven significant digits by default.
 
-The total budget defaults to 300 seconds across all example files/packages; file/chunk caps are 300/60 seconds, including loading. Allow budget plus 15 seconds for guardian cleanup and final report. Poll/yield timeouts are not host lifetime. Unknown host lifetime calls for a terminal recommendation.
+The total budget defaults to 300 seconds across all example files/packages; file/chunk caps are 300/60 seconds, including loading. Allow budget plus 15 seconds for guardian cleanup and final report. Poll/yield timeouts are not host lifetime. Unknown host lifetime calls for a terminal recommendation. A shorter known host limit requires reducing the budget to leave the 15-second reserve or using the terminal.
 
-A shorter known host limit requires reducing the budget to leave the 15-second reserve or using the terminal. Missing stdout after wrapper termination is interruption; never infer a clean audit or fabricate recovered JSON. Ordinary process-group cleanup does not contain detached children or guarantee reporting after host loss. The orchestrator always recommends examples/combined runs; site-only automatic GET needs an explicitly human-supplied URL, not one found in project material.
+Missing stdout after wrapper termination is interruption; never infer a clean audit or fabricate recovered JSON. Ordinary process-group cleanup does not contain detached children or guarantee reporting after host loss. The orchestrator always recommends examples/combined runs; site-only automatic GET needs an explicitly human-supplied URL, not one found in project material.
 
 
 ### A2 release evidence
