@@ -35,13 +35,9 @@ checked 18 of 22 exported functions (3 no-usage, 1 variadic not checked)
 
 ## Scope
 
-Without an argument it audits the package you are in (walking up to the nearest `DESCRIPTION`). Outside a package it
-sweeps the ecosystem only if a `.rforge.yaml` manifest exists or you pass `--eco`; otherwise it says so and exits 0.
-A `kind: hybrid` root audits the root package and its nested packages.
-The Python CLI option `--package-only` disables both hybrid and manifest
-expansion: only the nearest package at an existing path is audited. It does
-not discover packages by name and cannot be combined with `--eco`. The Codex
-single-package workflow uses this option by default.
+Without an argument it audits the package you are in (walking up to the nearest `DESCRIPTION`). Outside a package it sweeps the ecosystem only if a `.rforge.yaml` manifest exists or you pass `--eco`; otherwise it says so and exits 0. A `kind: hybrid` root audits the root package and its nested packages.
+
+The Python CLI option `--package-only` disables both hybrid and manifest expansion: only the nearest package at an existing path is audited. It does not discover packages by name and cannot be combined with `--eco`. The Codex single-package workflow uses this option by default.
 
 ## Suppressing a finding
 
@@ -94,14 +90,9 @@ prose claims, wrong default values, reordered arguments, and S3/S4/S7 method sig
 
 ## Known limitations
 
-The default static audit reads R text without running it. When a document gives a package function's name to something else,
-a later call to that name is skipped rather than judged. It recognizes `f <- ...`, `f <<- ...`, `... -> f`,
-`assign("f", ...)`, a statement-level `f = ...` (top level or directly inside `{ }`), `function(f)` and `\(f)`
-parameters (backticked names too), and `for (f in ...)`. Bindings it does **not** recognize, which can therefore
-still draw a false `error` when the bound name equals an export: `with(list(f = ...), f(...))`, `list2env()`,
-`attach()`, `delayedAssign()`, and formula or lambda shorthands. Suppress such a file with `docs.allowlist`
-(`<relpath>::signature-named-arg`). Calls the scan cannot finish (an unclosed call, an unterminated string, an
-over-large region) make the report `INCOMPLETE` instead of clean.
+The default static audit reads R text without running it. When a document gives a package function's name to something else, a later call to that name is skipped rather than judged. It recognizes `f <- ...`, `f <<- ...`, `... -> f`, `assign("f", ...)`, a statement-level `f = ...` (top level or directly inside `{ }`), `function(f)` and `\(f)` parameters (backticked names too), and `for (f in ...)`. Bindings it does **not** recognize, which can therefore still draw a false `error` when the bound name equals an export: `with(list(f = ...), f(...))`, `list2env()`, `attach()`, `delayedAssign()`, and formula or lambda shorthands. Suppress such a file with `docs.allowlist` (`<relpath>::signature-named-arg`).
+
+Calls the scan cannot finish (an unclosed call, an unterminated string, an over-large region) make the report `INCOMPLETE` instead of clean.
 
 !!! warning "Symptom"
     `status: ok` but the docs are clearly wrong.
@@ -117,12 +108,9 @@ over-large region) make the report `INCOMPLETE` instead of clean.
 /rforge:docs:check --run-examples --examples-budget-seconds 300 --fail-on warn
 ```
 
-`--site` requires one resolved package. It compares an immutable local deployment
-source with one bounded sitemap; no build, fetch, deploy or link crawl occurs.
-Missing selected-ref pages remain warn; checkout-only additions are info.
-Sitemap absence does not prove HTTP 404, availability or deployment freshness. Each sitemap `url` must carry exactly one
-nonempty `loc`; a `url` with two, none or an empty one makes the stage incomplete (`malformed sitemap entry`).
-Foreign/scheme-changing redirects require a fresh canonical-URL invocation.
+`--site` requires one resolved package. It compares an immutable local deployment source with one bounded sitemap; no build, fetch, deploy or link crawl occurs. Missing selected-ref pages remain warn; checkout-only additions are info.
+
+Sitemap absence does not prove HTTP 404, availability or deployment freshness. Each sitemap `url` must carry exactly one nonempty `loc`; a `url` with two, none or an empty one makes the stage incomplete (`malformed sitemap entry`). Foreign/scheme-changing redirects require a fresh canonical-URL invocation.
 
 !!! note "Expected behavior in v2.23.0+"
     `--site` maps `.qmd`, `.Rmd` and `.rmd` articles (nested ones included) and resolves
@@ -157,96 +145,25 @@ Foreign/scheme-changing redirects require a fresh canonical-URL invocation.
       spellings below, a manual deploy outside CI, `_site.yml`, a document run through
       `knit`/`render`) is not detected.
     - **Scripts a `run:` step executes** (`Rscript`, `R -f`/`--file`/`CMD BATCH`, `bash`/`sh`/`zsh`,
-      `python`, `source`/`.`, `./path`, `make [-f] [-C]`, and `source()`/`sys.source()`/`system()`
-      inside R) are read at the pinned ref, honoring `working-directory` and `cd`, followed up to
-      five levels and 40 files, and scanned with the same detections as a `run:` body. A signal
-      in a reached script blocks, even inside a comment. `make` follows `include`, `-include` and
-      `sinclude`. In a pkgdown repository, a reference that is missing, a symlink, outside the
-      repository, absolute, dynamic (`$VAR`, `paste0()`, a glob, a wildcard include), binary, over
-      1 MiB or over a cap is `incomplete` ("script reference unsupported"). A clean readable
-      script never blocks. Scripts fetched or generated at runtime show up as missing or dynamic.
+      `python`, `source`/`.`, `./path`, `make [-f] [-C]`, and `source()`/`sys.source()`/`system()` inside R) are read at the pinned ref, honoring `working-directory` and `cd`, followed up to five levels and 40 files, and scanned with the same detections as a `run:` body. A signal in a reached script blocks, even inside a comment. `make` follows `include`, `-include` and `sinclude`.
+
+        In a pkgdown repository, a reference that is missing, a symlink, outside the repository, absolute, dynamic (`$VAR`, `paste0()`, a glob, a wildcard include), binary, over 1 MiB or over a cap is `incomplete` ("script reference unsupported"). A clean readable script never blocks. Scripts fetched or generated at runtime show up as missing or dynamic.
+
     - **Which workflows are strict.** Every workflow and local action in a pkgdown repository,
-      unless the workflow shows no ability to publish. Two tiers of evidence make it
-      publish-capable and strict. **Tier 1, always:** the word pkgdown; a Pages or deploy action
-      (`JamesIves/github-pages-deploy-action`, `peaceiris/actions-gh-pages`, `actions/deploy-pages`,
-      `upload-pages-artifact`, `configure-pages`, Netlify, Vercel, Firebase, Cloudflare, rsync, scp and
-      S3 sync actions); `deploy_to_branch` or `gh-pages` text; `pages` or `id-token` write, or
-      `write-all`; a checkout given a secret token or key; an **explicit-branch push**, meaning any
-      `git push` whose literal branch is not `HEAD`, `main` or `master` (forms `<remote> <branch>`,
-      `<src>:<branch>`, `refs/heads/<branch>`, with `-u`, `--force`, `--force-with-lease`, `+`; a
-      dynamic remote or refspec, `--all` and `--mirror` fail closed to tier 1; the default branch is
-      decided by name only); a command that names a remote target (`rsync` or `scp` to a host,
-      `aws s3 sync|cp|mv` to `s3://`, `gsutil` to `gs://`, `netlify` or `firebase deploy`, `surge`,
-      `vercel`, `wrangler pages`, `ghp-import`); a command that **builds or stages the destination**,
-      whether or not the pinned tree tracks it yet (`git add` or `git commit` naming the destination,
-      `git add -A`/`.`/`-u` or `git commit -a` when a pkgdown build appears in the same workflow or a script
-      it reaches, `git subtree push`, `git worktree add <destination>`, `cp`/`mv`/`rsync`/`ln` into the
-      destination), because such a workflow can create and push `docs/` from nothing. A push that stages
-      something else, such as `git add data/history.csv`, is not stage evidence. **Stage everything and push:** a workflow
-      that stages everything (`git add .`, `-A`, `--all`, `-u`, a dynamic or `*` pathspec, `git commit -a`,
-      or an add-and-commit, auto-commit or push action) **and** pushes the default branch (or pushes with
-      no refspec) is treated as publish capable and the audit reports it as incomplete. The audit does not
-      try to prove such a workflow builds no site: a `tee`, a redirect, a download, an archive
-      extraction or a script that writes `docs/` directly cannot be enumerated away. A stage that names
-      only specific pathspecs outside the destination (`git add data/history.csv`) stays tier 2 unless
-      the workflow also reaches an unresolved reference (below), and a push to a branch declared
-      non-publishing is not a push; a pathspec that is, contains, is a parent of or is a
-      glob that can match the destination (`docs*`, `*.html`) is tier 1. A stage is **named** only when
-      every pathspec is a plain literal path outside the destination (a wildcard counts only below a literal first
-      directory, as in `man/*.Rd`; `*.html` and `**/x.html` do not); pathspec magic (`:(top)docs`,
-      `:/docs`, `:!x`, `:(glob)`), `--pathspec-from-file`, `..`, absolute or `~` paths, expansion and
-      braces, a commit that names such a path, and git plumbing that changes the index or tree
-      (`update-index`, `read-tree`, `commit-tree`, `checkout-index`, `apply`, `am`, `stash`) stage
-      everything, so an unknown form fails closed. A workflow that stages everything and runs a program whose
-      name is computed is also tier 1 without a visible push (the program may be `git`, as in
-      `$(command -v git) push origin main`). `r-lib/actions/pr-push`
-      pushes a pull request's own branch and is not counted. A repository that is not a pkgdown
-      repository is not affected. **Cross-workflow
-      handoff:** build output can reach the staging workflow from another workflow, so a workflow that
-      stages and pushes (`git add .`/`-A`/`-u`/`-f`, `git commit -a`, a push action, then a push to the
-      default branch or with no refspec) is also tier 1 when it pulls build output from elsewhere
-      (`download-artifact`, `gh run download`, `gh release download`, `curl`/`wget` of an archive, a
-      `workflow_run` trigger) or when any other workflow in the repository builds the site (pkgdown
-      wording, a `build_site` call, an upload of the destination, `upload-pages-artifact`). A stage-and-push
-      workflow is also tier 1 when anything it reaches could not be resolved, because the build may
-      hide behind it: a dynamic or missing script, an absolute or outside path, a symlink, a binary or
-      oversized file, a depth or file cap, a dynamic working directory, a missing or malformed local
-      action, a make include that cannot be read, `eval(parse())`, `do.call(source, ...)`,
-      `rmarkdown::render`/`knitr::knit`/`quarto::quarto_render`, or **any executable outside a short
-      allowlist**. The scan follows `Rscript`/`R`, `bash`/`sh`/`zsh` (including a literal `-c` string),
-      `make`, `source`, `./x` and `python <literal script>`, and knows `git`, `gh`, `curl`/`wget`,
-      installers (`pip`, `uv pip`, `apt`, `brew`: install-type subcommands only) and plain shell and text
-      utilities (`echo`, `cat`, `ls`, `cp`, `grep`, `sed`, `awk`, `jq`, `find` and the like) cannot make
-      site files. Everything else is opaque: `python -m <module>` (except `pip`, `venv`), `python -c`,
-      `uv run <unlisted tool>`, `node`, `quarto`, `docker`, any unlisted binary, a dynamic command
-      (`$X`, `bash -c "$X"`), a Python script that runs other code (`subprocess`, `os.system`, `exec`).
-      The list is not extended per generator: the default for an unknown executable is to fail closed.
-      Wrapper options (`env --`, `sudo -E`, `nice -n`) are parsed before the executable is judged, a
-      repo-relative path is read even when its basename is an allowlisted name (`tools/echo`), a literal
-      absolute path outside the system bin directories is opaque, and a wrapper option that changes what runs or
-      where (`env -S`, `env -C`, `sudo -D`, `sudo -i`/`-s`) is opaque. `gh` is allowed for reads; `gh api` with a
-      write method or field flags, `gh workflow run`, `gh pr merge` and `gh release create|upload|edit|delete` are a
-      publish signal and opaque.
-      For every workflow that may publish (it stages and pushes, or deploys through a Pages or deploy
-      action, or is tier 1 or tier 2 capable under the tracked-destination rule) every such reference is an
-      incomplete reason; a workflow that cannot publish keeps treating opaque calls as not detected. Without a build, download or unresolved reference anywhere, a
-      stage-and-push workflow stays tier 2; a push to a branch declared non-publishing is not a push
-      for this rule. **Tier 2, only when the pinned tree tracks the
-      pkgdown destination:** plain `contents: write`; a push action such as `ad-m/github-push-action`;
-      a job with no `permissions:` key at either level; a push with no refspec or to the default
-      branch; the same publish programs with no remote target. The destination is the config
-      `destination:` (default `docs/`, under the package directory) plus any destination a pkgdown
-      build call names (`destination =`, `dest_dir =`, `destination:`, `--destination`; a value that
-      is not a literal counts as tracked). A directory holding only `.gitkeep`, `.keep`, `.gitignore`
-      or `.gitattributes` is not tracked; anything else is, including `.nojekyll`, a file or symlink
-      at the path, and a gitlink (submodule) at or below it. Paths compare case-sensitively, as git
-      does. A destination that is a variable, a list, absolute or `..`, or an unreadable config,
-      counts as tracked. Evidence from the scripts and local actions a workflow reaches counts the
-      same way. A caller job that `uses:` a local reusable workflow shares capability with it in both
-      directions (callee gets the caller's permissions, caller gets the callee's evidence); an
-      unresolvable callee (missing, another repository, dynamic) is assumed tier 1. The reason names
-      the tier and the evidence, for example "tier 2: permissions contents: write (workflow);
-      destination docs/ is tracked".
+      unless the workflow shows no ability to publish. Two tiers of evidence make it publish-capable and strict. **Tier 1, always:** the word pkgdown; a Pages or deploy action (`JamesIves/github-pages-deploy-action`, `peaceiris/actions-gh-pages`, `actions/deploy-pages`, `upload-pages-artifact`, `configure-pages`, Netlify, Vercel, Firebase, Cloudflare, rsync, scp and S3 sync actions); `deploy_to_branch` or `gh-pages` text; `pages` or `id-token` write, or `write-all`; a checkout given a secret token or key; an **explicit-branch push**, meaning any `git push` whose literal branch is not `HEAD`, `main` or `master` (forms `<remote> <branch>`, `<src>:<branch>`, `refs/heads/<branch>`, with `-u`, `--force`, `--force-with-lease`, `+`; a dynamic remote or refspec, `--all` and `--mirror` fail closed to tier 1; the default branch is decided by name only); a command that names a remote target (`rsync` or `scp` to a host, `aws s3 sync|cp|mv` to `s3://`, `gsutil` to `gs://`, `netlify` or `firebase deploy`, `surge`, `vercel`, `wrangler pages`, `ghp-import`); a command that **builds or stages the destination**, whether or not the pinned tree tracks it yet (`git add` or `git commit` naming the destination, `git add -A`/`.`/`-u` or `git commit -a` when a pkgdown build appears in the same workflow or a script it reaches, `git subtree push`, `git worktree add <destination>`, `cp`/`mv`/`rsync`/`ln` into the destination), because such a workflow can create and push `docs/` from nothing. A push that stages something else, such as `git add data/history.csv`, is not stage evidence.
+
+        **Stage everything and push:** a workflow that stages everything (`git add .`, `-A`, `--all`, `-u`, a dynamic or `*` pathspec, `git commit -a`, or an add-and-commit, auto-commit or push action) **and** pushes the default branch (or pushes with no refspec) is treated as publish capable and the audit reports it as incomplete. The audit does not try to prove such a workflow builds no site: a `tee`, a redirect, a download, an archive extraction or a script that writes `docs/` directly cannot be enumerated away. A stage that names only specific pathspecs outside the destination (`git add data/history.csv`) stays tier 2 unless the workflow also reaches an unresolved reference (below), and a push to a branch declared non-publishing is not a push; a pathspec that is, contains, is a parent of or is a glob that can match the destination (`docs*`, `*.html`) is tier 1. A stage is **named** only when every pathspec is a plain literal path outside the destination (a wildcard counts only below a literal first directory, as in `man/*.Rd`; `*.html` and `**/x.html` do not); pathspec magic (`:(top)docs`, `:/docs`, `:!x`, `:(glob)`), `--pathspec-from-file`, `..`, absolute or `~` paths, expansion and braces, a commit that names such a path, and git plumbing that changes the index or tree (`update-index`, `read-tree`, `commit-tree`, `checkout-index`, `apply`, `am`, `stash`) stage everything, so an unknown form fails closed.
+
+        A workflow that stages everything and runs a program whose name is computed is also tier 1 without a visible push (the program may be `git`, as in `$(command -v git) push origin main`). `r-lib/actions/pr-push` pushes a pull request's own branch and is not counted. A repository that is not a pkgdown repository is not affected. **Cross-workflow handoff:** build output can reach the staging workflow from another workflow, so a workflow that stages and pushes (`git add .`/`-A`/`-u`/`-f`, `git commit -a`, a push action, then a push to the default branch or with no refspec) is also tier 1 when it pulls build output from elsewhere (`download-artifact`, `gh run download`, `gh release download`, `curl`/`wget` of an archive, a `workflow_run` trigger) or when any other workflow in the repository builds the site (pkgdown wording, a `build_site` call, an upload of the destination, `upload-pages-artifact`).
+
+        A stage-and-push workflow is also tier 1 when anything it reaches could not be resolved, because the build may hide behind it: a dynamic or missing script, an absolute or outside path, a symlink, a binary or oversized file, a depth or file cap, a dynamic working directory, a missing or malformed local action, a make include that cannot be read, `eval(parse())`, `do.call(source, ...)`, `rmarkdown::render`/`knitr::knit`/`quarto::quarto_render`, or **any executable outside a short allowlist**. The scan follows `Rscript`/`R`, `bash`/`sh`/`zsh` (including a literal `-c` string), `make`, `source`, `./x` and `python <literal script>`, and knows `git`, `gh`, `curl`/`wget`, installers (`pip`, `uv pip`, `apt`, `brew`: install-type subcommands only) and plain shell and text utilities (`echo`, `cat`, `ls`, `cp`, `grep`, `sed`, `awk`, `jq`, `find` and the like) cannot make site files. Everything else is opaque: `python -m <module>` (except `pip`, `venv`), `python -c`, `uv run <unlisted tool>`, `node`, `quarto`, `docker`, any unlisted binary, a dynamic command (`$X`, `bash -c "$X"`), a Python script that runs other code (`subprocess`, `os.system`, `exec`). The list is not extended per generator: the default for an unknown executable is to fail closed.
+
+        Wrapper options (`env --`, `sudo -E`, `nice -n`) are parsed before the executable is judged, a repo-relative path is read even when its basename is an allowlisted name (`tools/echo`), a literal absolute path outside the system bin directories is opaque, and a wrapper option that changes what runs or where (`env -S`, `env -C`, `sudo -D`, `sudo -i`/`-s`) is opaque. `gh` is allowed for reads; `gh api` with a write method or field flags, `gh workflow run`, `gh pr merge` and `gh release create|upload|edit|delete` are a publish signal and opaque. For every workflow that may publish (it stages and pushes, or deploys through a Pages or deploy action, or is tier 1 or tier 2 capable under the tracked-destination rule) every such reference is an incomplete reason; a workflow that cannot publish keeps treating opaque calls as not detected. Without a build, download or unresolved reference anywhere, a stage-and-push workflow stays tier 2; a push to a branch declared non-publishing is not a push for this rule.
+
+        **Tier 2, only when the pinned tree tracks the pkgdown destination:** plain `contents: write`; a push action such as `ad-m/github-push-action`; a job with no `permissions:` key at either level; a push with no refspec or to the default branch; the same publish programs with no remote target. The destination is the config `destination:` (default `docs/`, under the package directory) plus any destination a pkgdown build call names (`destination =`, `dest_dir =`, `destination:`, `--destination`; a value that is not a literal counts as tracked). A directory holding only `.gitkeep`, `.keep`, `.gitignore` or `.gitattributes` is not tracked; anything else is, including `.nojekyll`, a file or symlink at the path, and a gitlink (submodule) at or below it. Paths compare case-sensitively, as git does.
+
+        A destination that is a variable, a list, absolute or `..`, or an unreadable config, counts as tracked. Evidence from the scripts and local actions a workflow reaches counts the same way. A caller job that `uses:` a local reusable workflow shares capability with it in both directions (callee gets the caller's permissions, caller gets the callee's evidence); an unresolvable callee (missing, another repository, dynamic) is assumed tier 1. The reason names the tier and the evidence, for example "tier 2: permissions contents: write (workflow); destination docs/ is tracked".
+
     - **Declaring a branch that never carries site files.** A repository can list literal branch names
       in `.rforge.yaml` (package directory or repository root, read at the pinned ref):
 
@@ -297,21 +214,15 @@ Foreign/scheme-changing redirects require a fresh canonical-URL invocation.
       repository content, and deploy credentials (a personal access token passed to a step as `GH_TOKEN`) in a workflow with
       read-only `contents`.
 
-README replay loads the working tree with pkgload/evaluate, retaining hidden
-setup state and honoring literal eval/include/visibility options. Root explicit
-R fences and literal #> assertions are supported. Unsupported options, unlabeled
-assertions and unpaired rendered output remain incomplete. A selected source
-never certifies its asserted rendered markdown. Zero eligible assertions execute
-no setup. Package code may write files or use the network: this is not a sandbox.
+README replay loads the working tree with pkgload/evaluate, retaining hidden setup state and honoring literal eval/include/visibility options. Root explicit R fences and literal #> assertions are supported. Unsupported options, unlabeled assertions and unpaired rendered output remain incomplete.
 
-Read all six coverage counts: discovered, eligible, checked, excluded, unverified
-and blocked. Checked groups divide into matched and mismatched. Discovered equals
-checked plus excluded plus unverified plus blocked; eligible records the replay
-scope. Unpaired rendered assertions stay unverified even when source comparisons
-match. Completed numeric mismatch is warn; it exits 1 under `--fail-on warn`, 0 under `--fail-on error` when
-nothing else gates. Incomplete/unavailable stages exit 2 under either threshold.
-Default none exits 0 with explicit diagnostics. Allowlists never clear incomplete
-coverage. Source-less extra sitemap URLs are outside file allowlists.
+A selected source never certifies its asserted rendered markdown. Zero eligible assertions execute no setup. Package code may write files or use the network: this is not a sandbox.
+
+Read all six coverage counts: discovered, eligible, checked, excluded, unverified and blocked. Checked groups divide into matched and mismatched. Discovered equals checked plus excluded plus unverified plus blocked; eligible records the replay scope.
+
+Unpaired rendered assertions stay unverified even when source comparisons match. Completed numeric mismatch is warn; it exits 1 under `--fail-on warn`, 0 under `--fail-on error` when nothing else gates. Incomplete/unavailable stages exit 2 under either threshold. Default none exits 0 with explicit diagnostics.
+
+Allowlists never clear incomplete coverage. Source-less extra sitemap URLs are outside file allowlists.
 
 Numeric comparison reads the precision of the documented value. Decimals and scientific
 notation tolerate one unit in the last documented place (`0.19` matches `0.20`). A
@@ -319,16 +230,9 @@ documented whole number of up to six digits must match exactly (`100` against `1
 mismatch), so a stale count, size or index fails. Seven or more digits keep the loose
 tolerance, because R prints seven significant digits by default.
 
-The total budget defaults to 300 seconds across all example files/packages;
-file/chunk caps are 300/60 seconds, including loading. Allow budget plus 15 seconds
-for guardian cleanup and final report. Poll/yield timeouts are not host lifetime.
-Unknown host lifetime calls for a terminal recommendation. A shorter known host
-limit requires reducing the budget to leave the 15-second reserve or using the
-terminal. Missing stdout after wrapper termination is interruption; never infer a
-clean audit or fabricate recovered JSON. Ordinary process-group
-cleanup does not contain detached children or guarantee reporting after host loss.
-The orchestrator always recommends examples/combined runs; site-only automatic
-GET needs an explicitly human-supplied URL, not one found in project material.
+The total budget defaults to 300 seconds across all example files/packages; file/chunk caps are 300/60 seconds, including loading. Allow budget plus 15 seconds for guardian cleanup and final report. Poll/yield timeouts are not host lifetime. Unknown host lifetime calls for a terminal recommendation. A shorter known host limit requires reducing the budget to leave the 15-second reserve or using the terminal.
+
+Missing stdout after wrapper termination is interruption; never infer a clean audit or fabricate recovered JSON. Ordinary process-group cleanup does not contain detached children or guarantee reporting after host loss. The orchestrator always recommends examples/combined runs; site-only automatic GET needs an explicitly human-supplied URL, not one found in project material.
 
 
 ### A2 release evidence
@@ -337,14 +241,9 @@ The `a2-release` job in normal CI and the release-evidence workflow both call
 `a2-platform.yml`, which provisions and tests the same locked Ubuntu/macOS matrix.
 Normal CI does not run the separate aggregate release-acceptance gate.
 
-A passing developer suite does not complete the A2 release gate. Both required
-platform artifacts must be retrieved and verified. Aggregate acceptance also
-requires the `a2-acceptance-evidence` artifact from a completed workflow run for
-the candidate. Supply its numeric run ID through `acceptance-evidence-run`.
-Its `index.json` names each observation file, SHA-256 digest and producer run ID;
-the verifier checks the downloaded file's candidate, kind, status and required
-facts. Bare passing claims, missing files, altered hashes, stale candidates and
-unresolved review findings fail acceptance.
+A passing developer suite does not complete the A2 release gate. Both required platform artifacts must be retrieved and verified. Aggregate acceptance also requires the `a2-acceptance-evidence` artifact from a completed workflow run for the candidate. Supply its numeric run ID through `acceptance-evidence-run`.
+
+The artifact's `index.json` names each observation file, SHA-256 digest and producer run ID; the verifier checks the downloaded file's candidate, kind, status and required facts. Bare passing claims, missing files, altered hashes, stale candidates and unresolved review findings fail acceptance.
 
 The `a2-observations.yml` workflow produces that artifact in one run bound to the
 candidate commit. It computes the full-gate record, a live-site smoke against a
@@ -380,16 +279,9 @@ and the sole normal termination owner. Emergency parent cleanup uses its owned
 pin object, not a PID recovered from a checkpoint. The parent closes the signal
 capability before reaping the pin and observes group disappearance afterward.
 
-The pin ignores TERM during the guardian’s grace period and has no independent
-expiry that could release ownership before a delayed guardian resumes. The
-guardian releases it after its final possible group signal. The parent reaps it
-on ordinary shutdown; total parent/guardian loss still cannot guarantee cleanup.
-`os.posix_spawn(setpgroup=...)` assigns group membership before the launcher
-runs. An isolated `python -I -S` bootstrap changes to the workload directory
-and checks the original deadline before exec. This supports Python 3.10 and
-prevents project-local `lib` files from replacing the launcher. Workload and pin reaping are reported
-separately; a missing guardian terminal record remains incomplete even when
-emergency cleanup succeeds.
+The pin ignores TERM during the guardian’s grace period and has no independent expiry that could release ownership before a delayed guardian resumes. The guardian releases it after its final possible group signal. The parent reaps it on ordinary shutdown; total parent/guardian loss still cannot guarantee cleanup.
+
+`os.posix_spawn(setpgroup=...)` assigns group membership before the launcher runs. An isolated `python -I -S` bootstrap changes to the workload directory and checks the original deadline before exec. This supports Python 3.10 and prevents project-local `lib` files from replacing the launcher. Workload and pin reaping are reported separately; a missing guardian terminal record remains incomplete even when emergency cleanup succeeds.
 
 Ownership assignment remains inside signal deferral through the caller’s handle
 assignment, including pin construction; children restore the original signal
