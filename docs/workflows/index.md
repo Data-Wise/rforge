@@ -196,7 +196,7 @@ flowchart TD
     F --> G
 ```
 
-*In words:* `r:cran-prep` runs the dev cycle, builds the tarball and inspects it; leaked artifacts are surfaced as an advisory, then `rcmdcheck` runs on the tarball, where errors, warnings or real NOTEs block, and otherwise the ecosystem pass can end in ready.
+*In words:* `r:cran-prep` runs the dev cycle, builds the tarball and inspects it; leaked artifacts are surfaced as an advisory, then `rcmdcheck` runs on the tarball, where errors, warnings or real NOTEs block, and otherwise the gate's last pass (labeled "Pass 3: ecosystem" in the diagram) can end with a ready verdict for this package.
 
 → [Win-builder + tarball-check tutorial](../tutorials/cran-winbuilder-tarball-check.md)
 
