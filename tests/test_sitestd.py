@@ -561,3 +561,11 @@ def test_html_rules_do_not_cover_pkgdown(tmp_path, rules):
 ])
 def test_yaml_constructor_errors_are_incomplete_not_a_crash(tmp_path, profile):
     assert _sitestd.audit(site(tmp_path, profile=profile))["state"] == "incomplete"
+
+
+def test_symlink_loop_in_pkgdown_is_not_a_crash(tmp_path):
+    root = site(tmp_path)
+    (root / "pkgdown" / "extra.scss").unlink()
+    (root / "pkgdown" / "extra.scss").symlink_to("extra.scss")
+    stage = _sitestd.audit(root)
+    assert stage["state"] in ("complete", "incomplete")
