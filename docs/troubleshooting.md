@@ -21,6 +21,7 @@ Common errors and how to resolve them. Each entry pairs a **Symptom** with a
 - [Leftover rforge-mcp signals](#leftover-rforge-mcp-signals)
 - [Hook unexpectedly blocks an edit](#hook-unexpectedly-blocks-an-edit)
 - [CRAN preparation](#cran-preparation)
+- [Site standard and badges](#site-standard-and-badges)
 - [Tests fail after a fresh install](#tests-fail-after-a-fresh-install)
 - [Still stuck?](#still-stuck)
 
@@ -288,6 +289,51 @@ details on the 4 hook rules.
 !!! tip "Fix"
     Fix the broken downstream package or the failed check (see `revdep/problems.md`), or pass
     `--no-revdep` for a package with no dependents.
+
+### `r:cran-status` exits 2 or 3
+
+!!! warning "Symptom"
+    Exit 2 prints `INCOMPLETE`; exit 3 prints `NOT-ON-CRAN`.
+
+!!! tip "Fix"
+    Exit 2 means a fetch or parse problem, or a baseline flavor vanished without CRAN retiring it:
+    rerun when CRAN's pages are reachable, then review the baseline. Exit 3 means CRAN has no check
+    page for that name: check the package name, or wait until the package is on CRAN. See
+    [`r:cran-status`](guides/cran-submission.md#rcran-status-what-crans-checks-say-now).
+
+---
+
+## Site standard and badges
+
+### `docs:check --standard` reports `INCOMPLETE`
+
+!!! warning "Symptom"
+    The standard stage is `incomplete` and the run says so. `INCOMPLETE` means the check could
+    not run; it is not a pass.
+
+!!! tip "Fix"
+    Read the reason in the stage, then fix the matching cause:
+
+    - PyYAML is not installed: install it (`pip install pyyaml`).
+    - `.rforge.yaml` does not set the profile (only `mediationverse` exists). Write it nested:
+      `site:` on one line, then `profile: mediationverse` indented beneath it.
+    - The `site` key is duplicated or malformed in `.rforge.yaml`.
+    - No pkgdown configuration was found: add `_pkgdown.yml` (or `pkgdown/_pkgdown.yml`, `inst/_pkgdown.yml`).
+
+    See [Check a package site against the Yazd standard](guides/site-standard.md#opt-in).
+
+### `docs:check --standard` marks `cran` or `rhub` badges "not evaluable offline"
+
+!!! warning "Symptom"
+    In the `docs:check --standard` report, the `standard-badge` findings for the `cran` and `rhub`
+    rules are `info` with "not evaluable offline".
+
+!!! tip "Fix"
+    These `info` notes are expected offline and do not mean the check failed, but the `cran` and
+    `rhub` rules stay unverified in a `docs:check --standard` report. That stage runs the offline
+    badge audit without reading the ecosystem manifest. Run `/rforge:badges` (or `--eco`) to read
+    the manifest's CRAN publication record offline; R-hub run state and live CRAN status need
+    `/rforge:badges --live`. See [badges](guides/badges.md).
 
 ---
 
