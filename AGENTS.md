@@ -23,6 +23,8 @@ Do not expand this adapter into website generation or a full Claude command port
 
 ## Current state (2026-12-19)
 
+**v2.33.0 (2026-12-20, minor, 50 commands, no command-surface change):** `/rforge:docs:check --standard` (#262, PRs #275 and #277) checks one package site against the Yazd site standard (`yazd-standard v1`) through internal modules `lib/_sitestd.py` and `lib/_sitemarks.py`, bundled `lib/sitestd_assets/`, and `lib.discovery.read_site_profile`; opt-in via `site.profile: mediationverse`, strict PyYAML is the authority, missing or ambiguous input is INCOMPLETE. Known gaps: #276 (false INCOMPLETE on exotic YAML), #278 (Markdown edges in the warn-only emoji rule). Records: `.STATUS`, CHANGELOG `[2.33.0]`.
+
 **v2.32.0 (2026-12-19, minor, 50 commands, no command-surface change):** `/rforge:r:cran-prep` returns `blocked` and exits 1 when the reverse-dependency check fails or is incomplete (#243, PR #267; `--no-revdep` does not block). `--check` reads one strict fenced `rforge-cran` block (`read:`, `not-run:`) and no longer parses prose; the draft ends with a `TODO` block that keeps the audit incomplete, and a missing block is the `no-declaration` warning (#252, PR #265; follow-ups #264, #266). `--tag` exports from the tree object, not `git archive` (#257, #258, PR #263). `/rforge:badges` follows the 2026-12-18 standard badge set. Docs gap fixes in PR #268. Records: `.STATUS`, CHANGELOG `[2.32.0]`.
 
 **v2.31.0 (2026-12-17, released, minor, 50 commands, no command-surface change):** `/rforge:r:cran-prep --tag TAG` prepares from an exact local tag (isolated archive, git replacement refs ignored, R started inside the extracted tree) and `--check [--check-log FILE]` audits an existing `cran-comments.md` through the internal module `lib/_crancomments.py` (log freshness, source commit, day counts, read dates, declared `Not run` platforms); CRAN prose statements are listed as `manual-claim` notes, not judged. A failed audit, an R-hub or winbuilder run that returns without dispatching, and a raised engine error each keep stages, receipts, logs and source in the envelope, and the first two stop `ready` (#165, PR #248). Known gaps are in the PR body. Records: `.STATUS`, CHANGELOG `[2.31.0]`.
@@ -72,6 +74,7 @@ Do not expand this adapter into website generation or a full Claude command port
 
 ### Release history — architecture deltas only (release mechanics live in CHANGELOG + git)
 
+- **v2.33.0** — `docs:check --standard` (#262, `lib/_sitestd.py`, `lib/_sitemarks.py`, `lib/sitestd_assets/`); 50 commands.
 - **v2.28.0** — `/rforge:harness:review` (PR #202) and `/rforge:harness:setup` (PR #206), public module `lib/harness.py`, `lib/harness_templates/`, hardened git calls; 47 to 49 commands.
 - **v2.27.0** — opt-in `r:cran-prep --submission-holds` + CRAN policy watch (`lib/_cransubmit.py`, #194); docs fixes (#195-#197). 47 commands.
 - **v2.26.0** — `/rforge:r:cran-status` (#160, `lib/cranstatus.py`), `/rforge:r:macbuilder` (#161, `lib/r/macbuilder.R`), the `cran-tests` stage in `r:cran-prep` (#163, `lib/_crantests.py`, `lib/r/cran-tests.R`), CI `real-r-tests` job. 45→47 commands.
