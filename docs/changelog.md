@@ -13,6 +13,12 @@ The full changelog lives in the repository:
 
 ---
 
+## 2.33.0 — 2026-12-20
+
+`/rforge:docs:check --standard` (#262) checks a package site against the Yazd site standard: stylesheet core, template keys, `.Rbuildignore`, brand marks, favicons, emoji and the offline badge audit. Opt-in through `site.profile: mediationverse`; incomplete input is reported as INCOMPLETE, never clean. 50 commands.
+
+---
+
 ## 2.32.0 — 2026-12-19
 
 `/rforge:r:cran-prep` returns `blocked` and exits 1 when the reverse-dependency check fails or is incomplete. `--check` reads one fenced `rforge-cran` block instead of prose, `--tag` builds from the commit's tree object, and `/rforge:badges` follows the 2026-12-18 standard badge set. 50 commands.

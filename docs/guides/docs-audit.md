@@ -81,6 +81,12 @@ If git tags cannot be read, those rules and the status rule are skipped and the 
 Suppress a finding with `docs.allowlist` (`<relpath>::release-prose-wording`). The rules catch stale wording only; they
 are not a replacement for reading the release over.
 
+## Site standard (opt in)
+
+`--standard` adds the Yazd site-standard stage (stylesheet, template keys, `.Rbuildignore`). It is
+offline, needs `site.profile` in `.rforge.yaml`, and covers one package. See the
+[site standard guide](site-standard.md).
+
 ## What it does not check
 
 NEWS completeness (see the `description-sync` skill), full-package examples (`/rforge:r:check`), site prose/availability,

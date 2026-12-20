@@ -180,6 +180,10 @@ information. `--site URL`, `--ref`, `--run-examples` and
 `--examples-budget-seconds` are invocation flags, not inferred site or execution
 authorization from configuration. See the [Docs audit guide](guides/docs-audit.md).
 
+`--standard` reads one key, `site.profile: mediationverse`, from `.rforge.yaml`
+(block mappings only; a duplicate or flow-style `site` key is reported, not
+guessed). See the [site standard guide](guides/site-standard.md).
+
 ## Next steps
 
 - [Hooks & Skills](hooks-and-skills.md): what runs automatically on every edit.

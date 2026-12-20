@@ -76,6 +76,7 @@ Expected: top-level command files such as `analyze.md`, `status.md` and
 
 - **Claude Code CLI** installed and configured
 - **Python 3.10+** on `PATH` (for the `lib/` modules)
+- **PyYAML** (optional): only `/rforge:docs:check --standard` needs it; without it that stage reports `incomplete`
 - **R 4.0+** — required for all `r:*` commands and `/rforge:thorough`
   workflows. The rest of the plugin runs without R.
 

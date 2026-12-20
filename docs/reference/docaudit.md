@@ -37,7 +37,7 @@ how many exports that covers ("checked N of M").
 CLI::
 
     python3 -m lib.docaudit [--path <package-dir-or-name>] [--eco | --package-only] [--detailed] [--since TAG]
-        [--release-docs] [--fail-on none|warn|error] [--format text|json]
+        [--release-docs] [--standard] [--fail-on none|warn|error] [--format text|json]
 
 Scope (D0): walks up from --path (default: the cwd) to the nearest DESCRIPTION; with none, sweeps the ecosystem
 only if a .rforge.yaml manifest exists or --eco is given. --package-only prevents
@@ -90,7 +90,7 @@ What `audit` looks at (D0). ``mode``: package | hybrid | ecosystem | none.
 ### `audit()`
 
 ```python
-def audit(path: 'str | Path' = '.', *, eco: 'bool' = False, package_only: 'bool' = False, detailed: 'bool' = False, since: 'Optional[str]' = None, max_paragraph_words: 'int' = 110, max_section_words: 'int' = 800, min_h3: 'int' = 3, site: 'Optional[str]' = None, ref: 'Optional[str]' = None, run_examples: 'bool' = False, examples_budget_seconds: 'int' = 300, release_docs: 'bool' = False) -> 'dict'
+def audit(path: 'str | Path' = '.', *, eco: 'bool' = False, package_only: 'bool' = False, detailed: 'bool' = False, since: 'Optional[str]' = None, max_paragraph_words: 'int' = 110, max_section_words: 'int' = 800, min_h3: 'int' = 3, site: 'Optional[str]' = None, ref: 'Optional[str]' = None, run_examples: 'bool' = False, examples_budget_seconds: 'int' = 300, release_docs: 'bool' = False, standard: 'bool' = False) -> 'dict'
 ```
 
 Audit the package (or packages) D0 resolves `path` to. `info` findings appear only when `detailed`.

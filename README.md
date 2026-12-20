@@ -25,6 +25,10 @@ adapter release or a port of the Claude command catalog and hooks.
 Start with the [Codex installation and checks guide](docs/guides/codex-checks.md). Claude
 marketplace and Homebrew installation below do not install these Codex skills.
 
+## What's new in v2.33.0
+
+A minor release with no new commands. `/rforge:docs:check --standard` (opt-in, offline, one package) checks a pkgdown site against the Yazd site standard: the `extra.scss` core block by hash, forbidden template keys, `.Rbuildignore`, SVG marks, favicons and the web manifest, emoji in prose (warn) and the offline badge audit. It needs `site.profile: mediationverse` in `.rforge.yaml` and PyYAML; missing or ambiguous input gives INCOMPLETE, not clean. See `docs/guides/site-standard.md`.
+
 ## What's new in v2.32.0
 
 A minor release with no new commands and three behavior changes. `/rforge:r:cran-prep` now returns `blocked` and exits 1 when the reverse-dependency check fails or is incomplete (it was `warn`; a `--no-revdep` skip does not block). `cran-prep --check` reads platforms and dates from one fenced `rforge-cran` block in `cran-comments.md` and no longer parses prose, and the draft ends with a block of `TODO` values that keeps the audit incomplete until you fill them in. `--tag` builds the tagged source from the commit's tree object, so `export-ignore` no longer drops files. `/rforge:badges` follows the 2026-12-18 standard badge set.
@@ -498,7 +502,7 @@ Plugin settings in `plugin.json`:
 ```
 ~/.claude/plugins/rforge/
 ├── .claude-plugin/
-│   ├── plugin.json          # Plugin manifest (v2.32.0)
+│   ├── plugin.json          # Plugin manifest (v2.33.0)
 │   ├── marketplace.json     # Marketplace install metadata
 │   ├── config.json          # User-tunable options (CRAN mirror, etc.)
 │   ├── hooks/
@@ -542,6 +546,6 @@ MIT
 
 ---
 
-**Version:** 2.32.0
+**Version:** 2.33.0
 **Status:** Active development
 **Compatibility:** Claude Code 0.1.0+
