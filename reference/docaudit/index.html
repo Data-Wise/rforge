@@ -2263,6 +2263,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../guides/site-standard/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Site standard (docs:check --standard)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../guides/harness/" class="md-nav__link">
         
   
@@ -4427,7 +4455,7 @@ calls to exported functions whose <code>man/*.Rd</code> usage it can parse, and 
 how many exports that covers ("checked N of M").</p>
 <p>CLI::</p>
 <div class="language-text highlight"><pre><span></span><code>python3 -m lib.docaudit [--path &lt;package-dir-or-name&gt;] [--eco | --package-only] [--detailed] [--since TAG]
-    [--release-docs] [--fail-on none|warn|error] [--format text|json]
+    [--release-docs] [--standard] [--fail-on none|warn|error] [--format text|json]
 </code></pre></div>
 <p>Scope (D0): walks up from --path (default: the cwd) to the nearest DESCRIPTION; with none, sweeps the ecosystem
 only if a .rforge.yaml manifest exists or --eco is given. --package-only prevents
@@ -4560,7 +4588,7 @@ hybrid/manifest expansion and package-name discovery. The first output line stat
 </table>
 <h2 id="functions">Functions<a class="headerlink" href="#functions" title="Permanent link">&para;</a></h2>
 <h3 id="audit"><code>audit()</code><a class="headerlink" href="#audit" title="Permanent link">&para;</a></h3>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">audit</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="s1">'str | Path'</span> <span class="o">=</span> <span class="s1">'.'</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">eco</span><span class="p">:</span> <span class="s1">'bool'</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">package_only</span><span class="p">:</span> <span class="s1">'bool'</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">detailed</span><span class="p">:</span> <span class="s1">'bool'</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">since</span><span class="p">:</span> <span class="s1">'Optional[str]'</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">max_paragraph_words</span><span class="p">:</span> <span class="s1">'int'</span> <span class="o">=</span> <span class="mi">110</span><span class="p">,</span> <span class="n">max_section_words</span><span class="p">:</span> <span class="s1">'int'</span> <span class="o">=</span> <span class="mi">800</span><span class="p">,</span> <span class="n">min_h3</span><span class="p">:</span> <span class="s1">'int'</span> <span class="o">=</span> <span class="mi">3</span><span class="p">,</span> <span class="n">site</span><span class="p">:</span> <span class="s1">'Optional[str]'</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="s1">'Optional[str]'</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">run_examples</span><span class="p">:</span> <span class="s1">'bool'</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">examples_budget_seconds</span><span class="p">:</span> <span class="s1">'int'</span> <span class="o">=</span> <span class="mi">300</span><span class="p">,</span> <span class="n">release_docs</span><span class="p">:</span> <span class="s1">'bool'</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s1">'dict'</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">audit</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="s1">'str | Path'</span> <span class="o">=</span> <span class="s1">'.'</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">eco</span><span class="p">:</span> <span class="s1">'bool'</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">package_only</span><span class="p">:</span> <span class="s1">'bool'</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">detailed</span><span class="p">:</span> <span class="s1">'bool'</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">since</span><span class="p">:</span> <span class="s1">'Optional[str]'</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">max_paragraph_words</span><span class="p">:</span> <span class="s1">'int'</span> <span class="o">=</span> <span class="mi">110</span><span class="p">,</span> <span class="n">max_section_words</span><span class="p">:</span> <span class="s1">'int'</span> <span class="o">=</span> <span class="mi">800</span><span class="p">,</span> <span class="n">min_h3</span><span class="p">:</span> <span class="s1">'int'</span> <span class="o">=</span> <span class="mi">3</span><span class="p">,</span> <span class="n">site</span><span class="p">:</span> <span class="s1">'Optional[str]'</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="s1">'Optional[str]'</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">run_examples</span><span class="p">:</span> <span class="s1">'bool'</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">examples_budget_seconds</span><span class="p">:</span> <span class="s1">'int'</span> <span class="o">=</span> <span class="mi">300</span><span class="p">,</span> <span class="n">release_docs</span><span class="p">:</span> <span class="s1">'bool'</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">standard</span><span class="p">:</span> <span class="s1">'bool'</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s1">'dict'</span>
 </span></code></pre></div>
 <p>Audit the package (or packages) D0 resolves <code>path</code> to. <code>info</code> findings appear only when <code>detailed</code>.</p>
 <h3 id="audit_ecosystem"><code>audit_ecosystem()</code><a class="headerlink" href="#audit_ecosystem" title="Permanent link">&para;</a></h3>
