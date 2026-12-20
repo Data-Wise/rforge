@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="R package ecosystem orchestrator - 45 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)">
+        <meta name="description" content="R package ecosystem orchestrator - 50 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)">
       
       
       
@@ -64,7 +64,7 @@
   
 <meta property="og:type" content="website" />
 <meta property="og:title" content="CRAN submission walkthrough - RForge Plugin" />
-<meta property="og:description" content="R package ecosystem orchestrator - 45 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
+<meta property="og:description" content="R package ecosystem orchestrator - 50 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
 <meta property="og:image" content="https://data-wise.github.io/rforge/assets/images/social/tutorials/cran-submission-with-rforge.png" />
 <meta property="og:image:type" content="image/png" />
 <meta property="og:image:width" content="1200" />
@@ -72,7 +72,7 @@
 <meta property="og:url" content="https://data-wise.github.io/rforge/tutorials/cran-submission-with-rforge/" />
 <meta property="twitter:card" content="summary_large_image" />
 <meta property="twitter:title" content="CRAN submission walkthrough - RForge Plugin" />
-<meta property="twitter:description" content="R package ecosystem orchestrator - 45 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
+<meta property="twitter:description" content="R package ecosystem orchestrator - 50 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
 <meta property="twitter:image" content="https://data-wise.github.io/rforge/assets/images/social/tutorials/cran-submission-with-rforge.png" />
 </head>
   
@@ -1140,6 +1140,34 @@
     
   
     Fix a docs:check finding
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../site-standard/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Site standard (docs:check --standard)
   
 
     
@@ -4094,9 +4122,24 @@
 <td>staleness/dangling-ref check — <strong>advisory</strong></td>
 </tr>
 <tr>
+<td><code>site-leaks</code></td>
+<td><code>lib/sitelint.py</code> (pure-Python)</td>
+<td>files the pkgdown site would publish — <strong>advisory</strong></td>
+</tr>
+<tr>
+<td><code>cran-tests</code></td>
+<td><code>lib/r/cran-tests.R</code></td>
+<td>tests run the way CRAN runs them, files run and skipped — <strong>advisory</strong> (<code>--no-cran-tests</code> skips)</td>
+</tr>
+<tr>
+<td><code>submission-holds</code></td>
+<td><code>lib/_cransubmit.py</code></td>
+<td>opt-in (<code>--submission-holds</code>): CRAN queue, settle time, spacing — <strong>advisory</strong></td>
+</tr>
+<tr>
 <td><code>revdep</code></td>
 <td><code>revdepcheck::revdep_check()</code></td>
-<td>CRAN downstream packages not broken</td>
+<td>CRAN downstream packages not broken; a failed or incomplete run makes the verdict <code>blocked</code></td>
 </tr>
 </tbody>
 </table>
@@ -4104,8 +4147,8 @@
 <p class="admonition-title">Strict passes run by default; Tier 4 is advisory</p>
 <p>The two <code>check (...)</code> strict flavor passes (each with <code>--run-donttest</code>) run <strong>by
 default</strong> and a strict-pass <strong>ERROR blocks <code>ready</code></strong> — they emulate CRAN's
-post-acceptance flavors. The three pure-Python Tier 4 stages
-(<code>description</code>, <code>build-hygiene</code>, <code>docs-consistency</code>) are <strong>advisory</strong> and never block
+post-acceptance flavors. The Tier 4 stages
+(<code>description</code>, <code>build-hygiene</code>, <code>docs-consistency</code>, <code>site-leaks</code>, <code>cran-tests</code>, <code>submission-holds</code>) are <strong>advisory</strong> and never block
 <code>ready</code>. Add <code>--incoming</code> for an extra opt-in CRAN-incoming <code>check (incoming)</code> pass.</p>
 </div>
 <div class="admonition warning">
@@ -4240,6 +4283,8 @@ Use the draft's commit and test results when reviewing the final comments.</p>
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>
 </span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="c1"># Dispatch to R-hub v2 (async — results in repo Actions tab)</span>
 </span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>/rforge:r:rhub
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>
+</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="c1"># For numerics-heavy packages: --preset numerics (linux, atlas, nold, mkl)</span>
 </span></code></pre></div>
 <div class="admonition note">
 <p class="admonition-title">These are async</p>
@@ -4295,6 +4340,8 @@ Use the draft's commit and test results when reviewing the final comments.</p>
 <ul>
 <li><strong><a href="../cran-release-prep/">CRAN release prep</a></strong> — the broader ecosystem release workflow</li>
 <li><strong><a href="../../guides/cran-submission/">CRAN submission command guide</a></strong> — the per-command reference + safety model</li>
+<li><strong><a href="../macbuilder-safely/">macbuilder safely</a></strong> — a macOS check before you submit</li>
+<li><strong><a href="../read-cran-check-results/">Read CRAN check results</a></strong> — after you submit</li>
 <li><strong><a href="../r-universe-early-access/">R-universe early-access</a></strong> — ship binaries to users <em>while</em> CRAN reviews (<code>r:submit --universe</code>)</li>
 </ul>
 <details class="note">

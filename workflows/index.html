@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="R package ecosystem orchestrator - 45 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)">
+        <meta name="description" content="R package ecosystem orchestrator - 50 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)">
       
       
       
@@ -64,7 +64,7 @@
   
 <meta property="og:type" content="website" />
 <meta property="og:title" content="📊 Visual workflows - RForge Plugin" />
-<meta property="og:description" content="R package ecosystem orchestrator - 45 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
+<meta property="og:description" content="R package ecosystem orchestrator - 50 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
 <meta property="og:image" content="https://data-wise.github.io/rforge/assets/images/social/workflows/index.png" />
 <meta property="og:image:type" content="image/png" />
 <meta property="og:image:width" content="1200" />
@@ -72,7 +72,7 @@
 <meta property="og:url" content="https://data-wise.github.io/rforge/workflows/" />
 <meta property="twitter:card" content="summary_large_image" />
 <meta property="twitter:title" content="📊 Visual workflows - RForge Plugin" />
-<meta property="twitter:description" content="R package ecosystem orchestrator - 45 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
+<meta property="twitter:description" content="R package ecosystem orchestrator - 50 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
 <meta property="twitter:image" content="https://data-wise.github.io/rforge/assets/images/social/workflows/index.png" />
 </head>
   
@@ -1382,6 +1382,34 @@
     
   
     Fix a docs:check finding
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/site-standard/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Site standard (docs:check --standard)
   
 
     
@@ -4122,6 +4150,7 @@ tutorial that walks it through in detail.</p>
     B --&gt; C["/rforge:init&lt;br/&gt;register active package"]
     C --&gt; D["/rforge:status&lt;br/&gt;health snapshot"]
     D --&gt; E["/rforge:analyze&lt;br/&gt;first real analysis"]</code></pre>
+<p><em>In words:</em> Install rforge, detect the packages, register the active package, take a status snapshot, then run the first analysis.</p>
 <p>→ <a href="../tutorials/getting-started/">Getting started</a> (~10 min)</p>
 <h2 id="r-package-dev-cycle">🔁 R package dev cycle<a class="headerlink" href="#r-package-dev-cycle" title="Permanent link">&para;</a></h2>
 <p>The inner loop: every code change runs through these <code>r:</code> commands.</p>
@@ -4138,6 +4167,7 @@ tutorial that walks it through in detail.</p>
     H -- "yes ✅" --&gt; I["open PR"]
     H -- "style issues" --&gt; J["/rforge:r:style\n(auto-fix formatting)"]
     J --&gt; G</code></pre>
+<p><em>In words:</em> Edit code, run <code>r:cycle</code> (document, test, check); on failure fix the stage and rerun, on success commit and push, then run lint, spell and urlcheck, opening a PR when clean or auto-fixing style issues with <code>r:style</code> and rechecking.</p>
 <p>→ <a href="../tutorials/r-dev-cycle/">R package dev cycle</a> (~10 min)</p>
 <h2 id="diff-aware-merge-gate">🔬 Diff-aware merge gate<a class="headerlink" href="#diff-aware-merge-gate" title="Permanent link">&para;</a></h2>
 <p>Before merging a branch: separate the findings <em>you</em> introduced from pre-existing debt.</p>
@@ -4150,6 +4180,7 @@ tutorial that walks it through in detail.</p>
     E --&gt; F{"--fail-on introduced?"}
     F -- "≥1 introduced" --&gt; G["exit non-zero ❌&lt;br/&gt;(fix before merge)"]
     F -- "none introduced" --&gt; H["exit 0 ✅&lt;br/&gt;(pre-existing debt only)"]</code></pre>
+<p><em>In words:</em> <code>r:check --changed --base dev</code> looks for the merge-base; if none, it does a full check with a warning, otherwise it runs a baseline in a detached worktree, diffs the findings and tags each as introduced or pre-existing, then exits non-zero when any are introduced and exits 0 when only pre-existing debt remains.</p>
 <p>→ <a href="../tutorials/diff-aware-checks/">Diff-aware checks</a> (~8 min)</p>
 <h2 id="s7-convention-checking">🧬 S7 convention checking<a class="headerlink" href="#s7-convention-checking" title="Permanent link">&para;</a></h2>
 <p>Audit S7 OOP conventions — statically, across the ecosystem, or at runtime.</p>
@@ -4162,6 +4193,7 @@ tutorial that walks it through in detail.</p>
     D --&gt; F
     E --&gt; F
     E -. "R/S7 absent" .-&gt; G["degrades to warn&lt;br/&gt;(static intact, exit 0)"]</code></pre>
+<p><em>In words:</em> <code>r:s7-review</code> branches by scope: the default static pass, <code>--eco</code> for an ecosystem sweep, or <code>--runtime</code> for a runtime pass; all three produce an advisory envelope, and the runtime pass degrades to a warning with the static results intact if R or S7 is absent.</p>
 <p>→ <a href="../tutorials/s7-convention-checking/">S7 convention checking</a> (~10 min)</p>
 <h2 id="ecosystem-daily-loop">🔁 Ecosystem daily loop<a class="headerlink" href="#ecosystem-daily-loop" title="Permanent link">&para;</a></h2>
 <p>The habit: change code with R tools, check the ecosystem with rforge.</p>
@@ -4172,6 +4204,7 @@ tutorial that walks it through in detail.</p>
     C -- "yes" --&gt; E["/rforge:impact&lt;br/&gt;what breaks?"]
     E --&gt; D
     D --&gt; F["git commit"]</code></pre>
+<p><em>In words:</em> Write code and tests, take a quick snapshot, run <code>impact</code> if the change touches a shared package, then run the tests and commit.</p>
 <p>→ <a href="../tutorials/rforge-in-the-r-lifecycle/">rforge in the R package lifecycle</a> (~12 min)</p>
 <h2 id="choosing-analysis-depth-modes">🎛️ Choosing analysis depth (modes)<a class="headerlink" href="#choosing-analysis-depth-modes" title="Permanent link">&para;</a></h2>
 <p>One command, four depths — let context pick, or force it with <code>--mode</code>.</p>
@@ -4181,6 +4214,7 @@ tutorial that walks it through in detail.</p>
     B -- "something's broken" --&gt; E["--mode debug&lt;br/&gt;(&lt;2 min)"]
     B -- "it works but feels slow" --&gt; F["--mode optimize&lt;br/&gt;(&lt;3 min)"]
     B -- "shipping to CRAN" --&gt; G["--mode release&lt;br/&gt;(&lt;5 min)"]</code></pre>
+<p><em>In words:</em> <code>analyze</code> runs by default for a quick sanity check, with <code>--mode debug</code> when something is broken, <code>--mode optimize</code> when it feels slow, and <code>--mode release</code> when shipping to CRAN.</p>
 <p>→ <a href="../tutorials/understanding-modes/">Understanding modes</a> (~5 min)</p>
 <h2 id="ecosystem-orchestration">🔗 Ecosystem orchestration<a class="headerlink" href="#ecosystem-orchestration" title="Permanent link">&para;</a></h2>
 <p>Map → assess → plan, for multi-package changes.</p>
@@ -4191,6 +4225,7 @@ tutorial that walks it through in detail.</p>
     C -- "reconsider" --&gt; E["redesign as&lt;br/&gt;feature + deprecation"]
     E --&gt; B
     D --&gt; F["execute in&lt;br/&gt;topological order"]</code></pre>
+<p><em>In words:</em> Map structure with <code>deps</code>, assess the blast radius with <code>impact</code>, and if the severity is acceptable plan the rollout with <code>cascade</code> and execute in topological order; otherwise redesign as a feature plus deprecation and reassess impact.</p>
 <p>→ <a href="../tutorials/ecosystem-orchestration/">Ecosystem orchestration</a> (~15 min)</p>
 <h2 id="cran-release-pipeline">📦 CRAN release pipeline<a class="headerlink" href="#cran-release-pipeline" title="Permanent link">&para;</a></h2>
 <p>Per-package gate → ecosystem rollup → submission order.</p>
@@ -4208,6 +4243,7 @@ tutorial that walks it through in detail.</p>
     E --&gt; F["/rforge:release\nCRAN submission order"]
     F --&gt; H["/rforge:r:submit\npre-release + handoff\n(opt: --universe early-access)"]
     H --&gt; G["submit via\nCRAN web form"]</code></pre>
+<p><em>In words:</em> <code>docs:check</code> feeds the per-package <code>r:cran-prep</code> gate; a blocked verdict sends you back to fix blockers and rerun, while ready or warn moves on to the <code>thorough</code> ecosystem rollup, <code>release</code> for submission order, <code>r:submit</code> for the pre-release and handoff, and finally the CRAN web form.</p>
 <p>→ <a href="../tutorials/cran-submission-with-rforge/">CRAN submission with rforge</a> (~15 min, per-package gate)
 → <a href="../tutorials/cran-release-prep/">CRAN release prep</a> (~15 min, ecosystem pipeline)</p>
 <div class="admonition tip">
@@ -4233,6 +4269,7 @@ that a source-tree check masks.</p>
     H -- "yes" --&gt; I["blocking ❌"]
     H -- "no" --&gt; J["Pass 3: ecosystem → ready ✅"]
     F --&gt; G</code></pre>
+<p><em>In words:</em> <code>r:cran-prep</code> runs the dev cycle, builds the tarball and inspects it; leaked artifacts are surfaced as an advisory, then <code>rcmdcheck</code> runs on the tarball, where errors, warnings or real NOTEs block, and otherwise the gate's last pass (labeled "Pass 3: ecosystem" in the diagram) can end with a ready verdict for this package.</p>
 <p>→ <a href="../tutorials/cran-winbuilder-tarball-check/">Win-builder + tarball-check tutorial</a></p>
 <h2 id="multi-platform-verification-optional">🌐 Multi-platform verification (optional)<a class="headerlink" href="#multi-platform-verification-optional" title="Permanent link">&para;</a></h2>
 <p>Async dispatch to win-builder and R-hub before CRAN submission.</p>
@@ -4244,6 +4281,7 @@ that a source-tree check masks.</p>
     D --&gt; F["review + address\nany Windows-specific issues"]
     E --&gt; F
     F --&gt; G["submit to CRAN"]</code></pre>
+<p><em>In words:</em> <code>r:cran-prep --multi-platform</code> dispatches <code>r:winbuilder</code> and <code>r:rhub</code> asynchronously; win-builder results are emailed to the maintainer and R-hub results appear in GitHub Actions, both feeding a review of platform-specific issues before submitting to CRAN.</p>
 <p>→ <a href="../tutorials/cran-submission-with-rforge/">CRAN submission — multi-platform section</a></p>
 <h2 id="docs-audit-gate">📝 Docs audit gate<a class="headerlink" href="#docs-audit-gate" title="Permanent link">&para;</a></h2>
 <p>Check that the docs still describe the API before you build or release.</p>
@@ -4255,6 +4293,7 @@ that a source-tree check masks.</p>
     D -- "error / warn" --&gt; E["check the call against&lt;br/&gt;man/*.Rd, fix the docs&lt;br/&gt;or allowlist it"]
     E --&gt; A
     D -- "none" --&gt; F["/rforge:r:cran-prep"]</code></pre>
+<p><em>In words:</em> Run <code>docs:check</code>; if the report ends INCOMPLETE or NOT AUDITED, fix the unreadable file or unclosed call and rerun; if it has error or warn findings, check them against <code>man/*.Rd</code>, fix the docs or allowlist, and rerun; with no findings, continue to <code>r:cran-prep</code>.</p>
 <p>→ <a href="../tutorials/fix-a-docs-check-finding/">Fix a docs:check finding</a> (~10 min) · <a href="../guides/docs-audit/">Docs audit guide</a></p>
 <h2 id="tidy-conventions">🧹 Tidy conventions<a class="headerlink" href="#tidy-conventions" title="Permanent link">&para;</a></h2>
 <p>A "how tidy am I?" report. Every stage is advisory and never blocks.</p>
@@ -4264,6 +4303,7 @@ that a source-tree check masks.</p>
     B -- "warn" --&gt; C["/rforge:r:tidy --fix&lt;br/&gt;styler + DESCRIPTION rewrite"]
     C --&gt; D["fix the rest by hand:&lt;br/&gt;roxygen tags, NEWS.md"]
     D --&gt; A</code></pre>
+<p><em>In words:</em> Run the read-only <code>r:tidy</code> report; if status is ok you are done, and if it warns, run <code>r:tidy --fix</code>, fix the rest by hand (roxygen tags, NEWS.md), and rerun the report.</p>
 <p>→ <a href="../tutorials/tidy-your-package/">Tidy a package with r:tidy</a> (~10 min)</p>
 <h2 id="dependency-reconciliation">🔗 Dependency reconciliation<a class="headerlink" href="#dependency-reconciliation" title="Permanent link">&para;</a></h2>
 <p>Make <code>DESCRIPTION</code> match what the code actually uses.</p>
@@ -4273,6 +4313,7 @@ that a source-tree check masks.</p>
     C --&gt; D["re-run: only advisory&lt;br/&gt;unused entries remain"]
     D --&gt; E["review unused by hand&lt;br/&gt;(may be used dynamically)"]
     B -- "no" --&gt; E</code></pre>
+<p><em>In words:</em> Run <code>r:deps-sync</code> as a report; if entries are missing or misclassified, <code>--write</code> applies the adds and moves and a rerun leaves only unused entries, which you review by hand, and with none you skip <code>--write</code> and go straight to that review.</p>
 <p>→ <a href="../tutorials/dependency-reconciliation/">Dependency reconciliation</a> (~6 min)</p>
 <h2 id="session-boundary">🔚 Session boundary<a class="headerlink" href="#session-boundary" title="Permanent link">&para;</a></h2>
 <p>Start a session with a recap; end it by syncing <code>.STATUS</code>.</p>
@@ -4282,6 +4323,7 @@ that a source-tree check masks.</p>
     C --&gt; D{"diff looks right?"}
     D -- "yes" --&gt; E["/rforge:finish --write"]
     D -- "no" --&gt; B</code></pre>
+<p><em>In words:</em> Start with the read-only <code>restore</code> recap, do the work, then run <code>finish</code> as a dry run showing the proposed <code>.STATUS</code> diff; if it looks right run <code>finish --write</code>, otherwise go back to work.</p>
 <p>→ <a href="../guides/session-boundary/">Session boundary guide</a></p>
 <h2 id="how-rforge-fits-with-rs-own-tools">How rforge fits with R's own tools<a class="headerlink" href="#how-rforge-fits-with-rs-own-tools" title="Permanent link">&para;</a></h2>
 <p>The boundary in one picture: R tools build a package; rforge orchestrates
@@ -4300,6 +4342,7 @@ the set.</p>
         REL["/rforge:release"]
     end
     R --&gt;|"packages exist on disk"| RF</code></pre>
+<p><em>In words:</em> The R toolchain (usethis, devtools document and test, R CMD check) works per package, and once the packages exist on disk rforge (detect, deps, impact, release) works across them.</p>
 <p>→ <a href="../tutorials/rforge-in-the-r-lifecycle/">rforge in the R package lifecycle</a></p>
 <h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
 <ul>
@@ -4315,6 +4358,10 @@ recommends it, including combined site/examples runs. Prefer the terminal when
 the wrapper lifetime is unknown; reserve 15 seconds beyond the example budget.
 Use <code>--fail-on warn</code> to gate completed A2 warnings; either enabled threshold
 blocks incomplete stages with exit 2.</p>
+<div class="admonition success adhd-next">
+<p class="admonition-title">Next step</p>
+<p>Pick the scenario above and open its tutorial from the <a href="../tutorials/">tutorials index</a>.</p>
+</div>
 
 
 

@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="R package ecosystem orchestrator - 45 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)">
+        <meta name="description" content="R package ecosystem orchestrator - 50 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)">
       
       
       
@@ -64,7 +64,7 @@
   
 <meta property="og:type" content="website" />
 <meta property="og:title" content="Cookbook - RForge Plugin" />
-<meta property="og:description" content="R package ecosystem orchestrator - 45 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
+<meta property="og:description" content="R package ecosystem orchestrator - 50 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
 <meta property="og:image" content="https://data-wise.github.io/rforge/assets/images/social/cookbook.png" />
 <meta property="og:image:type" content="image/png" />
 <meta property="og:image:width" content="1200" />
@@ -72,7 +72,7 @@
 <meta property="og:url" content="https://data-wise.github.io/rforge/cookbook/" />
 <meta property="twitter:card" content="summary_large_image" />
 <meta property="twitter:title" content="Cookbook - RForge Plugin" />
-<meta property="twitter:description" content="R package ecosystem orchestrator - 45 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
+<meta property="twitter:description" content="R package ecosystem orchestrator - 50 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
 <meta property="twitter:image" content="https://data-wise.github.io/rforge/assets/images/social/cookbook.png" />
 </head>
   
@@ -961,6 +961,50 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#are-my-readme-badges-correct" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Are my README badges correct?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#is-my-release-post-accurate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Is my release post accurate?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#is-my-agent-harness-sound" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Is my agent harness sound?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#does-my-site-match-the-yazd-standard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Does my site match the Yazd standard?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#next-steps" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1277,6 +1321,34 @@
     
   
     Fix a docs:check finding
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/site-standard/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Site standard (docs:check --standard)
   
 
     
@@ -3783,6 +3855,50 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#are-my-readme-badges-correct" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Are my README badges correct?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#is-my-release-post-accurate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Is my release post accurate?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#is-my-agent-harness-sound" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Is my agent harness sound?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#does-my-site-match-the-yazd-standard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Does my site match the Yazd standard?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#next-steps" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3896,17 +4012,17 @@
 <div class="admonition tip">
 <p class="admonition-title">TL;DR (30 seconds)</p>
 <ul>
-<li><strong>What:</strong> one-command answers to "how do I find out X about my packages?", each run for real.</li>
+<li><strong>What:</strong> one-command answers to "how do I find out X about my packages?", most run for real.</li>
 <li><strong>Why:</strong> you know what you want to check and just need the command.</li>
-<li><strong>How:</strong> find your question in the headings below, copy the command. Read-only, no R needed.</li>
-<li><strong>Next:</strong> recipes that write files live in the <a href="../tutorials/">tutorials</a>.</li>
+<li><strong>How:</strong> find your question in the headings below, copy the command. Mostly read-only and no R needed, except <code>tidy</code> (needs R) and <code>announce</code> (writes a local draft file).</li>
+<li><strong>Next:</strong> recipes that change a package live in the <a href="../tutorials/">tutorials</a>.</li>
 </ul>
 </div>
 <p>⏱️ <strong>1 minute</strong> per recipe • 🟢 Beginner • ✓ 1 command each</p>
 <p>Every recipe that shows output was run against a throwaway two-package ecosystem: <code>corepkg</code> (no dependencies) and
 <code>apppkg</code> (imports <code>corepkg</code>). The ecosystem path is shortened to <code>~/r-eco</code>, and long output is trimmed to the lines
-that matter. The last two recipes only point to a tutorial and show no output. The <code>/rforge:</code> commands run the same
-<code>python3 -m lib.*</code> modules shown here.</p>
+that matter. The deps-sync and tidy recipes show a command and point to a tutorial, with no captured output. The badges, announce, harness and site-standard recipes show the command and what it reports, not captured output. The <code>/rforge:</code> commands run the same
+<code>python3 -m lib.*</code> modules; the last four recipes show the slash command.</p>
 <p>For intent-driven examples that run several analyses at once, see the
 <a href="../tutorials/orchestrator-cookbook/">Orchestrator cookbook</a>.</p>
 <hr />
@@ -3999,6 +4115,22 @@ Full walkthrough: <a href="../tutorials/dependency-reconciliation/">Dependency r
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>python3<span class="w"> </span>-m<span class="w"> </span>lib.rcmd<span class="w"> </span>--kind<span class="w"> </span>tidy<span class="w"> </span>--path<span class="w"> </span>~/r-eco/corepkg
 </span></code></pre></div>
 <p>Needs R with <code>lintr</code>, <code>usethis</code> and <code>styler</code>. Full walkthrough: <a href="../tutorials/tidy-your-package/">Tidy a package</a>.</p>
+<h2 id="are-my-readme-badges-correct">Are my README badges correct?<a class="headerlink" href="#are-my-readme-badges-correct" title="Permanent link">&para;</a></h2>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>/rforge:badges ~/r-eco/corepkg
+</span></code></pre></div>
+<p>Audits the package README against the standard badge set, offline. Add <code>--sync</code> to preview the rewrite of the hub dashboard badge table; only <code>--sync --write</code> applies it, after you approve the diff. Full walkthrough: <a href="../guides/badges/">Check README badges</a>.</p>
+<h2 id="is-my-release-post-accurate">Is my release post accurate?<a class="headerlink" href="#is-my-release-post-accurate" title="Permanent link">&para;</a></h2>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>/rforge:announce ~/r-eco/corepkg --tag v1.0.0
+</span></code></pre></div>
+<p>Drafts LinkedIn, Bluesky and Mastodon posts to a local file and checks each claim against the release tag. It never posts. It writes the draft to <code>announce/&lt;pkg&gt;-&lt;version&gt;-posts.md</code> in the current directory, so run it outside the package repo. Full walkthrough: <a href="../guides/announce/">Release announcements</a>.</p>
+<h2 id="is-my-agent-harness-sound">Is my agent harness sound?<a class="headerlink" href="#is-my-agent-harness-sound" title="Permanent link">&para;</a></h2>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>/rforge:harness:review ~/r-eco/corepkg
+</span></code></pre></div>
+<p>Read-only audit of the package's agent harness; reports <code>status: none</code> when there is none. Full walkthrough: <a href="../guides/harness/">Agent harness</a>.</p>
+<h2 id="does-my-site-match-the-yazd-standard">Does my site match the Yazd standard?<a class="headerlink" href="#does-my-site-match-the-yazd-standard" title="Permanent link">&para;</a></h2>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>/rforge:docs:check ~/r-eco/corepkg --standard --fail-on error
+</span></code></pre></div>
+<p>Offline check of one package's pkgdown site; needs <code>site.profile</code> in <code>.rforge.yaml</code>. <code>error</code> means the site departs from the standard; <code>INCOMPLETE</code> is not a pass. Full walkthrough: <a href="../guides/site-standard/">Site standard</a>.</p>
 <hr />
 <h2 id="next-steps">Next steps<a class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
 <ul>

@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="R package ecosystem orchestrator - 45 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)">
+        <meta name="description" content="R package ecosystem orchestrator - 50 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)">
       
       
       
@@ -64,7 +64,7 @@
   
 <meta property="og:type" content="website" />
 <meta property="og:title" content="📚 Reference card - RForge Plugin" />
-<meta property="og:description" content="R package ecosystem orchestrator - 45 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
+<meta property="og:description" content="R package ecosystem orchestrator - 50 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
 <meta property="og:image" content="https://data-wise.github.io/rforge/assets/images/social/REFCARD.png" />
 <meta property="og:image:type" content="image/png" />
 <meta property="og:image:width" content="1200" />
@@ -72,7 +72,7 @@
 <meta property="og:url" content="https://data-wise.github.io/rforge/REFCARD/" />
 <meta property="twitter:card" content="summary_large_image" />
 <meta property="twitter:title" content="📚 Reference card - RForge Plugin" />
-<meta property="twitter:description" content="R package ecosystem orchestrator - 45 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
+<meta property="twitter:description" content="R package ecosystem orchestrator - 50 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
 <meta property="twitter:image" content="https://data-wise.github.io/rforge/assets/images/social/REFCARD.png" />
 </head>
   
@@ -1135,6 +1135,34 @@
     
   
     Fix a docs:check finding
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/site-standard/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Site standard (docs:check --standard)
   
 
     
@@ -4226,16 +4254,18 @@ The slash commands below are for Claude Code.</p>
 </span><span id="__span-0-84"><a id="__codelineno-0-84" name="__codelineno-0-84" href="#__codelineno-0-84"></a>│    r:check --incoming     + opt-in CRAN-incoming _R_CHECK_* bundle          │
 </span><span id="__span-0-85"><a id="__codelineno-0-85" name="__codelineno-0-85" href="#__codelineno-0-85"></a>│    cran-prep stages:      check, check (noSuggests), check (suggests-only), │
 </span><span id="__span-0-86"><a id="__codelineno-0-86" name="__codelineno-0-86" href="#__codelineno-0-86"></a>│                           [check (incoming)], description, build-hygiene,   │
-</span><span id="__span-0-87"><a id="__codelineno-0-87" name="__codelineno-0-87" href="#__codelineno-0-87"></a>│                           docs-consistency  (strict ERROR blocks ready)     │
-</span><span id="__span-0-88"><a id="__codelineno-0-88" name="__codelineno-0-88" href="#__codelineno-0-88"></a>│                                                                             │
-</span><span id="__span-0-89"><a id="__codelineno-0-89" name="__codelineno-0-89" href="#__codelineno-0-89"></a>│  DIFF-AWARE --changed on r:check / r:test / r:lint (v2.11-2.13)             │
-</span><span id="__span-0-90"><a id="__codelineno-0-90" name="__codelineno-0-90" href="#__codelineno-0-90"></a>│    --changed [--base &lt;ref&gt;]  scope to changed packages vs the baseline      │
-</span><span id="__span-0-91"><a id="__codelineno-0-91" name="__codelineno-0-91" href="#__codelineno-0-91"></a>│    tags each finding:  [introduced] / [pre-existing] / [uncommitted]        │
-</span><span id="__span-0-92"><a id="__codelineno-0-92" name="__codelineno-0-92" href="#__codelineno-0-92"></a>│    --fail-on introduced (default) errors only on findings you introduced    │
-</span><span id="__span-0-93"><a id="__codelineno-0-93" name="__codelineno-0-93" href="#__codelineno-0-93"></a>│    per-package baseline cache (merge-base SHA key); --no-cache to skip it   │
-</span><span id="__span-0-94"><a id="__codelineno-0-94" name="__codelineno-0-94" href="#__codelineno-0-94"></a>│    clear with:  python3 -m lib.changed --clear-cache                        │
-</span><span id="__span-0-95"><a id="__codelineno-0-95" name="__codelineno-0-95" href="#__codelineno-0-95"></a>│                                                                             │
-</span><span id="__span-0-96"><a id="__codelineno-0-96" name="__codelineno-0-96" href="#__codelineno-0-96"></a>└─────────────────────────────────────────────────────────────────────────────┘
+</span><span id="__span-0-87"><a id="__codelineno-0-87" name="__codelineno-0-87" href="#__codelineno-0-87"></a>│                           docs-consistency, site-leaks, cran-tests,         │
+</span><span id="__span-0-88"><a id="__codelineno-0-88" name="__codelineno-0-88" href="#__codelineno-0-88"></a>│                           [submission-holds], revdep                        │
+</span><span id="__span-0-89"><a id="__codelineno-0-89" name="__codelineno-0-89" href="#__codelineno-0-89"></a>│                           (strict ERROR, failed or incomplete revdep blocks)│
+</span><span id="__span-0-90"><a id="__codelineno-0-90" name="__codelineno-0-90" href="#__codelineno-0-90"></a>│                                                                             │
+</span><span id="__span-0-91"><a id="__codelineno-0-91" name="__codelineno-0-91" href="#__codelineno-0-91"></a>│  DIFF-AWARE --changed on r:check / r:test / r:lint (v2.11-2.13)             │
+</span><span id="__span-0-92"><a id="__codelineno-0-92" name="__codelineno-0-92" href="#__codelineno-0-92"></a>│    --changed [--base &lt;ref&gt;]  scope to changed packages vs the baseline      │
+</span><span id="__span-0-93"><a id="__codelineno-0-93" name="__codelineno-0-93" href="#__codelineno-0-93"></a>│    tags each finding:  [introduced] / [pre-existing] / [uncommitted]        │
+</span><span id="__span-0-94"><a id="__codelineno-0-94" name="__codelineno-0-94" href="#__codelineno-0-94"></a>│    --fail-on introduced (default) errors only on findings you introduced    │
+</span><span id="__span-0-95"><a id="__codelineno-0-95" name="__codelineno-0-95" href="#__codelineno-0-95"></a>│    per-package baseline cache (merge-base SHA key); --no-cache to skip it   │
+</span><span id="__span-0-96"><a id="__codelineno-0-96" name="__codelineno-0-96" href="#__codelineno-0-96"></a>│    clear with:  python3 -m lib.changed --clear-cache                        │
+</span><span id="__span-0-97"><a id="__codelineno-0-97" name="__codelineno-0-97" href="#__codelineno-0-97"></a>│                                                                             │
+</span><span id="__span-0-98"><a id="__codelineno-0-98" name="__codelineno-0-98" href="#__codelineno-0-98"></a>└─────────────────────────────────────────────────────────────────────────────┘
 </span></code></pre></div>
 <blockquote>
 <p><strong>Accessible version:</strong> The ASCII box above is decorative — all content is also available in the tables below.</p>
@@ -4441,6 +4471,46 @@ are named and handed back to you, never auto-run.</p>
 <td><code>lib.scaffold</code></td>
 <td><code>r:use-*</code> scaffolding (v2.10.0)</td>
 <td>&lt;1s</td>
+</tr>
+<tr>
+<td><code>lib.sitelint</code></td>
+<td>pkgdown deploy leak guard (v2.16.0)</td>
+<td>&lt;2s</td>
+</tr>
+<tr>
+<td><code>lib.tidyaudit</code></td>
+<td>Tidyverse-conventions audit (v2.19.0)</td>
+<td>&lt;2s</td>
+</tr>
+<tr>
+<td><code>lib.rstatus</code></td>
+<td><code>.STATUS</code> recap and sync for <code>restore</code>/<code>finish</code> (v2.20.0)</td>
+<td>&lt;1s</td>
+</tr>
+<tr>
+<td><code>lib.docaudit</code></td>
+<td><code>docs:check</code> content audit (v2.21.0)</td>
+<td>&lt;5s</td>
+</tr>
+<tr>
+<td><code>lib.announce</code></td>
+<td>Release-post accuracy gate (v2.24.0)</td>
+<td>&lt;2s</td>
+</tr>
+<tr>
+<td><code>lib.cranstatus</code></td>
+<td>CRAN check-status reader (v2.26.0)</td>
+<td>net</td>
+</tr>
+<tr>
+<td><code>lib.harness</code></td>
+<td>Agent-harness review and setup (v2.28.0)</td>
+<td>&lt;2s</td>
+</tr>
+<tr>
+<td><code>lib.badges</code></td>
+<td>README badge audit (v2.29.0)</td>
+<td>&lt;2s</td>
 </tr>
 </tbody>
 </table>
@@ -4767,16 +4837,10 @@ install options.</p>
 </table>
 <hr />
 <p><strong>Quick Start:</strong> <code>/rforge:status</code> → Get instant health snapshot of your R package ecosystem!</p>
-<p>Optional docs audit: <code>--standard</code> (Yazd site standard; offline), <code>--site URL</code> plus optional local <code>--ref REF</code>;
-<code>--run-examples --examples-budget-seconds N</code> for supervised root README replay.
-Default remains static: no R, network or writes. <code>--site</code> reads only the sitemap
-over HTTP(S); without <code>--ref</code> the deployment source is inferred from one
-unambiguous pkgdown deploy branch, falling back to local <code>origin/main</code>, then
-<code>main</code>, when there is none; ambiguous candidates are incomplete. Replay is
-partial coverage: root README only, and unpaired rendered assertions or
-unsupported options are incomplete. Inspect stage coverage. Complete A2 warnings
-gate warn, incomplete stages gate warn/error. Allow the budget plus 15 seconds;
-use a terminal when the host lifetime is unknown. No site build or deploy.</p>
+<p>Optional docs audit: <code>--standard</code> (Yazd site standard; offline), <code>--site URL</code> plus optional local <code>--ref REF</code>; <code>--run-examples --examples-budget-seconds N</code> for supervised root README replay.</p>
+<p>Default remains static: no R, network or writes. <code>--site</code> reads only the sitemap over HTTP(S); without <code>--ref</code> the deployment source is inferred from one unambiguous pkgdown deploy branch, falling back to local <code>origin/main</code>, then <code>main</code>, when there is none; ambiguous candidates are incomplete.</p>
+<p>Replay is partial coverage: root README only, and unpaired rendered assertions or unsupported options are incomplete. Inspect stage coverage.</p>
+<p>Complete A2 warnings gate warn, incomplete stages gate warn/error. Allow the budget plus 15 seconds; use a terminal when the host lifetime is unknown. No site build or deploy.</p>
 <h2 id="next-steps">Next steps<a class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../quickstart/">Quickstart</a>: run your first check in under 5 minutes.</li>

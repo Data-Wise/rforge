@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="R package ecosystem orchestrator - 45 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)">
+        <meta name="description" content="R package ecosystem orchestrator - 50 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)">
       
       
       
@@ -64,7 +64,7 @@
   
 <meta property="og:type" content="website" />
 <meta property="og:title" content="Troubleshooting - RForge Plugin" />
-<meta property="og:description" content="R package ecosystem orchestrator - 45 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
+<meta property="og:description" content="R package ecosystem orchestrator - 50 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
 <meta property="og:image" content="https://data-wise.github.io/rforge/assets/images/social/troubleshooting.png" />
 <meta property="og:image:type" content="image/png" />
 <meta property="og:image:width" content="1200" />
@@ -72,7 +72,7 @@
 <meta property="og:url" content="https://data-wise.github.io/rforge/troubleshooting/" />
 <meta property="twitter:card" content="summary_large_image" />
 <meta property="twitter:title" content="Troubleshooting - RForge Plugin" />
-<meta property="twitter:description" content="R package ecosystem orchestrator - 45 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
+<meta property="twitter:description" content="R package ecosystem orchestrator - 50 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
 <meta property="twitter:image" content="https://data-wise.github.io/rforge/assets/images/social/troubleshooting.png" />
 </head>
   
@@ -1148,6 +1148,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/site-standard/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Site standard (docs:check --standard)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2178,6 +2206,56 @@
     <span class="md-ellipsis">
       
         cran-prep is blocked after upgrading, with reverse-dependency blockers
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rcran-status-exits-2-or-3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        r:cran-status exits 2 or 3
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#site-standard-and-badges" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Site standard and badges
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Site standard and badges">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#docscheck-standard-reports-incomplete" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        docs:check --standard reports INCOMPLETE
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#docscheck-standard-marks-cran-or-rhub-badges-not-evaluable-offline" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        docs:check --standard marks cran or rhub badges "not evaluable offline"
       
     </span>
   </a>
@@ -4374,6 +4452,56 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#rcran-status-exits-2-or-3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        r:cran-status exits 2 or 3
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#site-standard-and-badges" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Site standard and badges
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Site standard and badges">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#docscheck-standard-reports-incomplete" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        docs:check --standard reports INCOMPLETE
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#docscheck-standard-marks-cran-or-rhub-badges-not-evaluable-offline" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        docs:check --standard marks cran or rhub badges "not evaluable offline"
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -4573,6 +4701,7 @@
 <li><a href="#leftover-rforge-mcp-signals">Leftover rforge-mcp signals</a></li>
 <li><a href="#hook-unexpectedly-blocks-an-edit">Hook unexpectedly blocks an edit</a></li>
 <li><a href="#cran-preparation">CRAN preparation</a></li>
+<li><a href="#site-standard-and-badges">Site standard and badges</a></li>
 <li><a href="#tests-fail-after-a-fresh-install">Tests fail after a fresh install</a></li>
 <li><a href="#still-stuck">Still stuck?</a></li>
 </ul>
@@ -4826,6 +4955,52 @@ CRAN flavor name per line. See <a href="../guides/cran-submission/#release-evide
 <p class="admonition-title">Fix</p>
 <p>Fix the broken downstream package or the failed check (see <code>revdep/problems.md</code>), or pass
 <code>--no-revdep</code> for a package with no dependents.</p>
+</div>
+<h3 id="rcran-status-exits-2-or-3"><code>r:cran-status</code> exits 2 or 3<a class="headerlink" href="#rcran-status-exits-2-or-3" title="Permanent link">&para;</a></h3>
+<div class="admonition warning">
+<p class="admonition-title">Symptom</p>
+<p>Exit 2 prints <code>INCOMPLETE</code>; exit 3 prints <code>NOT-ON-CRAN</code>.</p>
+</div>
+<div class="admonition tip">
+<p class="admonition-title">Fix</p>
+<p>Exit 2 means a fetch or parse problem, or a baseline flavor vanished without CRAN retiring it:
+rerun when CRAN's pages are reachable, then review the baseline. Exit 3 means CRAN has no check
+page for that name: check the package name, or wait until the package is on CRAN. See
+<a href="../guides/cran-submission/#rcran-status-what-crans-checks-say-now"><code>r:cran-status</code></a>.</p>
+</div>
+<hr />
+<h2 id="site-standard-and-badges">Site standard and badges<a class="headerlink" href="#site-standard-and-badges" title="Permanent link">&para;</a></h2>
+<h3 id="docscheck-standard-reports-incomplete"><code>docs:check --standard</code> reports <code>INCOMPLETE</code><a class="headerlink" href="#docscheck-standard-reports-incomplete" title="Permanent link">&para;</a></h3>
+<div class="admonition warning">
+<p class="admonition-title">Symptom</p>
+<p>The standard stage is <code>incomplete</code> and the run says so. <code>INCOMPLETE</code> means the check could
+not run; it is not a pass.</p>
+</div>
+<div class="admonition tip">
+<p class="admonition-title">Fix</p>
+<p>Read the reason in the stage, then fix the matching cause:</p>
+<ul>
+<li>PyYAML is not installed: install it (<code>pip install pyyaml</code>).</li>
+<li><code>.rforge.yaml</code> does not set the profile (only <code>mediationverse</code> exists). Write it nested:
+  <code>site:</code> on one line, then <code>profile: mediationverse</code> indented beneath it.</li>
+<li>The <code>site</code> key is duplicated or malformed in <code>.rforge.yaml</code>.</li>
+<li>No pkgdown configuration was found: add <code>_pkgdown.yml</code> (or <code>pkgdown/_pkgdown.yml</code>, <code>inst/_pkgdown.yml</code>).</li>
+</ul>
+<p>See <a href="../guides/site-standard/#opt-in">Check a package site against the Yazd standard</a>.</p>
+</div>
+<h3 id="docscheck-standard-marks-cran-or-rhub-badges-not-evaluable-offline"><code>docs:check --standard</code> marks <code>cran</code> or <code>rhub</code> badges "not evaluable offline"<a class="headerlink" href="#docscheck-standard-marks-cran-or-rhub-badges-not-evaluable-offline" title="Permanent link">&para;</a></h3>
+<div class="admonition warning">
+<p class="admonition-title">Symptom</p>
+<p>In the <code>docs:check --standard</code> report, the <code>standard-badge</code> findings for the <code>cran</code> and <code>rhub</code>
+rules are <code>info</code> with "not evaluable offline".</p>
+</div>
+<div class="admonition tip">
+<p class="admonition-title">Fix</p>
+<p>These <code>info</code> notes are expected offline and do not mean the check failed, but the <code>cran</code> and
+<code>rhub</code> rules stay unverified in a <code>docs:check --standard</code> report. That stage runs the offline
+badge audit without reading the ecosystem manifest. Run <code>/rforge:badges</code> (or <code>--eco</code>) to read
+the manifest's CRAN publication record offline; R-hub run state and live CRAN status need
+<code>/rforge:badges --live</code>. See <a href="../guides/badges/">badges</a>.</p>
 </div>
 <hr />
 <h2 id="tests-fail-after-a-fresh-install">Tests fail after a fresh install<a class="headerlink" href="#tests-fail-after-a-fresh-install" title="Permanent link">&para;</a></h2>

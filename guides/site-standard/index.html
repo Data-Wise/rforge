@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="R package ecosystem orchestrator - 45 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)">
+        <meta name="description" content="R package ecosystem orchestrator - 50 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)">
       
       
       
@@ -64,7 +64,7 @@
   
 <meta property="og:type" content="website" />
 <meta property="og:title" content="Site standard (docs:check --standard) - RForge Plugin" />
-<meta property="og:description" content="R package ecosystem orchestrator - 45 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
+<meta property="og:description" content="R package ecosystem orchestrator - 50 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
 <meta property="og:image" content="https://data-wise.github.io/rforge/assets/images/social/guides/site-standard.png" />
 <meta property="og:image:type" content="image/png" />
 <meta property="og:image:width" content="1200" />
@@ -72,7 +72,7 @@
 <meta property="og:url" content="https://data-wise.github.io/rforge/guides/site-standard/" />
 <meta property="twitter:card" content="summary_large_image" />
 <meta property="twitter:title" content="Site standard (docs:check --standard) - RForge Plugin" />
-<meta property="twitter:description" content="R package ecosystem orchestrator - 45 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
+<meta property="twitter:description" content="R package ecosystem orchestrator - 50 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
 <meta property="twitter:image" content="https://data-wise.github.io/rforge/assets/images/social/guides/site-standard.png" />
 </head>
   
@@ -1135,6 +1135,34 @@
     
   
     Fix a docs:check finding
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/site-standard/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Site standard (docs:check --standard)
   
 
     
@@ -3809,7 +3837,7 @@
 <div class="admonition tip">
 <p class="admonition-title">TL;DR (30 seconds)</p>
 <ul>
-<li><strong>What:</strong> <code>/rforge:docs:check --standard</code> checks that a pkgdown site uses the shared Yazd identity: the bundled stylesheet core, no stock Bootswatch theme, and the build-ignore entries.</li>
+<li><strong>What:</strong> <code>/rforge:docs:check --standard</code> checks that a pkgdown site uses the shared Yazd identity: the bundled stylesheet core, no stock Bootswatch theme, the build-ignore entries, the SVG marks, the favicons and web manifest, no emoji in prose (warn), and the offline badge audit.</li>
 <li><strong>Run:</strong> <code>/rforge:docs:check --standard --fail-on error</code> in a package whose <code>.rforge.yaml</code> sets <code>site.profile: mediationverse</code>.</li>
 <li><strong>Read:</strong> <code>error</code> = the site departs from the standard; <code>INCOMPLETE</code> = the check could not run, which is not a pass.</li>
 </ul>
@@ -3871,7 +3899,10 @@ audits one package; combining it with <code>--eco</code> is rejected.</p>
 <p>Logo width (no file or key is named) and a maintainer-link denylist (no profile key) are
 listed under <code>not_enforced</code> in the JSON stage and not checked. The stage also lists the
 files it scanned for emoji. Badge conformance itself is the job of <a href="../badges/"><code>/rforge:badges</code></a>.</p>
-<p><strong>Next step</strong> — <a href="../docs-audit/">Read the docs audit guide</a>.</p>
+<div class="admonition success adhd-next">
+<p class="admonition-title">Next step</p>
+<p>Read the <a href="../docs-audit/">docs audit guide</a>, then run <code>/rforge:docs:check --standard</code> in a package with <code>site.profile</code> set.</p>
+</div>
 
 
 

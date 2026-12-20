@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="R package ecosystem orchestrator - 45 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)">
+        <meta name="description" content="R package ecosystem orchestrator - 50 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)">
       
       
       
@@ -64,7 +64,7 @@
   
 <meta property="og:type" content="website" />
 <meta property="og:title" content="🃏 Command cards - RForge Plugin" />
-<meta property="og:description" content="R package ecosystem orchestrator - 45 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
+<meta property="og:description" content="R package ecosystem orchestrator - 50 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
 <meta property="og:image" content="https://data-wise.github.io/rforge/assets/images/social/command-cards.png" />
 <meta property="og:image:type" content="image/png" />
 <meta property="og:image:width" content="1200" />
@@ -72,7 +72,7 @@
 <meta property="og:url" content="https://data-wise.github.io/rforge/command-cards/" />
 <meta property="twitter:card" content="summary_large_image" />
 <meta property="twitter:title" content="🃏 Command cards - RForge Plugin" />
-<meta property="twitter:description" content="R package ecosystem orchestrator - 45 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
+<meta property="twitter:description" content="R package ecosystem orchestrator - 50 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
 <meta property="twitter:image" content="https://data-wise.github.io/rforge/assets/images/social/command-cards.png" />
 </head>
   
@@ -1135,6 +1135,34 @@
     
   
     Fix a docs:check finding
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/site-standard/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Site standard (docs:check --standard)
   
 
     
@@ -4307,6 +4335,10 @@
 <td>Audit README/vignette calls and signatures against the exports</td>
 </tr>
 <tr>
+<td><code>/rforge:badges</code></td>
+<td>Audit README badges against the standard set; <code>--sync</code> previews edits, only <code>--sync --write</code> applies them</td>
+</tr>
+<tr>
 <td><code>/rforge:announce</code></td>
 <td>Draft release posts and check every claim against the release tag (never posts)</td>
 </tr>
@@ -4371,16 +4403,10 @@
 </tbody>
 </table>
 <p>→ See the <a href="../REFCARD/">full Reference Card</a> for detailed descriptions and flags.</p>
-<p>Optional docs audit: <code>--standard</code> (Yazd site standard; offline), <code>--site URL</code> plus optional local <code>--ref REF</code>;
-<code>--run-examples --examples-budget-seconds N</code> for supervised root README replay.
-Default remains static: no R, network or writes. <code>--site</code> reads only the sitemap
-over HTTP(S); without <code>--ref</code> the deployment source is inferred from one
-unambiguous pkgdown deploy branch, falling back to local <code>origin/main</code>, then
-<code>main</code>, when there is none; ambiguous candidates are incomplete. Replay is
-partial coverage: root README only, and unpaired rendered assertions or
-unsupported options are incomplete. Inspect stage coverage. Complete A2 warnings
-gate warn, incomplete stages gate warn/error. Allow the budget plus 15 seconds;
-use a terminal when the host lifetime is unknown. No site build or deploy.</p>
+<p>Optional docs audit: <code>--standard</code> (Yazd site standard; offline), <code>--site URL</code> plus optional local <code>--ref REF</code>; <code>--run-examples --examples-budget-seconds N</code> for supervised root README replay.</p>
+<p>Default remains static: no R, network or writes. <code>--site</code> reads only the sitemap over HTTP(S); without <code>--ref</code> the deployment source is inferred from one unambiguous pkgdown deploy branch, falling back to local <code>origin/main</code>, then <code>main</code>, when there is none; ambiguous candidates are incomplete.</p>
+<p>Replay is partial coverage: root README only, and unpaired rendered assertions or unsupported options are incomplete. Inspect stage coverage.</p>
+<p>Complete A2 warnings gate warn, incomplete stages gate warn/error. Allow the budget plus 15 seconds; use a terminal when the host lifetime is unknown. No site build or deploy.</p>
 <h2 id="next-steps">Next steps<a class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../quickstart/">Quickstart</a>: run your first check in under 5 minutes.</li>

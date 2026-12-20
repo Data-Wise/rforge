@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="R package ecosystem orchestrator - 45 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)">
+        <meta name="description" content="R package ecosystem orchestrator - 50 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)">
       
       
       
@@ -64,7 +64,7 @@
   
 <meta property="og:type" content="website" />
 <meta property="og:title" content="CRAN submission - RForge Plugin" />
-<meta property="og:description" content="R package ecosystem orchestrator - 45 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
+<meta property="og:description" content="R package ecosystem orchestrator - 50 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
 <meta property="og:image" content="https://data-wise.github.io/rforge/assets/images/social/guides/cran-submission.png" />
 <meta property="og:image:type" content="image/png" />
 <meta property="og:image:width" content="1200" />
@@ -72,7 +72,7 @@
 <meta property="og:url" content="https://data-wise.github.io/rforge/guides/cran-submission/" />
 <meta property="twitter:card" content="summary_large_image" />
 <meta property="twitter:title" content="CRAN submission - RForge Plugin" />
-<meta property="twitter:description" content="R package ecosystem orchestrator - 45 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
+<meta property="twitter:description" content="R package ecosystem orchestrator - 50 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
 <meta property="twitter:image" content="https://data-wise.github.io/rforge/assets/images/social/guides/cran-submission.png" />
 </head>
   
@@ -1135,6 +1135,34 @@
     
   
     Fix a docs:check finding
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/site-standard/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Site standard (docs:check --standard)
   
 
     
@@ -4622,33 +4650,18 @@ proceed to submit — no link is actually broken.</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>/rforge:r:cran-prep<span class="w"> </span>--tag<span class="w"> </span>v1.2.3
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>/rforge:r:cran-prep<span class="w"> </span>--check<span class="w"> </span>--tag<span class="w"> </span>v1.2.3<span class="w"> </span>--check-log<span class="w"> </span>/path/to/00check.log
 </span></code></pre></div>
-<p><strong>Prepare from a tag.</strong> Run at the package repository root. Rforge resolves the
-exact local tag to a commit and writes that commit's files, byte for byte, into a
-temporary directory. <code>.gitattributes</code> <code>export-ignore</code> and <code>export-subst</code> are not
-applied, and end-of-line and ident conversion is skipped, so the audited tree is
-exactly what was committed. Missing tags, links, submodules, paths that name or
-alias <code>.git</code>, paths that differ only by case, and package name mismatches stop the run.
-Use trusted source only. The checks execute package code. Rforge skips
-<code>document</code> to keep the tagged documentation intact and refuses <code>--multi-platform</code>.</p>
-<p>The CRAN-mode stage builds its own tarball from that archive before other checks.
-The draft identifies the tag and commit. Test cases count reported expectations
-and skips, including failures, rather than <code>test_that()</code> blocks. Check the filtered
-file count and warnings before quoting numbers. Skipped or unavailable measurements
-supply no counts. These are local measurements. They say nothing about which tests
-CRAN actually ran.</p>
+<p><strong>Prepare from a tag.</strong> Run at the package repository root. Rforge resolves the exact local tag to a commit and writes that commit's files, byte for byte, into a temporary directory. <code>.gitattributes</code> <code>export-ignore</code> and <code>export-subst</code> are not applied, and end-of-line and ident conversion is skipped, so the audited tree is exactly what was committed. Missing tags, links, submodules, paths that name or alias <code>.git</code>, paths that differ only by case, and package name mismatches stop the run.</p>
+<p>Use trusted source only. The checks execute package code. Rforge skips <code>document</code> to keep the tagged documentation intact and refuses <code>--multi-platform</code>.</p>
+<p>The CRAN-mode stage builds its own tarball from the exported tag tree before other checks. The draft identifies the tag and commit. Test cases count reported expectations and skips, including failures, rather than <code>test_that()</code> blocks. Check the filtered file count and warnings before quoting numbers. Skipped or unavailable measurements supply no counts.</p>
+<p>The counts are local measurements. They say nothing about which tests CRAN actually ran.</p>
 <p><strong>Review the draft.</strong> The tagged run writes <code>cran-comments.md</code> in the package root
 if absent. If present, it preserves that file and returns a temporary draft in
 <code>cran_comments_path</code>. Review and merge the evidence and copy what you need: rforge never
 deletes that directory, and the operating system clears its temporary directory on its
 own schedule. Untagged preparation retains its usual overwrite behavior.
 Preparation reports local warnings about the previous file before writing.</p>
-<p><strong>Audit the existing file.</strong> <code>--check</code> skips builds and submissions. It reads the
-package's CRAN check page and the flavor page. It compares the file modification
-time with the newest available <code>00check.log</code> in the package root or a
-<code>&lt;package&gt;.Rcheck</code> directory there or beside it. For logs retained elsewhere,
-pass <code>--check-log FILE</code> using the relevant path from <code>check_logs</code>. A timestamp
-is a review hint. It cannot establish source identity. Adding <code>--tag</code> checks
-the recorded commit. Without a log, freshness remains unknown.</p>
+<p><strong>Audit the existing file.</strong> <code>--check</code> skips builds and submissions. It reads the package's CRAN check page and the flavor page. It compares the file modification time with the newest available <code>00check.log</code> in the package root or a <code>&lt;package&gt;.Rcheck</code> directory there or beside it. For logs retained elsewhere, pass <code>--check-log FILE</code> using the relevant path from <code>check_logs</code>.</p>
+<p>A timestamp is a review hint. It cannot establish source identity. Adding <code>--tag</code> checks the recorded commit. Without a log, freshness remains unknown.</p>
 <p>Declare what you read from CRAN in one fenced block. The audit reads only this
 block for platforms and dates; it never parses prose. The fence starts at column 0
 and its info string is exactly <code>rforge-cran</code>. The text below is illustrative for a
@@ -4659,26 +4672,10 @@ hypothetical release.</p>
 </span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>not-run: r-devel-windows-x86_64
 </span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>```
 </span></code></pre></div>
-<p>Keys are <code>read</code> (one ISO date, required) and <code>not-run</code> (zero or more, one exact
-CRAN flavor name per line, as listed on CRAN's flavors page). An unknown key, a
-duplicate <code>read</code>, a second block, an unclosed fence or a bad date gives a
-<code>malformed-block</code> finding and an incomplete result (exit 2). A <code>TODO</code> value,
-which <code>r:cran-prep</code> writes into a new draft, gives <code>unfilled-block</code> (incomplete)
-until you replace it. A flavor name that CRAN does not list gives
-<code>unknown-platform</code> (offline, a name that is not shaped like a flavor). Other fenced
-code, such as a pasted check log, is ignored. A code fence left open, an
-<code>rforge-cran</code> header spelled any other way (indented, in another case, with extra text,
-inside a quote or inside another fence) is <code>malformed-block</code> too, so a block can never be
-skipped silently. Without a <code>00check.log</code> the audit adds a <code>no-check-log</code> note, because the
-read date cannot be compared with a check run.</p>
-<p>The audit also flags feasibility day counts outside fences (<code>day-count</code>), a <code>read</code> date before
-the newest check log or in the future (<code>stale-date</code>), a file older than the newest
-check log (<code>older-than-check</code>), a missing <code>cran-comments.md</code> (<code>missing-comments</code>), a source commit that does not match <code>--tag</code> (<code>source-mismatch</code>), and CRAN pages that could not be read (<code>cran-unavailable</code>). Prose that starts
-with <code>Not run</code> gives <code>legacy-not-run</code> (a warning); move the list into the block.
-Without a block, <code>not_run</code> is <code>null</code> and a <code>no-declaration</code> warning appears (exit 1), so text the audit does not recognize as a block can never read as clean. It is
-<code>null</code> as well when CRAN could not be read. <code>not_run</code> holds the declared flavor
-names only after a successful CRAN read. A package that is not on CRAN yet is
-checked against the flavors page alone (<code>not-on-cran</code> note).</p>
+<p>Keys are <code>read</code> (one ISO date, required) and <code>not-run</code> (zero or more, one exact CRAN flavor name per line, as listed on CRAN's flavors page). An unknown key, a duplicate <code>read</code>, a second block, an unclosed fence or a bad date gives a <code>malformed-block</code> finding and an incomplete result (exit 2). A <code>TODO</code> value, which <code>r:cran-prep</code> writes into a new draft, gives <code>unfilled-block</code> (incomplete) until you replace it. A flavor name that CRAN does not list gives <code>unknown-platform</code> (offline, a name that is not shaped like a flavor).</p>
+<p>Fenced code other than the <code>rforge-cran</code> block, such as a pasted check log, is ignored. A code fence left open, an <code>rforge-cran</code> header spelled any other way (indented, in another case, with extra text, inside a quote or inside another fence) is <code>malformed-block</code> too, so a block can never be skipped silently. Without a <code>00check.log</code> the audit adds a <code>no-check-log</code> note, because the read date cannot be compared with a check run.</p>
+<p>The audit also flags feasibility day counts outside fences (<code>day-count</code>), a <code>read</code> date before the newest check log or in the future (<code>stale-date</code>), a file older than the newest check log (<code>older-than-check</code>), a missing <code>cran-comments.md</code> (<code>missing-comments</code>), a source commit that does not match <code>--tag</code> (<code>source-mismatch</code>), and CRAN pages that could not be read (<code>cran-unavailable</code>). Prose that starts with <code>Not run</code> gives <code>legacy-not-run</code> (a warning); move the list into the block. Without a block, <code>not_run</code> is <code>null</code> and a <code>no-declaration</code> warning appears (exit 1), so text the audit does not recognize as a block can never read as clean.</p>
+<p><code>not_run</code> is <code>null</code> as well when CRAN could not be read. <code>not_run</code> holds the declared flavor names only after a successful CRAN read. A package that is not on CRAN yet is checked against the flavors page alone (<code>not-on-cran</code> note).</p>
 <p>Every audit carries one <code>manual-review</code> note: prose is not read, so compare each
 CRAN statement with the CRAN check page yourself. An <code>ok</code> result covers structure
 only. Exit 0 means no problems detected, 1 indicates findings and 2 indicates
@@ -4713,12 +4710,8 @@ warning or incomplete result adds a blocker, so the verdict is <code>warn</code>
 <p>The result table is one row per stage with its status dot; <code>🔴 blocked</code> lists the blockers,
 <code>--multi-platform</code> adds a "Dispatched (async)" section, and the footer reports
 <code>cran-comments.md</code>'s path.</p>
-<p>Read the reverse-dependency section of <code>cran-comments.md</code> before submission.
-With <code>--no-revdep</code>, it says the checks were not run. A missing engine, a failed
-check or an unavailable summary leaves results incomplete and makes the verdict
-<code>blocked</code> with exit 1; <code>--no-revdep</code> alone does not block. Resolve the problem and rerun the check.
-If the report names broken packages, contact their maintainers separately.
-Rforge does not send notifications.</p>
+<p>Read the reverse-dependency section of <code>cran-comments.md</code> before submission. With <code>--no-revdep</code>, it says the checks were not run. A missing engine, a failed check or an unavailable summary leaves results incomplete and makes the verdict <code>blocked</code> with exit 1; <code>--no-revdep</code> alone does not block. Resolve the problem and rerun the check.</p>
+<p>If the report names broken packages, contact their maintainers separately. Rforge does not send notifications.</p>
 <h3 id="strict-passes-and-tier-4">Strict passes and Tier 4<a class="headerlink" href="#strict-passes-and-tier-4" title="Permanent link">&para;</a></h3>
 <div class="admonition note">
 <p class="admonition-title">Strict passes run by default; a strict ERROR blocks <code>ready</code></p>
@@ -4816,15 +4809,8 @@ is not reproducible locally.</p>
 <code>--no-cran-tests</code>. It executes package code, so the orchestrator only recommends it. For
 direct use: <code>python3 -m lib.rcmd --kind cran-tests --path &lt;path&gt;</code>.</p>
 <h3 id="cran-submission-holds-submission-holds">CRAN submission holds (<code>submission-holds</code>)<a class="headerlink" href="#cran-submission-holds-submission-holds" title="Permanent link">&para;</a></h3>
-<p>Opt-in with <code>--submission-holds</code>; it reads CRAN's public queue, package and archive pages. It warns
-when your tarball is already in an incoming queue (CRAN asks for no further submission while an
-upload is pending), when the package was published two days ago or less (wait at least 48 hours
-for the check page), when it was published under 30 days ago (CRAN's "no more than every 1-2
-months" is guidance for established packages, with fixes the usual exception), and when the
-DESCRIPTION version is not above CRAN's. It never blocks <code>ready</code>. An unreadable page is
-<code>incomplete</code>. The reviewer-named folders under <code>/incoming/</code> are not scanned and listings can lag a
-fresh upload, so an empty result is not proof that nothing is pending. Direct use:
-<code>python3 -m lib.rcmd --kind submission-holds --path &lt;path&gt;</code>.</p>
+<p>Opt-in with <code>--submission-holds</code>; it reads CRAN's public queue, package and archive pages. It warns when your tarball is already in an incoming queue (CRAN asks for no further submission while an upload is pending), when the package was published two days ago or less (wait at least 48 hours for the check page), when it was published under 30 days ago (CRAN's "no more than every 1-2 months" is guidance for established packages, with fixes the usual exception), and when the DESCRIPTION version is not above CRAN's. It never blocks <code>ready</code>.</p>
+<p>An unreadable page is <code>incomplete</code>. The reviewer-named folders under <code>/incoming/</code> are not scanned and listings can lag a fresh upload, so an empty result is not proof that nothing is pending. Direct use: <code>python3 -m lib.rcmd --kind submission-holds --path &lt;path&gt;</code>.</p>
 <p>To see whether CRAN's submission policy page changed, run <code>python3 -m lib._cransubmit policy</code>. It diffs the page against a saved snapshot and checks five pinned anchor phrases; add <code>--save</code> to store a new snapshot (<code>~/.rforge/cran-policy/snapshot.json</code>).</p>
 <h2 id="rsubmit-github-pre-release-cran-submit-handoff"><code>r:submit</code> — GitHub pre-release + CRAN submit handoff<a class="headerlink" href="#rsubmit-github-pre-release-cran-submit-handoff" title="Permanent link">&para;</a></h2>
 <p>Wraps the <em>moment of submission</em>: it gates on <code>cran-prep</code>, builds the exact tarball, cuts a

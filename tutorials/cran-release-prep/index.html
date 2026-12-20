@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="R package ecosystem orchestrator - 45 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)">
+        <meta name="description" content="R package ecosystem orchestrator - 50 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)">
       
       
       
@@ -64,7 +64,7 @@
   
 <meta property="og:type" content="website" />
 <meta property="og:title" content="CRAN release prep - RForge Plugin" />
-<meta property="og:description" content="R package ecosystem orchestrator - 45 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
+<meta property="og:description" content="R package ecosystem orchestrator - 50 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
 <meta property="og:image" content="https://data-wise.github.io/rforge/assets/images/social/tutorials/cran-release-prep.png" />
 <meta property="og:image:type" content="image/png" />
 <meta property="og:image:width" content="1200" />
@@ -72,7 +72,7 @@
 <meta property="og:url" content="https://data-wise.github.io/rforge/tutorials/cran-release-prep/" />
 <meta property="twitter:card" content="summary_large_image" />
 <meta property="twitter:title" content="CRAN release prep - RForge Plugin" />
-<meta property="twitter:description" content="R package ecosystem orchestrator - 45 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
+<meta property="twitter:description" content="R package ecosystem orchestrator - 50 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
 <meta property="twitter:image" content="https://data-wise.github.io/rforge/assets/images/social/tutorials/cran-release-prep.png" />
 </head>
   
@@ -1140,6 +1140,34 @@
     
   
     Fix a docs:check finding
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../site-standard/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Site standard (docs:check --standard)
   
 
     
@@ -4146,11 +4174,11 @@ one of three verdicts:</p>
 </tr>
 <tr>
 <td><code>warn</code></td>
-<td>Review real NOTEs, broken packages or incomplete reverse-dependency checks</td>
+<td>Review real NOTEs and skipped or incomplete checks</td>
 </tr>
 <tr>
 <td><code>blocked</code></td>
-<td>At least one stage errored — fix and re-run</td>
+<td>A stage errored, or the reverse-dependency check failed or was incomplete (<code>--no-revdep</code> does not block) — fix and re-run</td>
 </tr>
 </tbody>
 </table>
@@ -4189,14 +4217,18 @@ e.g. "New submission" or "checking CRAN incoming feasibility") or <code>real</co
 <p>Each runs with <code>--run-donttest</code>. These emulate CRAN's post-acceptance
 flavors and catch a <code>Suggests</code> package used unconditionally (which plain
 <code>--as-cran</code> misses). A strict-pass <strong>ERROR blocks <code>ready</code></strong>.</p>
-<p>It also adds three pure-Python, <strong>advisory</strong> Tier 4 stages:</p>
+<p>It also adds <strong>advisory</strong> Tier 4 stages:</p>
 <ul>
 <li><code>description</code> (DESCRIPTION incoming nits)</li>
 <li><code>build-hygiene</code> (planning/dev docs that would ship in the tarball, with
   the exact <code>.Rbuildignore</code> fix)</li>
 <li><code>docs-consistency</code></li>
+<li><code>site-leaks</code> (files the pkgdown site would publish)</li>
+<li><code>cran-tests</code> (runs the tests the way CRAN does; skip with <code>--no-cran-tests</code>)</li>
+<li><code>submission-holds</code> (opt-in with <code>--submission-holds</code>; reads CRAN's public queue pages)</li>
 </ul>
-<p>Tier 4 stages surface as <code>warn</code> and <strong>never block</strong> <code>ready</code>.</p>
+<p>Tier 4 stages surface as <code>warn</code> and <strong>never block</strong> <code>ready</code>. The stage list and
+flags are in the <a href="../../guides/cran-submission/">CRAN submission guide</a>.</p>
 </div>
 <div class="admonition warning">
 <p class="admonition-title">Behavior change — a package green today can turn red</p>
@@ -4207,16 +4239,9 @@ detects a <code>Suggests</code> package used unconditionally. This is intended.
 <code>requireNamespace()</code> in code <strong>and</strong> <code>skip_if_not_installed()</code> in tests.</p>
 </div>
 <h3 id="2c-optional-flags">2c. Optional flags<a class="headerlink" href="#2c-optional-flags" title="Permanent link">&para;</a></h3>
-<p>When the development branch has moved on, run <code>/rforge:r:cran-prep --tag v1.2.3</code>
-with your release tag. Review the returned draft, then run
-<code>/rforge:r:cran-prep --check --tag v1.2.3</code> on the package's existing comments.
-The returned draft ends with an <code>rforge-cran</code> block whose <code>read:</code> and <code>not-run:</code>
-values are <code>TODO</code>. Replace them with the date you read CRAN's check page and the
-exact flavor names that were not run, and copy the block into the
-<code>cran-comments.md</code> you submit (a tagged run never overwrites existing comments).
-Then rerun <code>--check</code>: the audit stays incomplete (exit 2) until the block is filled in. See
-<a href="../../guides/cran-submission/#release-evidence">release evidence</a> for the
-network check and log options.</p>
+<p>When the development branch has moved on, run <code>/rforge:r:cran-prep --tag v1.2.3</code> with your release tag. Review the returned draft, then run <code>/rforge:r:cran-prep --check --tag v1.2.3</code> on the package's existing comments.</p>
+<p>The returned draft ends with an <code>rforge-cran</code> block whose <code>read:</code> and <code>not-run:</code> values are <code>TODO</code>. Replace them with the date you read CRAN's check page and the exact flavor names that were not run, and copy the block into the <code>cran-comments.md</code> you submit (a tagged run never overwrites existing comments).</p>
+<p>Then rerun <code>--check</code>: the audit stays incomplete (exit 2) until the block is filled in. See <a href="../../guides/cran-submission/#release-evidence">release evidence</a> for the network check and log options.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>/rforge:r:cran-prep --no-revdep         # records that the check was not run
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>/rforge:r:cran-prep --goodpractice      # add advisory goodpractice checks
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>/rforge:r:cran-prep --multi-platform    # dispatch win-builder + R-hub async
@@ -4303,7 +4328,7 @@ checks. <code>/rforge:release</code> computes the sequence.</p>
 <p>For multi-platform verification before submission:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>/rforge:r:cran-prep --multi-platform   # dispatches win-builder + R-hub (async)
 </span><span id="__span-14-2"><a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>/rforge:r:winbuilder                   # or run individually
-</span><span id="__span-14-3"><a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>/rforge:r:rhub
+</span><span id="__span-14-3"><a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>/rforge:r:rhub                         # add --preset numerics for the linux, atlas, nold and mkl platforms
 </span></code></pre></div>
 <h2 id="pre-submission-checklist">Pre-submission checklist<a class="headerlink" href="#pre-submission-checklist" title="Permanent link">&para;</a></h2>
 <ul>

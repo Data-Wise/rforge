@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="R package ecosystem orchestrator - 45 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)">
+        <meta name="description" content="R package ecosystem orchestrator - 50 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)">
       
       
       
@@ -62,7 +62,7 @@
   
 <meta property="og:type" content="website" />
 <meta property="og:title" content="RForge Plugin" />
-<meta property="og:description" content="R package ecosystem orchestrator - 45 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
+<meta property="og:description" content="R package ecosystem orchestrator - 50 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
 <meta property="og:image" content="https://data-wise.github.io/rforge/assets/images/social/index.png" />
 <meta property="og:image:type" content="image/png" />
 <meta property="og:image:width" content="1200" />
@@ -70,7 +70,7 @@
 <meta property="og:url" content="https://data-wise.github.io/rforge/" />
 <meta property="twitter:card" content="summary_large_image" />
 <meta property="twitter:title" content="RForge Plugin" />
-<meta property="twitter:description" content="R package ecosystem orchestrator - 45 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
+<meta property="twitter:description" content="R package ecosystem orchestrator - 50 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
 <meta property="twitter:image" content="https://data-wise.github.io/rforge/assets/images/social/index.png" />
 </head>
   
@@ -1305,6 +1305,34 @@
     
   
     Fix a docs:check finding
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="tutorials/site-standard/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Site standard (docs:check --standard)
   
 
     
@@ -3964,6 +3992,7 @@
     H -- "no" --&gt; J{"Deep dive / release prep?"}
     J -- "yes" --&gt; K["/rforge:thorough"]
     J -- "no" --&gt; L["Browse the Reference Card"]</code></pre>
+<p><em>In words:</em> to ship to CRAN run <code>r:cran-prep</code>; for ecosystem health run <code>status</code>; after changing code run <code>analyze</code>; for docs against the API run <code>docs:check</code>; for a quick pre-commit sanity pass run <code>quick</code>; for a deep dive or release prep run <code>thorough</code>; otherwise browse the Reference Card.</p>
 <p>Not sure yet? Start with <code>/rforge:quick</code>, then see the <a href="REFCARD/">Reference Card</a> for all 50 commands.</p>
 <h2 id="what-youll-run-daily">⚡ What you'll run daily<a class="headerlink" href="#what-youll-run-daily" title="Permanent link">&para;</a></h2>
 <p>Most work runs through these four; the rest of the 50 commands are specialized.</p>
@@ -4002,6 +4031,7 @@
     style B fill:#00897b,color:#fff,stroke:#00695c
     style C fill:#ff8f00,color:#fff,stroke:#ff6f00
     style D fill:#00897b,color:#fff,stroke:#00695c</code></pre>
+<p><em>In words:</em> usethis scaffolds, devtools documents, tests and builds, rforge adds discovery, dependencies, impact, diff-aware checks and CRAN prep, and its results loop back into the devtools step before ordered CRAN submission.</p>
 <div class="admonition abstract">
 <p class="admonition-title">rforge orchestrates your ecosystem and automates your build cycle</p>
 <p><strong>usethis/devtools build one package. rforge automates the whole ecosystem.</strong> rforge
@@ -4049,7 +4079,11 @@ wraps the standard R toolchain; it doesn't replace it.</p>
 <p>If <code>~/.claude/settings.json</code> still has an <code>mcpServers.rforge</code> entry, it's no longer needed; remove it. See the <a href="migration/rforge-mcp-deprecation/">migration guide</a>.</p>
 </div>
 <h2 id="whats-new-in-2330">🆕 What's new in 2.33.0<a class="headerlink" href="#whats-new-in-2330" title="Permanent link">&para;</a></h2>
+<p><strong>A site-standard audit, no new commands.</strong> <code>/rforge:docs:check --standard</code> checks one package site against the Yazd site standard: the <code>extra.scss</code> core by hash, forbidden template keys, <code>.Rbuildignore</code>, SVG marks, favicons and the web manifest, emoji in prose (warn) and the offline badge audit. It is opt-in through <code>site.profile: mediationverse</code> in <code>.rforge.yaml</code>, and missing or ambiguous input reports INCOMPLETE, never clean. See the <a href="guides/site-standard/">site standard guide</a> and the <a href="changelog/">changelog</a>.</p>
+<details class="note">
+<summary>From 2.32.0</summary>
 <p><strong>Stricter CRAN-prep verdicts and a structured comments audit, no new commands.</strong> <code>/rforge:r:cran-prep</code> now returns <code>blocked</code> and exits 1 when the reverse-dependency check fails or is incomplete (a <code>--no-revdep</code> skip does not block). <code>--check</code> reads one fenced <code>rforge-cran</code> block in <code>cran-comments.md</code> instead of parsing prose, and the draft ends with a block of <code>TODO</code> values that keeps the audit incomplete until you fill them in. <code>--tag</code> builds from the commit's tree object, so <code>export-ignore</code> no longer drops files. See the <a href="changelog/">changelog</a>.</p>
+</details>
 <details class="note">
 <summary>From 2.31.0</summary>
 <p><strong>Release-tag preparation and a comments audit, no new commands.</strong> <code>/rforge:r:cran-prep --tag TAG</code>
@@ -4244,6 +4278,10 @@ marketplace and Homebrew installation above do not install these Codex skills.</
 <li><strong><a href="contributing/">Contributing</a></strong> — how to help improve rforge</li>
 <li><strong><a href="changelog/">Changelog</a></strong> — version history</li>
 </ul>
+<div class="admonition success adhd-next">
+<p class="admonition-title">Next step</p>
+<p>Run <code>/rforge:quick</code> in a package, then open the <a href="quickstart/">Quick Start</a>.</p>
+</div>
 <h2 id="license">📄 License<a class="headerlink" href="#license" title="Permanent link">&para;</a></h2>
 <p>MIT. Source: <a href="https://github.com/Data-Wise/rforge">https://github.com/Data-Wise/rforge</a></p>
 

@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="R package ecosystem orchestrator - 45 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)">
+        <meta name="description" content="R package ecosystem orchestrator - 50 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)">
       
       
       
@@ -64,7 +64,7 @@
   
 <meta property="og:type" content="website" />
 <meta property="og:title" content="Docs audit (docs:check) - RForge Plugin" />
-<meta property="og:description" content="R package ecosystem orchestrator - 45 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
+<meta property="og:description" content="R package ecosystem orchestrator - 50 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
 <meta property="og:image" content="https://data-wise.github.io/rforge/assets/images/social/guides/docs-audit.png" />
 <meta property="og:image:type" content="image/png" />
 <meta property="og:image:width" content="1200" />
@@ -72,7 +72,7 @@
 <meta property="og:url" content="https://data-wise.github.io/rforge/guides/docs-audit/" />
 <meta property="twitter:card" content="summary_large_image" />
 <meta property="twitter:title" content="Docs audit (docs:check) - RForge Plugin" />
-<meta property="twitter:description" content="R package ecosystem orchestrator - 45 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
+<meta property="twitter:description" content="R package ecosystem orchestrator - 50 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)" />
 <meta property="twitter:image" content="https://data-wise.github.io/rforge/assets/images/social/guides/docs-audit.png" />
 </head>
   
@@ -1135,6 +1135,34 @@
     
   
     Fix a docs:check finding
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/site-standard/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Site standard (docs:check --standard)
   
 
     
@@ -4075,13 +4103,8 @@ Code in an unlabeled fence downgrades <code>error</code> to <code>warn</code> (i
 <li><strong>Findings are candidates.</strong> A flagged call may be intentional pseudo-code; check the call before changing the docs.</li>
 </ol>
 <h2 id="scope">Scope<a class="headerlink" href="#scope" title="Permanent link">&para;</a></h2>
-<p>Without an argument it audits the package you are in (walking up to the nearest <code>DESCRIPTION</code>). Outside a package it
-sweeps the ecosystem only if a <code>.rforge.yaml</code> manifest exists or you pass <code>--eco</code>; otherwise it says so and exits 0.
-A <code>kind: hybrid</code> root audits the root package and its nested packages.
-The Python CLI option <code>--package-only</code> disables both hybrid and manifest
-expansion: only the nearest package at an existing path is audited. It does
-not discover packages by name and cannot be combined with <code>--eco</code>. The Codex
-single-package workflow uses this option by default.</p>
+<p>Without an argument it audits the package you are in (walking up to the nearest <code>DESCRIPTION</code>). Outside a package it sweeps the ecosystem only if a <code>.rforge.yaml</code> manifest exists or you pass <code>--eco</code>; otherwise it says so and exits 0. A <code>kind: hybrid</code> root audits the root package and its nested packages.</p>
+<p>The Python CLI option <code>--package-only</code> disables both hybrid and manifest expansion: only the nearest package at an existing path is audited. It does not discover packages by name and cannot be combined with <code>--eco</code>. The Codex single-package workflow uses this option by default.</p>
 <h2 id="suppressing-a-finding">Suppressing a finding<a class="headerlink" href="#suppressing-a-finding" title="Permanent link">&para;</a></h2>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1"># .rforge.yaml (package root)</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nt">docs</span><span class="p">:</span>
@@ -4132,21 +4155,15 @@ If git tags cannot be read, those rules and the status rule are skipped and the 
 Suppress a finding with <code>docs.allowlist</code> (<code>&lt;relpath&gt;::release-prose-wording</code>). The rules catch stale wording only; they
 are not a replacement for reading the release over.</p>
 <h2 id="site-standard-opt-in">Site standard (opt in)<a class="headerlink" href="#site-standard-opt-in" title="Permanent link">&para;</a></h2>
-<p><code>--standard</code> adds the Yazd site-standard stage (stylesheet, template keys, <code>.Rbuildignore</code>). It is
+<p><code>--standard</code> adds the Yazd site-standard stage (stylesheet, template keys, <code>.Rbuildignore</code>, SVG marks, favicons and web manifest, emoji in prose, offline badge audit). It is
 offline, needs <code>site.profile</code> in <code>.rforge.yaml</code>, and covers one package. See the
 <a href="../site-standard/">site standard guide</a>.</p>
 <h2 id="what-it-does-not-check">What it does not check<a class="headerlink" href="#what-it-does-not-check" title="Permanent link">&para;</a></h2>
 <p>NEWS completeness (see the <code>description-sync</code> skill), full-package examples (<code>/rforge:r:check</code>), site prose/availability,
 prose claims, wrong default values, reordered arguments, and S3/S4/S7 method signatures behind a generic.</p>
 <h2 id="known-limitations">Known limitations<a class="headerlink" href="#known-limitations" title="Permanent link">&para;</a></h2>
-<p>The default static audit reads R text without running it. When a document gives a package function's name to something else,
-a later call to that name is skipped rather than judged. It recognizes <code>f &lt;- ...</code>, <code>f &lt;&lt;- ...</code>, <code>... -&gt; f</code>,
-<code>assign("f", ...)</code>, a statement-level <code>f = ...</code> (top level or directly inside <code>{ }</code>), <code>function(f)</code> and <code>\(f)</code>
-parameters (backticked names too), and <code>for (f in ...)</code>. Bindings it does <strong>not</strong> recognize, which can therefore
-still draw a false <code>error</code> when the bound name equals an export: <code>with(list(f = ...), f(...))</code>, <code>list2env()</code>,
-<code>attach()</code>, <code>delayedAssign()</code>, and formula or lambda shorthands. Suppress such a file with <code>docs.allowlist</code>
-(<code>&lt;relpath&gt;::signature-named-arg</code>). Calls the scan cannot finish (an unclosed call, an unterminated string, an
-over-large region) make the report <code>INCOMPLETE</code> instead of clean.</p>
+<p>The default static audit reads R text without running it. When a document gives a package function's name to something else, a later call to that name is skipped rather than judged. It recognizes <code>f &lt;- ...</code>, <code>f &lt;&lt;- ...</code>, <code>... -&gt; f</code>, <code>assign("f", ...)</code>, a statement-level <code>f = ...</code> (top level or directly inside <code>{ }</code>), <code>function(f)</code> and <code>\(f)</code> parameters (backticked names too), and <code>for (f in ...)</code>. Bindings it does <strong>not</strong> recognize, which can therefore still draw a false <code>error</code> when the bound name equals an export: <code>with(list(f = ...), f(...))</code>, <code>list2env()</code>, <code>attach()</code>, <code>delayedAssign()</code>, and formula or lambda shorthands. Suppress such a file with <code>docs.allowlist</code> (<code>&lt;relpath&gt;::signature-named-arg</code>).</p>
+<p>Calls the scan cannot finish (an unclosed call, an unterminated string, an over-large region) make the report <code>INCOMPLETE</code> instead of clean.</p>
 <div class="admonition warning">
 <p class="admonition-title">Symptom</p>
 <p><code>status: ok</code> but the docs are clearly wrong.</p>
@@ -4160,12 +4177,8 @@ over-large region) make the report <code>INCOMPLETE</code> instead of clean.</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>/rforge:docs:check<span class="w"> </span>--site<span class="w"> </span>https://example.org/pkg/<span class="w"> </span>--ref<span class="w"> </span>origin/main
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>/rforge:docs:check<span class="w"> </span>--run-examples<span class="w"> </span>--examples-budget-seconds<span class="w"> </span><span class="m">300</span><span class="w"> </span>--fail-on<span class="w"> </span>warn
 </span></code></pre></div>
-<p><code>--site</code> requires one resolved package. It compares an immutable local deployment
-source with one bounded sitemap; no build, fetch, deploy or link crawl occurs.
-Missing selected-ref pages remain warn; checkout-only additions are info.
-Sitemap absence does not prove HTTP 404, availability or deployment freshness. Each sitemap <code>url</code> must carry exactly one
-nonempty <code>loc</code>; a <code>url</code> with two, none or an empty one makes the stage incomplete (<code>malformed sitemap entry</code>).
-Foreign/scheme-changing redirects require a fresh canonical-URL invocation.</p>
+<p><code>--site</code> requires one resolved package. It compares an immutable local deployment source with one bounded sitemap; no build, fetch, deploy or link crawl occurs. Missing selected-ref pages remain warn; checkout-only additions are info.</p>
+<p>Sitemap absence does not prove HTTP 404, availability or deployment freshness. Each sitemap <code>url</code> must carry exactly one nonempty <code>loc</code>; a <code>url</code> with two, none or an empty one makes the stage incomplete (<code>malformed sitemap entry</code>). Foreign/scheme-changing redirects require a fresh canonical-URL invocation.</p>
 <div class="admonition note">
 <p class="admonition-title">Expected behavior in v2.23.0+</p>
 <p><code>--site</code> maps <code>.qmd</code>, <code>.Rmd</code> and <code>.rmd</code> articles (nested ones included) and resolves
@@ -4199,99 +4212,25 @@ version is audited at its root. Only <code>devel</code> serves from <code>&lt;de
   (<code>uses:</code> actions from other repositories, a variable name built any way other than the
   spellings below, a manual deploy outside CI, <code>_site.yml</code>, a document run through
   <code>knit</code>/<code>render</code>) is not detected.</li>
-<li><strong>Scripts a <code>run:</code> step executes</strong> (<code>Rscript</code>, <code>R -f</code>/<code>--file</code>/<code>CMD BATCH</code>, <code>bash</code>/<code>sh</code>/<code>zsh</code>,
-  <code>python</code>, <code>source</code>/<code>.</code>, <code>./path</code>, <code>make [-f] [-C]</code>, and <code>source()</code>/<code>sys.source()</code>/<code>system()</code>
-  inside R) are read at the pinned ref, honoring <code>working-directory</code> and <code>cd</code>, followed up to
-  five levels and 40 files, and scanned with the same detections as a <code>run:</code> body. A signal
-  in a reached script blocks, even inside a comment. <code>make</code> follows <code>include</code>, <code>-include</code> and
-  <code>sinclude</code>. In a pkgdown repository, a reference that is missing, a symlink, outside the
-  repository, absolute, dynamic (<code>$VAR</code>, <code>paste0()</code>, a glob, a wildcard include), binary, over
-  1 MiB or over a cap is <code>incomplete</code> ("script reference unsupported"). A clean readable
-  script never blocks. Scripts fetched or generated at runtime show up as missing or dynamic.</li>
-<li><strong>Which workflows are strict.</strong> Every workflow and local action in a pkgdown repository,
-  unless the workflow shows no ability to publish. Two tiers of evidence make it
-  publish-capable and strict. <strong>Tier 1, always:</strong> the word pkgdown; a Pages or deploy action
-  (<code>JamesIves/github-pages-deploy-action</code>, <code>peaceiris/actions-gh-pages</code>, <code>actions/deploy-pages</code>,
-  <code>upload-pages-artifact</code>, <code>configure-pages</code>, Netlify, Vercel, Firebase, Cloudflare, rsync, scp and
-  S3 sync actions); <code>deploy_to_branch</code> or <code>gh-pages</code> text; <code>pages</code> or <code>id-token</code> write, or
-  <code>write-all</code>; a checkout given a secret token or key; an <strong>explicit-branch push</strong>, meaning any
-  <code>git push</code> whose literal branch is not <code>HEAD</code>, <code>main</code> or <code>master</code> (forms <code>&lt;remote&gt; &lt;branch&gt;</code>,
-  <code>&lt;src&gt;:&lt;branch&gt;</code>, <code>refs/heads/&lt;branch&gt;</code>, with <code>-u</code>, <code>--force</code>, <code>--force-with-lease</code>, <code>+</code>; a
-  dynamic remote or refspec, <code>--all</code> and <code>--mirror</code> fail closed to tier 1; the default branch is
-  decided by name only); a command that names a remote target (<code>rsync</code> or <code>scp</code> to a host,
-  <code>aws s3 sync|cp|mv</code> to <code>s3://</code>, <code>gsutil</code> to <code>gs://</code>, <code>netlify</code> or <code>firebase deploy</code>, <code>surge</code>,
-  <code>vercel</code>, <code>wrangler pages</code>, <code>ghp-import</code>); a command that <strong>builds or stages the destination</strong>,
-  whether or not the pinned tree tracks it yet (<code>git add</code> or <code>git commit</code> naming the destination,
-  <code>git add -A</code>/<code>.</code>/<code>-u</code> or <code>git commit -a</code> when a pkgdown build appears in the same workflow or a script
-  it reaches, <code>git subtree push</code>, <code>git worktree add &lt;destination&gt;</code>, <code>cp</code>/<code>mv</code>/<code>rsync</code>/<code>ln</code> into the
-  destination), because such a workflow can create and push <code>docs/</code> from nothing. A push that stages
-  something else, such as <code>git add data/history.csv</code>, is not stage evidence. <strong>Stage everything and push:</strong> a workflow
-  that stages everything (<code>git add .</code>, <code>-A</code>, <code>--all</code>, <code>-u</code>, a dynamic or <code>*</code> pathspec, <code>git commit -a</code>,
-  or an add-and-commit, auto-commit or push action) <strong>and</strong> pushes the default branch (or pushes with
-  no refspec) is treated as publish capable and the audit reports it as incomplete. The audit does not
-  try to prove such a workflow builds no site: a <code>tee</code>, a redirect, a download, an archive
-  extraction or a script that writes <code>docs/</code> directly cannot be enumerated away. A stage that names
-  only specific pathspecs outside the destination (<code>git add data/history.csv</code>) stays tier 2 unless
-  the workflow also reaches an unresolved reference (below), and a push to a branch declared
-  non-publishing is not a push; a pathspec that is, contains, is a parent of or is a
-  glob that can match the destination (<code>docs*</code>, <code>*.html</code>) is tier 1. A stage is <strong>named</strong> only when
-  every pathspec is a plain literal path outside the destination (a wildcard counts only below a literal first
-  directory, as in <code>man/*.Rd</code>; <code>*.html</code> and <code>**/x.html</code> do not); pathspec magic (<code>:(top)docs</code>,
-  <code>:/docs</code>, <code>:!x</code>, <code>:(glob)</code>), <code>--pathspec-from-file</code>, <code>..</code>, absolute or <code>~</code> paths, expansion and
-  braces, a commit that names such a path, and git plumbing that changes the index or tree
-  (<code>update-index</code>, <code>read-tree</code>, <code>commit-tree</code>, <code>checkout-index</code>, <code>apply</code>, <code>am</code>, <code>stash</code>) stage
-  everything, so an unknown form fails closed. A workflow that stages everything and runs a program whose
-  name is computed is also tier 1 without a visible push (the program may be <code>git</code>, as in
-  <code>$(command -v git) push origin main</code>). <code>r-lib/actions/pr-push</code>
-  pushes a pull request's own branch and is not counted. A repository that is not a pkgdown
-  repository is not affected. <strong>Cross-workflow
-  handoff:</strong> build output can reach the staging workflow from another workflow, so a workflow that
-  stages and pushes (<code>git add .</code>/<code>-A</code>/<code>-u</code>/<code>-f</code>, <code>git commit -a</code>, a push action, then a push to the
-  default branch or with no refspec) is also tier 1 when it pulls build output from elsewhere
-  (<code>download-artifact</code>, <code>gh run download</code>, <code>gh release download</code>, <code>curl</code>/<code>wget</code> of an archive, a
-  <code>workflow_run</code> trigger) or when any other workflow in the repository builds the site (pkgdown
-  wording, a <code>build_site</code> call, an upload of the destination, <code>upload-pages-artifact</code>). A stage-and-push
-  workflow is also tier 1 when anything it reaches could not be resolved, because the build may
-  hide behind it: a dynamic or missing script, an absolute or outside path, a symlink, a binary or
-  oversized file, a depth or file cap, a dynamic working directory, a missing or malformed local
-  action, a make include that cannot be read, <code>eval(parse())</code>, <code>do.call(source, ...)</code>,
-  <code>rmarkdown::render</code>/<code>knitr::knit</code>/<code>quarto::quarto_render</code>, or <strong>any executable outside a short
-  allowlist</strong>. The scan follows <code>Rscript</code>/<code>R</code>, <code>bash</code>/<code>sh</code>/<code>zsh</code> (including a literal <code>-c</code> string),
-  <code>make</code>, <code>source</code>, <code>./x</code> and <code>python &lt;literal script&gt;</code>, and knows <code>git</code>, <code>gh</code>, <code>curl</code>/<code>wget</code>,
-  installers (<code>pip</code>, <code>uv pip</code>, <code>apt</code>, <code>brew</code>: install-type subcommands only) and plain shell and text
-  utilities (<code>echo</code>, <code>cat</code>, <code>ls</code>, <code>cp</code>, <code>grep</code>, <code>sed</code>, <code>awk</code>, <code>jq</code>, <code>find</code> and the like) cannot make
-  site files. Everything else is opaque: <code>python -m &lt;module&gt;</code> (except <code>pip</code>, <code>venv</code>), <code>python -c</code>,
-  <code>uv run &lt;unlisted tool&gt;</code>, <code>node</code>, <code>quarto</code>, <code>docker</code>, any unlisted binary, a dynamic command
-  (<code>$X</code>, <code>bash -c "$X"</code>), a Python script that runs other code (<code>subprocess</code>, <code>os.system</code>, <code>exec</code>).
-  The list is not extended per generator: the default for an unknown executable is to fail closed.
-  Wrapper options (<code>env --</code>, <code>sudo -E</code>, <code>nice -n</code>) are parsed before the executable is judged, a
-  repo-relative path is read even when its basename is an allowlisted name (<code>tools/echo</code>), a literal
-  absolute path outside the system bin directories is opaque, and a wrapper option that changes what runs or
-  where (<code>env -S</code>, <code>env -C</code>, <code>sudo -D</code>, <code>sudo -i</code>/<code>-s</code>) is opaque. <code>gh</code> is allowed for reads; <code>gh api</code> with a
-  write method or field flags, <code>gh workflow run</code>, <code>gh pr merge</code> and <code>gh release create|upload|edit|delete</code> are a
-  publish signal and opaque.
-  For every workflow that may publish (it stages and pushes, or deploys through a Pages or deploy
-  action, or is tier 1 or tier 2 capable under the tracked-destination rule) every such reference is an
-  incomplete reason; a workflow that cannot publish keeps treating opaque calls as not detected. Without a build, download or unresolved reference anywhere, a
-  stage-and-push workflow stays tier 2; a push to a branch declared non-publishing is not a push
-  for this rule. <strong>Tier 2, only when the pinned tree tracks the
-  pkgdown destination:</strong> plain <code>contents: write</code>; a push action such as <code>ad-m/github-push-action</code>;
-  a job with no <code>permissions:</code> key at either level; a push with no refspec or to the default
-  branch; the same publish programs with no remote target. The destination is the config
-  <code>destination:</code> (default <code>docs/</code>, under the package directory) plus any destination a pkgdown
-  build call names (<code>destination =</code>, <code>dest_dir =</code>, <code>destination:</code>, <code>--destination</code>; a value that
-  is not a literal counts as tracked). A directory holding only <code>.gitkeep</code>, <code>.keep</code>, <code>.gitignore</code>
-  or <code>.gitattributes</code> is not tracked; anything else is, including <code>.nojekyll</code>, a file or symlink
-  at the path, and a gitlink (submodule) at or below it. Paths compare case-sensitively, as git
-  does. A destination that is a variable, a list, absolute or <code>..</code>, or an unreadable config,
-  counts as tracked. Evidence from the scripts and local actions a workflow reaches counts the
-  same way. A caller job that <code>uses:</code> a local reusable workflow shares capability with it in both
-  directions (callee gets the caller's permissions, caller gets the callee's evidence); an
-  unresolvable callee (missing, another repository, dynamic) is assumed tier 1. The reason names
-  the tier and the evidence, for example "tier 2: permissions contents: write (workflow);
-  destination docs/ is tracked".</li>
-<li><strong>Declaring a branch that never carries site files.</strong> A repository can list literal branch names
-  in <code>.rforge.yaml</code> (package directory or repository root, read at the pinned ref):</li>
+<li>
+<p><strong>Scripts a <code>run:</code> step executes</strong> (<code>Rscript</code>, <code>R -f</code>/<code>--file</code>/<code>CMD BATCH</code>, <code>bash</code>/<code>sh</code>/<code>zsh</code>,
+  <code>python</code>, <code>source</code>/<code>.</code>, <code>./path</code>, <code>make [-f] [-C]</code>, and <code>source()</code>/<code>sys.source()</code>/<code>system()</code> inside R) are read at the pinned ref, honoring <code>working-directory</code> and <code>cd</code>, followed up to five levels and 40 files, and scanned with the same detections as a <code>run:</code> body. A signal in a reached script blocks, even inside a comment. <code>make</code> follows <code>include</code>, <code>-include</code> and <code>sinclude</code>.</p>
+<p>In a pkgdown repository, a reference that is missing, a symlink, outside the repository, absolute, dynamic (<code>$VAR</code>, <code>paste0()</code>, a glob, a wildcard include), binary, over 1 MiB or over a cap is <code>incomplete</code> ("script reference unsupported"). A clean readable script never blocks. Scripts fetched or generated at runtime show up as missing or dynamic.</p>
+</li>
+<li>
+<p><strong>Which workflows are strict.</strong> Every workflow and local action in a pkgdown repository,
+  unless the workflow shows no ability to publish. Two tiers of evidence make it publish-capable and strict. <strong>Tier 1, always:</strong> the word pkgdown; a Pages or deploy action (<code>JamesIves/github-pages-deploy-action</code>, <code>peaceiris/actions-gh-pages</code>, <code>actions/deploy-pages</code>, <code>upload-pages-artifact</code>, <code>configure-pages</code>, Netlify, Vercel, Firebase, Cloudflare, rsync, scp and S3 sync actions); <code>deploy_to_branch</code> or <code>gh-pages</code> text; <code>pages</code> or <code>id-token</code> write, or <code>write-all</code>; a checkout given a secret token or key; an <strong>explicit-branch push</strong>, meaning any <code>git push</code> whose literal branch is not <code>HEAD</code>, <code>main</code> or <code>master</code> (forms <code>&lt;remote&gt; &lt;branch&gt;</code>, <code>&lt;src&gt;:&lt;branch&gt;</code>, <code>refs/heads/&lt;branch&gt;</code>, with <code>-u</code>, <code>--force</code>, <code>--force-with-lease</code>, <code>+</code>; a dynamic remote or refspec, <code>--all</code> and <code>--mirror</code> fail closed to tier 1; the default branch is decided by name only); a command that names a remote target (<code>rsync</code> or <code>scp</code> to a host, <code>aws s3 sync|cp|mv</code> to <code>s3://</code>, <code>gsutil</code> to <code>gs://</code>, <code>netlify</code> or <code>firebase deploy</code>, <code>surge</code>, <code>vercel</code>, <code>wrangler pages</code>, <code>ghp-import</code>); a command that <strong>builds or stages the destination</strong>, whether or not the pinned tree tracks it yet (<code>git add</code> or <code>git commit</code> naming the destination, <code>git add -A</code>/<code>.</code>/<code>-u</code> or <code>git commit -a</code> when a pkgdown build appears in the same workflow or a script it reaches, <code>git subtree push</code>, <code>git worktree add &lt;destination&gt;</code>, <code>cp</code>/<code>mv</code>/<code>rsync</code>/<code>ln</code> into the destination), because such a workflow can create and push <code>docs/</code> from nothing. A push that stages something else, such as <code>git add data/history.csv</code>, is not stage evidence.</p>
+<p><strong>Stage everything and push:</strong> a workflow that stages everything (<code>git add .</code>, <code>-A</code>, <code>--all</code>, <code>-u</code>, a dynamic or <code>*</code> pathspec, <code>git commit -a</code>, or an add-and-commit, auto-commit or push action) <strong>and</strong> pushes the default branch (or pushes with no refspec) is treated as publish capable and the audit reports it as incomplete. The audit does not try to prove such a workflow builds no site: a <code>tee</code>, a redirect, a download, an archive extraction or a script that writes <code>docs/</code> directly cannot be enumerated away. A stage that names only specific pathspecs outside the destination (<code>git add data/history.csv</code>) stays tier 2 unless the workflow also reaches an unresolved reference (below), and a push to a branch declared non-publishing is not a push; a pathspec that is, contains, is a parent of or is a glob that can match the destination (<code>docs*</code>, <code>*.html</code>) is tier 1. A stage is <strong>named</strong> only when every pathspec is a plain literal path outside the destination (a wildcard counts only below a literal first directory, as in <code>man/*.Rd</code>; <code>*.html</code> and <code>**/x.html</code> do not); pathspec magic (<code>:(top)docs</code>, <code>:/docs</code>, <code>:!x</code>, <code>:(glob)</code>), <code>--pathspec-from-file</code>, <code>..</code>, absolute or <code>~</code> paths, expansion and braces, a commit that names such a path, and git plumbing that changes the index or tree (<code>update-index</code>, <code>read-tree</code>, <code>commit-tree</code>, <code>checkout-index</code>, <code>apply</code>, <code>am</code>, <code>stash</code>) stage everything, so an unknown form fails closed.</p>
+<p>A workflow that stages everything and runs a program whose name is computed is also tier 1 without a visible push (the program may be <code>git</code>, as in <code>$(command -v git) push origin main</code>). <code>r-lib/actions/pr-push</code> pushes a pull request's own branch and is not counted. A repository that is not a pkgdown repository is not affected. <strong>Cross-workflow handoff:</strong> build output can reach the staging workflow from another workflow, so a workflow that stages and pushes (<code>git add .</code>/<code>-A</code>/<code>-u</code>/<code>-f</code>, <code>git commit -a</code>, a push action, then a push to the default branch or with no refspec) is also tier 1 when it pulls build output from elsewhere (<code>download-artifact</code>, <code>gh run download</code>, <code>gh release download</code>, <code>curl</code>/<code>wget</code> of an archive, a <code>workflow_run</code> trigger) or when any other workflow in the repository builds the site (pkgdown wording, a <code>build_site</code> call, an upload of the destination, <code>upload-pages-artifact</code>).</p>
+<p>A stage-and-push workflow is also tier 1 when anything it reaches could not be resolved, because the build may hide behind it: a dynamic or missing script, an absolute or outside path, a symlink, a binary or oversized file, a depth or file cap, a dynamic working directory, a missing or malformed local action, a make include that cannot be read, <code>eval(parse())</code>, <code>do.call(source, ...)</code>, <code>rmarkdown::render</code>/<code>knitr::knit</code>/<code>quarto::quarto_render</code>, or <strong>any executable outside a short allowlist</strong>. The scan follows <code>Rscript</code>/<code>R</code>, <code>bash</code>/<code>sh</code>/<code>zsh</code> (including a literal <code>-c</code> string), <code>make</code>, <code>source</code>, <code>./x</code> and <code>python &lt;literal script&gt;</code>, and knows <code>git</code>, <code>gh</code>, <code>curl</code>/<code>wget</code>, installers (<code>pip</code>, <code>uv pip</code>, <code>apt</code>, <code>brew</code>: install-type subcommands only) and plain shell and text utilities (<code>echo</code>, <code>cat</code>, <code>ls</code>, <code>cp</code>, <code>grep</code>, <code>sed</code>, <code>awk</code>, <code>jq</code>, <code>find</code> and the like) cannot make site files. Everything else is opaque: <code>python -m &lt;module&gt;</code> (except <code>pip</code>, <code>venv</code>), <code>python -c</code>, <code>uv run &lt;unlisted tool&gt;</code>, <code>node</code>, <code>quarto</code>, <code>docker</code>, any unlisted binary, a dynamic command (<code>$X</code>, <code>bash -c "$X"</code>), a Python script that runs other code (<code>subprocess</code>, <code>os.system</code>, <code>exec</code>). The list is not extended per generator: the default for an unknown executable is to fail closed.</p>
+<p>Wrapper options (<code>env --</code>, <code>sudo -E</code>, <code>nice -n</code>) are parsed before the executable is judged, a repo-relative path is read even when its basename is an allowlisted name (<code>tools/echo</code>), a literal absolute path outside the system bin directories is opaque, and a wrapper option that changes what runs or where (<code>env -S</code>, <code>env -C</code>, <code>sudo -D</code>, <code>sudo -i</code>/<code>-s</code>) is opaque. <code>gh</code> is allowed for reads; <code>gh api</code> with a write method or field flags, <code>gh workflow run</code>, <code>gh pr merge</code> and <code>gh release create|upload|edit|delete</code> are a publish signal and opaque. For every workflow that may publish (it stages and pushes, or deploys through a Pages or deploy action, or is tier 1 or tier 2 capable under the tracked-destination rule) every such reference is an incomplete reason; a workflow that cannot publish keeps treating opaque calls as not detected. Without a build, download or unresolved reference anywhere, a stage-and-push workflow stays tier 2; a push to a branch declared non-publishing is not a push for this rule.</p>
+<p><strong>Tier 2, only when the pinned tree tracks the pkgdown destination:</strong> plain <code>contents: write</code>; a push action such as <code>ad-m/github-push-action</code>; a job with no <code>permissions:</code> key at either level; a push with no refspec or to the default branch; the same publish programs with no remote target. The destination is the config <code>destination:</code> (default <code>docs/</code>, under the package directory) plus any destination a pkgdown build call names (<code>destination =</code>, <code>dest_dir =</code>, <code>destination:</code>, <code>--destination</code>; a value that is not a literal counts as tracked). A directory holding only <code>.gitkeep</code>, <code>.keep</code>, <code>.gitignore</code> or <code>.gitattributes</code> is not tracked; anything else is, including <code>.nojekyll</code>, a file or symlink at the path, and a gitlink (submodule) at or below it. Paths compare case-sensitively, as git does.</p>
+<p>A destination that is a variable, a list, absolute or <code>..</code>, or an unreadable config, counts as tracked. Evidence from the scripts and local actions a workflow reaches counts the same way. A caller job that <code>uses:</code> a local reusable workflow shares capability with it in both directions (callee gets the caller's permissions, caller gets the callee's evidence); an unresolvable callee (missing, another repository, dynamic) is assumed tier 1. The reason names the tier and the evidence, for example "tier 2: permissions contents: write (workflow); destination docs/ is tracked".</p>
+</li>
+<li>
+<p><strong>Declaring a branch that never carries site files.</strong> A repository can list literal branch names
+  in <code>.rforge.yaml</code> (package directory or repository root, read at the pinned ref):</p>
+</li>
 </ul>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nt">docs</span><span class="p">:</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span><span class="nt">site</span><span class="p">:</span>
@@ -4336,47 +4275,24 @@ version is audited at its root. Only <code>devel</code> serves from <code>&lt;de
   repository content, and deploy credentials (a personal access token passed to a step as <code>GH_TOKEN</code>) in a workflow with
   read-only <code>contents</code>.</p>
 </div>
-<p>README replay loads the working tree with pkgload/evaluate, retaining hidden
-setup state and honoring literal eval/include/visibility options. Root explicit
-R fences and literal #&gt; assertions are supported. Unsupported options, unlabeled
-assertions and unpaired rendered output remain incomplete. A selected source
-never certifies its asserted rendered markdown. Zero eligible assertions execute
-no setup. Package code may write files or use the network: this is not a sandbox.</p>
-<p>Read all six coverage counts: discovered, eligible, checked, excluded, unverified
-and blocked. Checked groups divide into matched and mismatched. Discovered equals
-checked plus excluded plus unverified plus blocked; eligible records the replay
-scope. Unpaired rendered assertions stay unverified even when source comparisons
-match. Completed numeric mismatch is warn; it exits 1 under <code>--fail-on warn</code>, 0 under <code>--fail-on error</code> when
-nothing else gates. Incomplete/unavailable stages exit 2 under either threshold.
-Default none exits 0 with explicit diagnostics. Allowlists never clear incomplete
-coverage. Source-less extra sitemap URLs are outside file allowlists.</p>
+<p>README replay loads the working tree with pkgload/evaluate, retaining hidden setup state and honoring literal eval/include/visibility options. Root explicit R fences and literal #&gt; assertions are supported. Unsupported options, unlabeled assertions and unpaired rendered output remain incomplete.</p>
+<p>A selected source never certifies its asserted rendered markdown. Zero eligible assertions execute no setup. Package code may write files or use the network: this is not a sandbox.</p>
+<p>Read all six coverage counts: discovered, eligible, checked, excluded, unverified and blocked. Checked groups divide into matched and mismatched. Discovered equals checked plus excluded plus unverified plus blocked; eligible records the replay scope.</p>
+<p>Unpaired rendered assertions stay unverified even when source comparisons match. Completed numeric mismatch is warn; it exits 1 under <code>--fail-on warn</code>, 0 under <code>--fail-on error</code> when nothing else gates. Incomplete/unavailable stages exit 2 under either threshold. Default none exits 0 with explicit diagnostics.</p>
+<p>Allowlists never clear incomplete coverage. Source-less extra sitemap URLs are outside file allowlists.</p>
 <p>Numeric comparison reads the precision of the documented value. Decimals and scientific
 notation tolerate one unit in the last documented place (<code>0.19</code> matches <code>0.20</code>). A
 documented whole number of up to six digits must match exactly (<code>100</code> against <code>101</code> is a
 mismatch), so a stale count, size or index fails. Seven or more digits keep the loose
 tolerance, because R prints seven significant digits by default.</p>
-<p>The total budget defaults to 300 seconds across all example files/packages;
-file/chunk caps are 300/60 seconds, including loading. Allow budget plus 15 seconds
-for guardian cleanup and final report. Poll/yield timeouts are not host lifetime.
-Unknown host lifetime calls for a terminal recommendation. A shorter known host
-limit requires reducing the budget to leave the 15-second reserve or using the
-terminal. Missing stdout after wrapper termination is interruption; never infer a
-clean audit or fabricate recovered JSON. Ordinary process-group
-cleanup does not contain detached children or guarantee reporting after host loss.
-The orchestrator always recommends examples/combined runs; site-only automatic
-GET needs an explicitly human-supplied URL, not one found in project material.</p>
+<p>The total budget defaults to 300 seconds across all example files/packages; file/chunk caps are 300/60 seconds, including loading. Allow budget plus 15 seconds for guardian cleanup and final report. Poll/yield timeouts are not host lifetime. Unknown host lifetime calls for a terminal recommendation. A shorter known host limit requires reducing the budget to leave the 15-second reserve or using the terminal.</p>
+<p>Missing stdout after wrapper termination is interruption; never infer a clean audit or fabricate recovered JSON. Ordinary process-group cleanup does not contain detached children or guarantee reporting after host loss. The orchestrator always recommends examples/combined runs; site-only automatic GET needs an explicitly human-supplied URL, not one found in project material.</p>
 <h3 id="a2-release-evidence">A2 release evidence<a class="headerlink" href="#a2-release-evidence" title="Permanent link">&para;</a></h3>
 <p>The <code>a2-release</code> job in normal CI and the release-evidence workflow both call
 <code>a2-platform.yml</code>, which provisions and tests the same locked Ubuntu/macOS matrix.
 Normal CI does not run the separate aggregate release-acceptance gate.</p>
-<p>A passing developer suite does not complete the A2 release gate. Both required
-platform artifacts must be retrieved and verified. Aggregate acceptance also
-requires the <code>a2-acceptance-evidence</code> artifact from a completed workflow run for
-the candidate. Supply its numeric run ID through <code>acceptance-evidence-run</code>.
-Its <code>index.json</code> names each observation file, SHA-256 digest and producer run ID;
-the verifier checks the downloaded file's candidate, kind, status and required
-facts. Bare passing claims, missing files, altered hashes, stale candidates and
-unresolved review findings fail acceptance.</p>
+<p>A passing developer suite does not complete the A2 release gate. Both required platform artifacts must be retrieved and verified. Aggregate acceptance also requires the <code>a2-acceptance-evidence</code> artifact from a completed workflow run for the candidate. Supply its numeric run ID through <code>acceptance-evidence-run</code>.</p>
+<p>The artifact's <code>index.json</code> names each observation file, SHA-256 digest and producer run ID; the verifier checks the downloaded file's candidate, kind, status and required facts. Bare passing claims, missing files, altered hashes, stale candidates and unresolved review findings fail acceptance.</p>
 <p>The <code>a2-observations.yml</code> workflow produces that artifact in one run bound to the
 candidate commit. It computes the full-gate record, a live-site smoke against a
 real deployed pkgdown site, the package-triage freshness check and the rendered-page
@@ -4405,16 +4321,8 @@ finished. The guardian launches R into that group and remains R’s direct paren
 and the sole normal termination owner. Emergency parent cleanup uses its owned
 pin object, not a PID recovered from a checkpoint. The parent closes the signal
 capability before reaping the pin and observes group disappearance afterward.</p>
-<p>The pin ignores TERM during the guardian’s grace period and has no independent
-expiry that could release ownership before a delayed guardian resumes. The
-guardian releases it after its final possible group signal. The parent reaps it
-on ordinary shutdown; total parent/guardian loss still cannot guarantee cleanup.
-<code>os.posix_spawn(setpgroup=...)</code> assigns group membership before the launcher
-runs. An isolated <code>python -I -S</code> bootstrap changes to the workload directory
-and checks the original deadline before exec. This supports Python 3.10 and
-prevents project-local <code>lib</code> files from replacing the launcher. Workload and pin reaping are reported
-separately; a missing guardian terminal record remains incomplete even when
-emergency cleanup succeeds.</p>
+<p>The pin ignores TERM during the guardian’s grace period and has no independent expiry that could release ownership before a delayed guardian resumes. The guardian releases it after its final possible group signal. The parent reaps it on ordinary shutdown; total parent/guardian loss still cannot guarantee cleanup.</p>
+<p><code>os.posix_spawn(setpgroup=...)</code> assigns group membership before the launcher runs. An isolated <code>python -I -S</code> bootstrap changes to the workload directory and checks the original deadline before exec. This supports Python 3.10 and prevents project-local <code>lib</code> files from replacing the launcher. Workload and pin reaping are reported separately; a missing guardian terminal record remains incomplete even when emergency cleanup succeeds.</p>
 <p>Ownership assignment remains inside signal deferral through the caller’s handle
 assignment, including pin construction; children restore the original signal
 mask. A failed liveness probe cannot prevent the guardian from attempting KILL
