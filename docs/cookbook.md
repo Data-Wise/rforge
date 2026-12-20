@@ -3,14 +3,14 @@
 !!! tip "TL;DR (30 seconds)"
     - **What:** one-command answers to "how do I find out X about my packages?", most run for real.
     - **Why:** you know what you want to check and just need the command.
-    - **How:** find your question in the headings below, copy the command. Mostly read-only; `tidy` needs R, and `announce` writes a local draft file.
+    - **How:** find your question in the headings below, copy the command. Mostly read-only and no R needed, except `tidy` (needs R) and `announce` (writes a local draft file).
     - **Next:** recipes that change a package live in the [tutorials](tutorials/README.md).
 
 ⏱️ **1 minute** per recipe • 🟢 Beginner • ✓ 1 command each
 
 Every recipe that shows output was run against a throwaway two-package ecosystem: `corepkg` (no dependencies) and
 `apppkg` (imports `corepkg`). The ecosystem path is shortened to `~/r-eco`, and long output is trimmed to the lines
-that matter. The deps-sync and tidy recipes only point to a tutorial and show no output. The badges, announce, harness and site-standard recipes show the command and what it reports, not captured output. The `/rforge:` commands run the same
+that matter. The deps-sync and tidy recipes show a command and point to a tutorial, with no captured output. The badges, announce, harness and site-standard recipes show the command and what it reports, not captured output. The `/rforge:` commands run the same
 `python3 -m lib.*` modules; the last four recipes show the slash command.
 
 For intent-driven examples that run several analyses at once, see the
@@ -148,7 +148,7 @@ Needs R with `lintr`, `usethis` and `styler`. Full walkthrough: [Tidy a package]
 /rforge:badges ~/r-eco/corepkg
 ```
 
-Audits the package README against the standard badge set, offline. Add `--sync` to preview the README badge changes; only `--sync --write` applies it. Full walkthrough: [Check README badges](guides/badges.md).
+Audits the package README against the standard badge set, offline. Add `--sync` to preview the rewrite of the hub dashboard badge table; only `--sync --write` applies it, after you approve the diff. Full walkthrough: [Check README badges](guides/badges.md).
 
 ## Is my release post accurate?
 
@@ -169,7 +169,7 @@ Read-only audit of the package's agent harness; reports `status: none` when ther
 ## Does my site match the Yazd standard?
 
 ```text
-/rforge:docs:check --standard --fail-on error
+/rforge:docs:check ~/r-eco/corepkg --standard --fail-on error
 ```
 
 Offline check of one package's pkgdown site; needs `site.profile` in `.rforge.yaml`. `error` means the site departs from the standard; `INCOMPLETE` is not a pass. Full walkthrough: [Site standard](guides/site-standard.md).
