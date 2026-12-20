@@ -128,3 +128,6 @@ If you write a new tutorial, follow these conventions:
   so users can verify they're on track
 - End with a "Next steps" block of 2 to 3 links to related docs
 - Add the tutorial to `mkdocs.yml` nav under the Tutorials section
+
+!!! success adhd-next "Next step"
+    Start with [Getting started](getting-started.md), then pick the tutorial that matches your task.

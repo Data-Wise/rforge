@@ -81,6 +81,8 @@ flowchart TD
     J -- "no" --> L["Browse the Reference Card"]
 ```
 
+*In words:* to ship to CRAN run `cran-prep`; for ecosystem health run `status`; after changing code run `analyze`; for docs against the API run `docs:check`; for a quick pre-commit sanity pass run `quick`; for a deep dive or release prep run `thorough`; otherwise browse the Reference Card.
+
 Not sure yet? Start with `/rforge:quick`, then see the [Reference Card](REFCARD.md) for all {{ rforge.command_count }} commands.
 
 ## ⚡ What you'll run daily
@@ -125,6 +127,8 @@ flowchart LR
     style C fill:#ff8f00,color:#fff,stroke:#ff6f00
     style D fill:#00897b,color:#fff,stroke:#00695c
 ```
+
+*In words:* usethis scaffolds, devtools documents, tests and builds, rforge adds discovery, dependencies, impact, diff-aware checks and CRAN prep, and its results loop back into the devtools step before ordered CRAN submission.
 
 !!! abstract "rforge orchestrates your ecosystem and automates your build cycle"
     **usethis/devtools build one package. rforge automates the whole ecosystem.** rforge
@@ -313,6 +317,9 @@ with either enabled severity gate. See the [Docs audit guide](guides/docs-audit.
 - **[Troubleshooting](troubleshooting.md)** — when commands misbehave
 - **[Contributing](contributing.md)** — how to help improve rforge
 - **[Changelog](changelog.md)** — version history
+
+!!! success adhd-next "Next step"
+    Run `/rforge:quick` in a package, then open the [Quick Start](quickstart.md).
 
 ## 📄 License
 

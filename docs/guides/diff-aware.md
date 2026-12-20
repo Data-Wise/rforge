@@ -123,7 +123,7 @@ python3 -m lib.changed --clear-cache
 
 A tagged result reads like:
 
-```
+```text
 [pre-existing]  NOTE: vignette 'intro.Rmd' has long-running examples
 [introduced]    WARNING: undocumented argument 'newparam' in foo()
 [uncommitted]   object_name_linter: 'My_var' should be snake_case  (R/util.R)

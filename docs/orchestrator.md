@@ -94,7 +94,7 @@ The agent reads each module's envelope (the shapes differ — `rcmd`/`cranlint` 
 `status`+`messages`/`stages`; `discovery` carries `packages`/`drift`; `deps` carries
 `nodes`/`edges`/`impact`) and renders one summary:
 
-```
+```text
 ┌─ RForge Orchestrator ─────────────────────────────┐
 │ Intent: <INTENT>                                  │
 │ Ran: <commands actually executed>                 │

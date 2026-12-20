@@ -185,7 +185,7 @@ auto-extracted [`reference/`](reference/discovery.md) pages (`discovery`, `deps`
 
 ## Architecture Layers
 
-```
+```text
 ┌─────────────────────────────────────────────────────────┐
 │                    User Request                         │
 └─────────────────────────────────────────────────────────┘
@@ -230,7 +230,7 @@ RForge recognizes 6 primary task patterns:
 - `/rforge:docs:check` (`lib.docaudit`) — docs calls and signatures that no longer match the exports
 
 **Example:**
-```
+```text
 User: "I updated the bootstrap function in RMediation"
 → Pattern: CODE_CHANGE
 → Modules: [lib.deps, lib.discovery] + Bash tests
@@ -246,7 +246,7 @@ User: "I updated the bootstrap function in RMediation"
 - `lib.status` — overall package health snapshot
 
 **Example:**
-```
+```text
 User: "Fixed edge case in mediation calculation"
 → Pattern: BUG_FIX
 → Modules: [lib.deps, lib.status] + Bash tests
@@ -263,7 +263,7 @@ User: "Fixed edge case in mediation calculation"
 - `lib.status` — overall readiness; `description-sync` skill verifies CHANGELOG ↔ DESCRIPTION
 
 **Example:**
-```
+```text
 User: "Prepare for CRAN submission"
 → Pattern: CRAN_RELEASE
 → Modules: [lib.deps, lib.status] + R CMD check + description-sync skill
@@ -279,7 +279,7 @@ User: "Prepare for CRAN submission"
 - `description-sync` skill — DESCRIPTION ↔ CHANGELOG drift
 
 **Example:**
-```
+```text
 User: "Update documentation for new features"
 → Pattern: DOCUMENTATION
 → Modules: lib.docaudit + Bash example-runner
@@ -295,7 +295,7 @@ User: "Update documentation for new features"
 - `/rforge:cascade` body — update planning prose
 
 **Example:**
-```
+```text
 User: "Updated ggplot2 dependency to v3.5.0"
 → Pattern: DEPENDENCY_UPDATE
 → Modules: [lib.deps] + cascade prompt
@@ -311,7 +311,7 @@ User: "Updated ggplot2 dependency to v3.5.0"
 - Bash: `Rscript -e 'devtools::test()'` — test summary (when full run requested)
 
 **Example:**
-```
+```text
 User: "What's the current status?"
 → Pattern: GENERAL_STATUS
 → Modules: [lib.status] + Bash git/test
@@ -323,7 +323,7 @@ User: "What's the current status?"
 ### Why Parallel Execution Matters
 
 **Sequential Execution (Old Way):**
-```
+```text
 Tool 1: 8 seconds
 Tool 2: 8 seconds
 Tool 3: 8 seconds
@@ -333,7 +333,7 @@ Total:  32 seconds ❌
 ```
 
 **Parallel Execution (RForge Way):**
-```
+```text
 Tool 1: ░░░░░░░░ (8s)
 Tool 2: ░░░░░░░░ (8s)  ← All run simultaneously
 Tool 3: ░░░░░░░░ (8s)
@@ -380,34 +380,34 @@ RForge's mode system controls **which tools are called** and **how detailed the 
 
 ### Default Mode (<10s)
 **Tools:** Lightweight status checks only
-```
+```text
 [health (lite), git, quick-test]
 Total: 3 tools, ~8 seconds
 ```
 
 ### Debug Mode (<120s)
 **Tools:** Detailed diagnostics
-```
+```text
 [health (full), git, tests (verbose), logs, traces]
 Total: 5-6 tools, ~90 seconds
 ```
 
 ### Optimize Mode (<180s)
 **Tools:** Performance profiling
-```
+```text
 [health, tests, benchmark, profiler, bottlenecks]
 Total: 5-7 tools, ~150 seconds
 ```
 
 ### Release Mode (<300s)
 **Tools:** Comprehensive audit
-```
+```text
 [check, tests (full), coverage, docs, deps, health, examples, vignettes]
 Total: 8+ tools, ~240 seconds
 ```
 
 **Mode selection logic:**
-```
+```text
 if (userSpecifiedMode) {
   use userSpecifiedMode
 } else if (pattern === CRAN_RELEASE) {
@@ -427,7 +427,7 @@ After parallel execution, RForge synthesizes results into a unified, actionable 
 
 1. **Collect Results**
 
-   ```
+   ```text
    Tool 1 (impact): "3 packages affected"
    Tool 2 (tests):  "42/45 passing (3 failures)"
    Tool 3 (docs):   "95% documented"
@@ -463,7 +463,7 @@ After parallel execution, RForge synthesizes results into a unified, actionable 
 ```
 
 **Output (Terminal):**
-```
+```text
 ╭──────────────────────────────────────────╮
 │ 📊 RForge Analysis Summary               │
 ├──────────────────────────────────────────┤
@@ -505,7 +505,7 @@ RForge orchestrates these `lib/` modules and Bash invocations:
 | `description-sync` skill | DESCRIPTION ↔ CHANGELOG drift check | <1s |
 
 **Communication:**
-```
+```text
 /rforge:<command> → Claude reads commands/<name>.md → Claude orchestrates:
     ├── python3 -m lib.<module>     (in-plugin Python; no external service)
     ├── Bash: Rscript / R CMD ...    (R subprocesses for r:check / thorough)
@@ -544,7 +544,7 @@ Once RForge knows project type, it can:
 - **Hybrid:** Intelligently identify R packages among other content
 
 **Example:**
-```
+```text
 mediationverse/
 ├── RMediation/DESCRIPTION      ← Package 1
 ├── bmem/DESCRIPTION            ← Package 2
@@ -562,7 +562,7 @@ RForge implements robust error handling:
 ### Tool Failure Handling
 
 **If one tool fails:**
-```
+```text
 Tool 1: ✅ Success
 Tool 2: ❌ Timeout
 Tool 3: ✅ Success
@@ -581,7 +581,7 @@ Tool 4: ✅ Success
 3. **Optional:** coverage, profiling (nice to have)
 
 **Strategy:**
-```
+```text
 if (critical_tool_fails) {
   retry_with_backoff()
   if (still_fails) {

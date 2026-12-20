@@ -300,3 +300,6 @@ recommends it, including combined site/examples runs. Prefer the terminal when
 the wrapper lifetime is unknown; reserve 15 seconds beyond the example budget.
 Use `--fail-on warn` to gate completed A2 warnings; either enabled threshold
 blocks incomplete stages with exit 2.
+
+!!! success adhd-next "Next step"
+    Pick the scenario above and open its tutorial from the [tutorials index](../tutorials/README.md).

@@ -60,7 +60,7 @@ use [`/rforge:deps`](../commands.md#rforgedeps) instead.
 
 A report groups findings by kind and ends with a suggested patch:
 
-```
+```text
 ## Deps-sync: medfit
 ### Status: 🟡 3 findings
   missing:          stringr   (used in R/format.R, undeclared → add to Imports)

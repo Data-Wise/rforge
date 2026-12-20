@@ -22,13 +22,13 @@ file-writing command — the orchestrator never runs those for you (see the
 
 The orchestrator runs the read-only CRAN analyses and synthesizes them:
 
-```
+```text
 $ python3 -m lib.rcmd --kind check        # R CMD check (into a temp dir)
 $ python3 -m lib.cranlint                 # advisory description/build-hygiene/docs
 $ python3 -m lib.runiverse --format json  # R-universe early-access status (network read)
 ```
 
-```
+```text
 ┌─ RForge Orchestrator ─────────────────────────────┐
 │ Intent: CRAN_READINESS                            │
 │ Findings:                                         │
@@ -52,13 +52,13 @@ $ python3 -m lib.runiverse --format json  # R-universe early-access status (netw
 
 > **You:** "I refactored the bootstrap function in medfit — what does it affect?"
 
-```
+```text
 $ python3 -m lib.discovery --format json
 $ python3 -m lib.deps --format json impact --package medfit
 $ python3 -m lib.rcmd --kind test
 ```
 
-```
+```text
 ┌─ RForge Orchestrator ─────────────────────────────┐
 │ Intent: CODE_CHANGE                               │
 │ Findings:                                         │
@@ -77,7 +77,7 @@ $ python3 -m lib.rcmd --kind test
 
 > **You:** "Give me a status overview of the mediationverse."
 
-```
+```text
 $ python3 -m lib.status --format json
 $ python3 -m lib.discovery --format json
 $ python3 -m lib.deps --format json
@@ -96,12 +96,12 @@ the full dashboard.
 
 > **You:** "Are my DESCRIPTION imports in sync with the code?"
 
-```
+```text
 $ python3 -m lib.deps_sync --format json   # dry-run — never writes
 $ python3 -m lib.deps --format json
 ```
 
-```
+```text
 ┌─ RForge Orchestrator ─────────────────────────────┐
 │ Intent: DEPS_AUDIT                                │
 │ Findings:                                         │

@@ -67,7 +67,7 @@ plugins:
   - macros
   - social:
       cards_layout_options:
-        background_color: "#00897b"
+        background_color: "#00796b"
         color: "#fff"
 
 markdown_extensions:
