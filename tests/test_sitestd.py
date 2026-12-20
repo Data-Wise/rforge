@@ -434,23 +434,36 @@ def test_duplicate_keys_stay_incomplete_by_duplicate_detection(tmp_path, profile
     "site:\n  profile: true\n",
     "site:\n  profile: [mediationverse]\n",
     "site: mediationverse\n",
-    "- site\n",
     '""\n',
     "0\n",
-    "site: !!set {a, b}\n",                                           # explicit tags
-    "site: !!omap [a: 1]\nx: {profile: mediationverse}\n",
-    "site: {profile: mediationverse}\nb: !!binary YQ==\n",
-    "site: {profile: !!str mediationverse}\n",
-    "site: !!python/object:os.system {}\n",
     "? [a]\n: 1\nsite: {profile: mediationverse}\n",                # unhashable key
     "site: {profile: mediationverse}\nt: 1:30\n? 1:30\n: x\n? 90\n: y\n",  # sexagesimal keys collide
-    "? !!binary YQ==\n: a\n? !!binary YQ==\n: b\nsite: {profile: mediationverse}\n",  # bytes keys carry a tag
 ])
 def test_wrong_types_merge_keys_and_multi_document_are_incomplete(tmp_path, profile):
     stage = _sitestd.audit(site(tmp_path, profile=profile))
     assert stage["state"] == "incomplete" and stage["findings"] == []
     assert "unambiguously" in stage["reasons"][0]
     assert "mediationverse" not in stage["reasons"][0]  # reasons never quote file text
+
+
+@pytest.mark.parametrize("profile", [
+    "site: !!set {a, b}\n",
+    "x: !!set {a, a}\nsite: {profile: mediationverse}\n",              # container tag on a sibling key
+    "x: !!omap [a: 1, a: 1]\nsite: {profile: mediationverse}\n",
+    "site: {profile: mediationverse}\nb: !!binary YQ==\n",
+    "site: {profile: !!str mediationverse}\n",
+    "site: !!python/object:os.system {}\n",
+    "? !!binary YQ==\n: a\n? !!binary YQ==\n: b\nsite: {profile: mediationverse}\n",
+])
+def test_explicit_tags_are_rejected_as_tags(tmp_path, profile):
+    stage = _sitestd.audit(site(tmp_path, profile=profile))
+    assert stage["state"] == "incomplete" and stage["findings"] == []
+    assert "explicit YAML tag" in stage["reasons"][0]
+
+
+def test_top_level_sequence_is_rejected_as_not_a_mapping(tmp_path):
+    stage = _sitestd.audit(site(tmp_path, profile="- site\n"))
+    assert stage["state"] == "incomplete" and "top level is not a mapping" in stage["reasons"][0]
 
 
 def test_unexpected_parser_errors_are_ambiguous_not_crashes(tmp_path, monkeypatch):
