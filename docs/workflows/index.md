@@ -23,6 +23,8 @@ flowchart LR
     D --> E["/rforge:analyze<br/>first real analysis"]
 ```
 
+*In words:* Install rforge, detect the packages, register the active package, take a status snapshot, then run the first analysis.
+
 → [Getting started](../tutorials/getting-started.md) (~10 min)
 
 ## 🔁 R package dev cycle
@@ -45,6 +47,8 @@ flowchart TD
     J --> G
 ```
 
+*In words:* Edit code, run `r:cycle` (document, test, check); on failure fix the stage and rerun, on success commit and push, then run lint, spell and urlcheck, opening a PR when clean or auto-fixing style issues with `r:style` and rechecking.
+
 → [R package dev cycle](../tutorials/r-dev-cycle.md) (~10 min)
 
 ## 🔬 Diff-aware merge gate
@@ -62,6 +66,8 @@ flowchart TD
     F -- "≥1 introduced" --> G["exit non-zero ❌<br/>(fix before merge)"]
     F -- "none introduced" --> H["exit 0 ✅<br/>(pre-existing debt only)"]
 ```
+
+*In words:* `r:check --changed --base dev` looks for the merge-base; if none, it does a full check with a warning, otherwise it runs a baseline in a detached worktree, diffs the findings and tags each as introduced or pre-existing, then exits non-zero when any are introduced and exits 0 when only pre-existing debt remains.
 
 → [Diff-aware checks](../tutorials/diff-aware-checks.md) (~8 min)
 
@@ -81,6 +87,8 @@ flowchart TD
     E -. "R/S7 absent" .-> G["degrades to warn<br/>(static intact, exit 0)"]
 ```
 
+*In words:* `r:s7-review` branches by scope: the default static pass, `--eco` for an ecosystem sweep, or `--runtime` for a runtime pass; all three produce an advisory envelope, and the runtime pass degrades to a warning with the static results intact if R or S7 is absent.
+
 → [S7 convention checking](../tutorials/s7-convention-checking.md) (~10 min)
 
 ## 🔁 Ecosystem daily loop
@@ -97,6 +105,8 @@ flowchart TD
     D --> F["git commit"]
 ```
 
+*In words:* Write code and tests, take a quick snapshot, run `impact` if the change touches a shared package, then run the tests and commit.
+
 → [rforge in the R package lifecycle](../tutorials/rforge-in-the-r-lifecycle.md) (~12 min)
 
 ## 🎛️ Choosing analysis depth (modes)
@@ -111,6 +121,8 @@ flowchart TD
     B -- "it works but feels slow" --> F["--mode optimize<br/>(<3 min)"]
     B -- "shipping to CRAN" --> G["--mode release<br/>(<5 min)"]
 ```
+
+*In words:* `analyze` runs by default for a quick sanity check, with `--mode debug` when something is broken, `--mode optimize` when it feels slow, and `--mode release` when shipping to CRAN.
 
 → [Understanding modes](../tutorials/understanding-modes.md) (~5 min)
 
@@ -127,6 +139,8 @@ flowchart LR
     E --> B
     D --> F["execute in<br/>topological order"]
 ```
+
+*In words:* Map structure with `deps`, assess the blast radius with `impact`, and if the severity is acceptable plan the rollout with `cascade` and execute in topological order; otherwise redesign as a feature plus deprecation and reassess impact.
 
 → [Ecosystem orchestration](../tutorials/ecosystem-orchestration.md) (~15 min)
 
@@ -150,6 +164,8 @@ flowchart TD
     F --> H["/rforge:r:submit\npre-release + handoff\n(opt: --universe early-access)"]
     H --> G["submit via\nCRAN web form"]
 ```
+
+*In words:* `docs:check` feeds the per-package `r:cran-prep` gate; a blocked verdict sends you back to fix blockers and rerun, while ready or warn moves on to the `thorough` ecosystem rollup, `release` for submission order, `r:submit` for the pre-release and handoff, and finally the CRAN web form.
 
 → [CRAN submission with rforge](../tutorials/cran-submission-with-rforge.md) (~15 min, per-package gate)
 → [CRAN release prep](../tutorials/cran-release-prep.md) (~15 min, ecosystem pipeline)
@@ -180,6 +196,8 @@ flowchart TD
     F --> G
 ```
 
+*In words:* `r:cran-prep` runs the dev cycle, builds the tarball and inspects it; leaked artifacts are surfaced as an advisory, then `rcmdcheck` runs on the tarball, where errors, warnings or real NOTEs block, and otherwise the ecosystem pass ends in ready.
+
 → [Win-builder + tarball-check tutorial](../tutorials/cran-winbuilder-tarball-check.md)
 
 ## 🌐 Multi-platform verification (optional)
@@ -196,6 +214,8 @@ flowchart LR
     E --> F
     F --> G["submit to CRAN"]
 ```
+
+*In words:* `r:cran-prep --multi-platform` dispatches `r:winbuilder` and `r:rhub` asynchronously; win-builder results are emailed to the maintainer and R-hub results appear in GitHub Actions, both feeding a review of platform-specific issues before submitting to CRAN.
 
 → [CRAN submission — multi-platform section](../tutorials/cran-submission-with-rforge.md)
 
@@ -214,6 +234,8 @@ flowchart LR
     D -- "none" --> F["/rforge:r:cran-prep"]
 ```
 
+*In words:* Run `docs:check`; if the report ends INCOMPLETE or NOT AUDITED, fix the unreadable file or unclosed call and rerun; if it has error or warn findings, check them against `man/*.Rd`, fix the docs or allowlist, and rerun; with no findings, continue to `r:cran-prep`.
+
 → [Fix a docs:check finding](../tutorials/fix-a-docs-check-finding.md) (~10 min) · [Docs audit guide](../guides/docs-audit.md)
 
 ## 🧹 Tidy conventions
@@ -228,6 +250,8 @@ flowchart LR
     C --> D["fix the rest by hand:<br/>roxygen tags, NEWS.md"]
     D --> A
 ```
+
+*In words:* Run the read-only `r:tidy` report; if status is ok you are done, and if it warns, run `r:tidy --fix`, fix the rest by hand (roxygen tags, NEWS.md), and rerun the report.
 
 → [Tidy a package with r:tidy](../tutorials/tidy-your-package.md) (~10 min)
 
@@ -244,6 +268,8 @@ flowchart LR
     B -- "no" --> E
 ```
 
+*In words:* Run `r:deps-sync` as a report; if entries are missing or misclassified, `--write` applies the adds and moves and a rerun leaves only unused entries, which you review by hand, and with no problems you go straight to that review.
+
 → [Dependency reconciliation](../tutorials/dependency-reconciliation.md) (~6 min)
 
 ## 🔚 Session boundary
@@ -258,6 +284,8 @@ flowchart LR
     D -- "yes" --> E["/rforge:finish --write"]
     D -- "no" --> B
 ```
+
+*In words:* Start with the read-only `restore` recap, do the work, then run `finish` as a dry run showing the proposed `.STATUS` diff; if it looks right run `finish --write`, otherwise go back to work.
 
 → [Session boundary guide](../guides/session-boundary.md)
 
@@ -282,6 +310,8 @@ flowchart LR
     end
     R -->|"packages exist on disk"| RF
 ```
+
+*In words:* The R toolchain (usethis, devtools document and test, R CMD check) works per package, and once the packages exist on disk rforge (detect, deps, impact, release) works across them.
 
 → [rforge in the R package lifecycle](../tutorials/rforge-in-the-r-lifecycle.md)
 
