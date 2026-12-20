@@ -299,7 +299,7 @@ details on the 4 hook rules.
     Exit 2 means a fetch or parse problem, or a baseline flavor vanished without CRAN retiring it:
     rerun when CRAN's pages are reachable, then review the baseline. Exit 3 means CRAN has no check
     page for that name: check the package name, or wait until the package is on CRAN. See
-    [`r:cran-status`](guides/cran-submission.md#rcran-status-what-cran-s-checks-say-now).
+    [`r:cran-status`](guides/cran-submission.md#rcran-status-what-crans-checks-say-now).
 
 ---
 
@@ -329,7 +329,7 @@ details on the 4 hook rules.
 
 !!! tip "Fix"
     Those rules need the ecosystem manifest or the network. Re-run with `/rforge:badges --live`
-    or with the manifest available. See [badges](guides/badges.md).
+    or with the manifest available. `--standard` stays offline by design, so the `info` note remains there; the full result comes from `/rforge:badges --live`. See [badges](guides/badges.md).
 
 ---
 
