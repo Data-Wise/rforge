@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `docs:check --standard` (#276): `site.profile` (and `site.layout`, parsed but not yet checked) now come from the strict YAML parse, so flow style, quoted keys, block scalars, anchors, `site :` and an empty `layout` are audited instead of returning a false INCOMPLETE; a duplicate key, invalid YAML or missing PyYAML still reports INCOMPLETE. `audit()` returns right after an unreadable or unsupported profile, so findings never sit beside `state: incomplete`.
+
 ---
 
 ## [2.33.0] - 2026-12-20

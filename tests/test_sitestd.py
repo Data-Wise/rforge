@@ -115,7 +115,7 @@ def test_no_profile_is_incomplete_not_clean(tmp_path):
 def test_unsupported_profile_duplicates_and_malformed_are_incomplete(tmp_path):
     assert _sitestd.audit(site(tmp_path, profile="site:\n  profile: other\n"))["state"] == "incomplete"
     assert _sitestd.audit(site(tmp_path, profile="site:\n  profile: mediationverse\n  profile: other\n"))["state"] == "incomplete"
-    assert _sitestd.audit(site(tmp_path, profile="site: {profile: mediationverse}\n"))["state"] == "incomplete"
+    assert _sitestd.audit(site(tmp_path, profile="site:\n  profile: mediationverse\nsite:\n  profile: mediationverse\n"))["state"] == "incomplete"
 
 
 def test_bad_yaml_is_incomplete(tmp_path):
@@ -392,9 +392,50 @@ def test_zero_indent_list_under_site_is_valid(tmp_path):
     assert _sitestd.audit(site(tmp_path, profile=prof))["state"] == "complete"
 
 
-def test_yaml_parser_finding_a_profile_the_line_reader_misses_is_incomplete(tmp_path):
-    stage = _sitestd.audit(site(tmp_path, profile="site :\n  profile: mediationverse\n"))
-    assert stage["state"] == "incomplete" and "nothing was audited" in stage["reasons"][0]
+@pytest.mark.parametrize("profile", [
+    "site: {profile: mediationverse}\n",                          # flow style
+    "site: {profile: mediationverse, layout: B}\n",
+    '"site":\n  "profile": mediationverse\n',                      # quoted keys
+    "site:\n  profile: |\n    mediationverse\n",                 # block scalar
+    "site:\n  profile: >-\n    mediationverse\n",
+    "site: &s\n  profile: &p mediationverse\nother: *p\n",        # anchors
+    "site :\n  profile : mediationverse\n",                       # space before the colon
+    "site:\n  profile: mediationverse\n  layout:\n",             # empty layout
+])
+def test_valid_exotic_rforge_yaml_forms_are_audited_not_incomplete(tmp_path, profile):
+    stage = _sitestd.audit(site(tmp_path, profile=profile))
+    assert stage["state"] == "complete", stage["reasons"]
+
+
+@pytest.mark.parametrize("profile", [
+    "site: {profile: mediationverse, profile: other}\n",           # duplicate key in flow style
+    '"site":\n  profile: mediationverse\nsite:\n  profile: other\n',
+    "site:\n  profile: mediationverse\n  profile: mediationverse\n",
+    "site: {profile: mediationverse\n",                            # invalid YAML
+    "site:\n  profile: mediationverse\n  layout:\tB\n",           # tab after the colon: PyYAML rejects it, so fail safe
+])
+def test_ambiguous_forms_stay_incomplete_without_findings(tmp_path, profile):
+    stage = _sitestd.audit(site(tmp_path, profile=profile))
+    assert stage["state"] == "incomplete" and stage["findings"] == []
+
+
+def test_exotic_form_with_other_profile_stays_out_of_scope(tmp_path):
+    stage = _sitestd.audit(site(tmp_path, profile="site: {profile: other}\n"))
+    assert stage["state"] == "incomplete" and "unsupported" in stage["reasons"][0] and stage["findings"] == []
+
+
+def test_missing_pyyaml_is_incomplete(tmp_path, monkeypatch):
+    monkeypatch.setitem(__import__("sys").modules, "yaml", None)
+    stage = _sitestd.audit(site(tmp_path))
+    assert stage["state"] == "incomplete" and stage["engine_missing"] == ["PyYAML"] and stage["findings"] == []
+
+
+def test_parsed_profile_reads_profile_and_layout(tmp_path):
+    f = tmp_path / ".rforge.yaml"
+    f.write_text("site: {profile: mediationverse, layout: B}\n", encoding="utf-8")
+    assert _sitestd._parsed_profile(f) == {"profile": "mediationverse", "layout": "B"}
+    f.write_text("site:\n  profile: mediationverse\n  layout:\n", encoding="utf-8")
+    assert _sitestd._parsed_profile(f) == {"profile": "mediationverse", "layout": None}
 
 
 def test_missing_config_is_reported_even_after_an_earlier_incomplete(tmp_path):

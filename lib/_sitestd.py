@@ -51,7 +51,11 @@ def _inside(root, path):
 
 
 def _parsed_profile(path):
-    """`site.profile` from a real YAML parse: a string, None, or "unavailable" when PyYAML is missing."""
+    """`{"profile", "layout"}` from a strict YAML parse of `.rforge.yaml` `site:`; values are a string or None.
+
+    Returns "unavailable" when PyYAML is missing and "ambiguous" when the file cannot be read or parsed, or has a
+    duplicate key. A missing file gives no profile. The parser is the authority for every valid YAML form.
+    """
     try:
         import yaml
     except ImportError:
@@ -73,11 +77,20 @@ def _parsed_profile(path):
 
     Strict.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, mapping)
     try:
-        site = (yaml.load(path.read_text(encoding="utf-8"), Loader=Strict) or {}).get("site")
-    except (yaml.YAMLError, OSError, UnicodeDecodeError, AttributeError, RecursionError, ValueError, TypeError):
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return {"profile": None, "layout": None}
+    except (OSError, UnicodeDecodeError):
         return "ambiguous"
-    value = site.get("profile") if isinstance(site, dict) else None
-    return value if isinstance(value, str) else None
+    try:
+        site = (yaml.load(text, Loader=Strict) or {}).get("site")
+    except (yaml.YAMLError, AttributeError, RecursionError, ValueError, TypeError):
+        return "ambiguous"
+    out = {}
+    for key in ("profile", "layout"):
+        value = site.get(key) if isinstance(site, dict) else None
+        out[key] = value.rstrip("\n") if isinstance(value, str) and value.strip() else None  # a block scalar ends in a newline
+    return out
 
 
 def _incomplete(stage, reason, missing=None):
@@ -251,30 +264,24 @@ def audit(root, **_ignored):
     if not _inside(root, rforge):
         _incomplete(stage, ".rforge.yaml resolves outside the package; not read")
         return stage
-    profile = discovery.read_site_profile(root)
-    parsed = _parsed_profile(rforge)  # the YAML parser is the authority; the line reader finds duplicates
-    if profile["duplicates"]:
-        _incomplete(stage, "duplicate keys in .rforge.yaml: " + ", ".join(profile["duplicates"]))
-    if profile["malformed"]:
-        _incomplete(stage, ".rforge.yaml site: block is not a block mapping of scalar keys")
-    if profile["profile"] is None:
-        if parsed not in (None, "unavailable", "ambiguous"):
-            _incomplete(stage, ".rforge.yaml: the YAML parser finds a site.profile the line reader cannot; nothing was audited")
+    parsed = _parsed_profile(rforge)  # the YAML parser is the authority for profile and layout
+    if parsed == "unavailable":
+        return _incomplete(stage, "PyYAML is required for --standard and is not installed", "PyYAML")
+    if parsed == "ambiguous":
+        notes = discovery.read_site_profile(root)  # the line reader only explains why
+        detail = ""
+        if notes["duplicates"]:
+            detail = ": duplicate keys " + ", ".join(notes["duplicates"])
+        elif notes["malformed"]:
+            detail = ": the site: block is malformed"
         else:
-            _incomplete(stage, "no site.profile in .rforge.yaml; nothing was audited")
-        return stage
-    if profile["profile"] not in PROFILES:
-        _incomplete(stage, f"unsupported site.profile {profile['profile']!r} (supported: {', '.join(PROFILES)})")
-        return stage
-    try:
-        import yaml
-    except ImportError:
-        _incomplete(stage, "PyYAML is required for --standard and is not installed", "PyYAML")
-        return stage
-    # The stdlib reader is line-based and cannot see every YAML form; a real parse must agree with it.
-    if parsed == "ambiguous" or parsed != profile["profile"]:
-        _incomplete(stage, ".rforge.yaml: site.profile is not unambiguous (the line reader and the YAML parser disagree); nothing was audited")
-        return stage
+            detail = ": the YAML parser rejected the file (invalid YAML or a duplicate key)"
+        return _incomplete(stage, ".rforge.yaml could not be read unambiguously" + detail + "; nothing was audited")
+    profile = parsed["profile"]
+    if profile is None:
+        return _incomplete(stage, "no site.profile in .rforge.yaml; nothing was audited")
+    if profile not in PROFILES:
+        return _incomplete(stage, f"unsupported site.profile {profile!r} (supported: {', '.join(PROFILES)})")
     findings = check_stylesheet(root, bundle, entry, stage) + check_template(root, bundle, stage)
     configs = tuple(stage.pop("_configs", ())) or ("_pkgdown.yml",)
     findings += check_buildignore(root, bundle, stage, configs)
