@@ -173,15 +173,15 @@ def check_presence(root, bundle):
     warn = lambda check, rel, msg: findings.append(_f(bundle, check, "warn", rel, msg))
     brand = root / MARK_DIR
     absent = not brand.exists() and not brand.is_symlink()
-    if absent or (brand.is_dir() and not any(p.suffix.lower() == ".svg" for p in brand.iterdir())):
+    if absent or (_inside(root, brand) and brand.is_dir() and not any(p.suffix.lower() == ".svg" for p in brand.iterdir())):
         warn("standard-mark", MARK_DIR, "no brand mark: the standard keeps the package's SVG mark here (rforge does not ship the marks)")
-    if not any((root / rel).is_file() for rel in LOGO_PATHS):
+    if not any((root / rel).is_file() and _inside(root, root / rel) for rel in LOGO_PATHS):
         warn("standard-mark", "man/figures/logo.svg", f"no package logo where pkgdown looks ({', '.join(LOGO_PATHS)})")
     favicons = root / FAVICON_DIR
     if not favicons.exists() and not favicons.is_symlink():
         warn("standard-favicon", FAVICON_DIR, "no favicon set (PNG icons and site.webmanifest); `pkgdown::build_favicons()` creates one")
-    elif favicons.is_dir():
-        if not any(p.suffix.lower() == ".png" for p in favicons.iterdir()):
+    elif _inside(root, favicons) and favicons.is_dir():
+        if not any(p.suffix.lower() == ".png" for p in favicons.rglob("*")):
             warn("standard-favicon", FAVICON_DIR, "has no PNG icon")
         manifest = favicons / "site.webmanifest"
         if not manifest.exists() and not manifest.is_symlink():
@@ -321,8 +321,12 @@ def check_badges(root, bundle):
         report = badges.audit(Path(root), local=True)
         items = [(i["rule"], i["message"], i.get("severity") or "warn") for i in report["findings"]]
     except Exception as exc:  # noqa: BLE001 - a badge failure must not crash the stage
-        # badges raises ValueError with fixed messages; subclasses and OSError text can carry file bytes or paths
-        detail = f": {exc}" if type(exc) is ValueError else ""
+        # only quote a message badges wrote itself: library errors (urlsplit) and OSError carry file text or paths
+        tb = exc.__traceback__
+        while tb.tb_next:
+            tb = tb.tb_next
+        ours = type(exc) is ValueError and tb.tb_frame.f_code.co_filename == badges.__file__
+        detail = f": {exc}" if ours else ""
         return [], f"badge audit did not run ({type(exc).__name__}{detail})"
     out = []
     for rule, message, severity in items:
@@ -360,7 +364,8 @@ def audit_marks(root, bundle, stage):
         fail(f"emoji scan skipped {item}")
     stage["scanned"] = scanned
     stage["not_enforced"] = ["logo width (no file or key named)", "maintainer-link denylist (no profile key)",
-                             "package-local font-family and other CSS overrides (only core tokens are checked)"]
+                             "package-local font-family and other CSS overrides (only core tokens are checked)",
+                             "property names built with SCSS interpolation"]
     badge, why = check_badges(root, bundle)
     if why:
         fail(why)

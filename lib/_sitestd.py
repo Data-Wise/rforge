@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 from pathlib import Path
 
@@ -28,7 +29,7 @@ FONTS = {"base_font": "Inter", "heading_font": "Montserrat", "code_font": "Fira 
 _FONT_VARS = ("--bs-body-font-family", "--bs-font-monospace")
 # comments, strings and unquoted url() bodies, in one left-to-right pass: a `//` or `/*` inside one is not a comment
 # the closers are optional: an unterminated one ends at the newline, and requiring it makes the scan quadratic
-_NOT_CSS = re.compile(r"""/\*[\s\S]*?(?:\*/|\Z)|"(?:\\[\s\S]|[^"\\\n])*"?|'(?:\\[\s\S]|[^'\\\n])*'?|url\(\s*[^\s"')][^)\n]*\)?|//[^\n]*""")
+_NOT_CSS = re.compile(r"""/\*[\s\S]*?(?:\*/|\Z)|"(?:\\[\s\S]|[^"\\\n])*"?|'(?:\\[\s\S]|[^'\\\n])*'?|(?i:url)\(\s*[^\s"')][^)\n]*\)?|//[^\n\r\f]*""")
 _DECLARED = re.compile(r"(?<![\w-])(--[\w-]+)\s*:")
 
 
@@ -176,7 +177,7 @@ def check_stylesheet(root, bundle, entry, stage=None):
         return findings
     core = text[positions[0]:positions[1] + len(markers[1])]
     if hashlib.sha256(core.encode("utf-8")).hexdigest() != entry["core_sha256"]:
-        bad(f"the {bundle} core block was edited; restore it and put package rules between the package-local markers")
+        bad(f"the {bundle} core block was edited; restore it from {REFERENCE} and put package rules between the package-local markers")
     outside = (text[:positions[0]], text[positions[1] + len(markers[1]):positions[2]],
                text[positions[3] + len(markers[3]):])
     if any(part.strip() for part in outside):
@@ -217,6 +218,25 @@ def _walk_template(bundle, rel, data):
     return findings
 
 
+def _switch_in_navbar(navbar, add):
+    """pkgdown shows the switch unless the navbar config replaces the side that lists it or nulls the component."""
+    navbar = navbar if isinstance(navbar, dict) else {}
+    structure, components = navbar.get("structure"), navbar.get("components")
+    structure = structure if isinstance(structure, dict) else {}
+    names = lambda side: side if isinstance(side, list) else [side]
+    # the default right side has the switch; an explicit `right:` (even empty) replaces it,
+    # and the older `navbar.left`/`navbar.right` item lists replace a whole side
+    default = {"left": [], "right": ["lightswitch"]}
+    shown = any(navbar.get(side) is None and "lightswitch" in names(structure.get(side, default[side]))
+                for side in default)
+    if isinstance(components, dict) and "lightswitch" in components and components["lightswitch"] is None:
+        add("navbar.components.lightswitch is empty, which removes the switch; delete that key")
+    elif not shown and navbar.get("right") is not None:
+        add("navbar.right replaces the right side and drops the switch; use `navbar.structure` and `navbar.components`")
+    elif not shown:
+        add("navbar.structure.right replaces pkgdown's default and drops the switch; add `lightswitch` to it")
+
+
 def _required(bundle, rel, data):
     """What must be present, judged only in the config pkgdown reads (the first found): switch and fonts."""
     template = data.get("template") if isinstance(data, dict) else None
@@ -227,15 +247,11 @@ def _required(bundle, rel, data):
     add = lambda msg: findings.append(_finding(bundle, "standard-template", "warn", rel, msg))
     if template.get("light-switch") is not True:
         add("set `light-switch: true` under `template:`; the standard needs the light/dark switch")
-    navbar = data.get("navbar")
-    structure = navbar.get("structure") if isinstance(navbar, dict) else None
-    # pkgdown's default right side has the switch; an explicit `right:` (even empty) replaces it
-    if isinstance(structure, dict) and "right" in structure:
-        sides = [structure.get("left"), structure.get("right")]
-        names = [n for side in sides for n in (side if isinstance(side, list) else [side])]
-        if "lightswitch" not in names:
-            add("navbar.structure.right replaces pkgdown's default and drops the switch; add `lightswitch` to it")
     bslib = template.get("bslib")
+    version = template.get("bootstrap", bslib.get("version") if isinstance(bslib, dict) else None)
+    if str(version) != "5":
+        add("set `bootstrap: 5` under `template:`; without it the switch and the `bslib` fonts do nothing")
+    _switch_in_navbar(data.get("navbar"), add)
     if bslib is None or isinstance(bslib, dict):
         missing = []
         for role, font in FONTS.items():
@@ -270,6 +286,8 @@ def check_template(root, bundle, stage):
             _incomplete(stage, "no pkgdown configuration found (looked for " + ", ".join(CONFIG_CANDIDATES) + ")")
         return []
     findings = []
+    # the config pkgdown reads is the first that exists, readable here or not
+    primary = next((r for r in CONFIG_CANDIDATES if os.path.lexists(Path(root) / r)), None)
     for rel in found:
         try:
             data = yaml_data((Path(root) / rel).read_text(encoding="utf-8"))
@@ -280,7 +298,7 @@ def check_template(root, bundle, stage):
             _incomplete(stage, f"{rel}: {type(exc).__name__}")
             continue
         findings.extend(_walk_template(bundle, rel, data))
-        if rel == found[0]:
+        if rel == primary:
             findings.extend(_required(bundle, rel, data))
     return findings
 

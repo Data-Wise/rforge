@@ -79,7 +79,7 @@ The run exits 0 whatever it finds, unless you gate it. Add `--fail-on error` and
 2. Put your own rules back between the `package-local` markers. Do not edit the core block by hand, and do not
    declare its `--yz-*` tokens or the `--bs-*` font variables again.
 3. Delete the banned template keys: `template.bootswatch`, `template.theme`, `template.package`, `template.bslib.preset`, `template.bslib.bootswatch`.
-4. Set `template.light-switch: true` and the three fonts under `template.bslib`; the
+4. Set `template.bootstrap: 5`, `template.light-switch: true` and the three fonts under `template.bslib`; the
    [guide](../guides/site-standard.md#fix-a-finding) has the block to paste.
 5. Add the brand mark, logo and favicons a finding names, then `_pkgdown.yml` and `pkgdown/` to `.Rbuildignore`.
 6. Re-run the check from Step 2 until no `error` remains.

@@ -29,7 +29,7 @@ audits one package; combining it with `--eco` is rejected.
 |---|---|---|
 | `standard-stylesheet` | error | `pkgdown/extra.scss` is missing, lacks the four markers (each once, in order), differs from the bundled core (compared by hash, line endings normalized), has rules outside the core and `package-local` blocks, or declares a core `--yz-*` token, `--bs-body-font-family` or `--bs-font-monospace` again inside `package-local`. |
 | `standard-template` | error | `template.bootswatch`, `theme`, `package`, `bslib.preset` or `bslib.bootswatch` is set in any pkgdown config file. |
-| `standard-template` | warn | An unknown `template` key; no `template.light-switch: true`; a `navbar.structure.right` that drops `lightswitch`; or `template.bslib` not loading Inter (`base_font`), Montserrat (`heading_font`) and Fira Code (`code_font`) as `{google: ...}`. The switch and font rules read only the config pkgdown uses (the first one found). |
+| `standard-template` | warn | An unknown `template` key; no `template.bootstrap: 5` (or `bslib.version: 5`); no `template.light-switch: true`; a navbar that drops the switch (`structure.right` without `lightswitch`, a `navbar.right` list, or an empty `components.lightswitch`); or `template.bslib` not loading Inter (`base_font`), Montserrat (`heading_font`) and Fira Code (`code_font`) as `{google: ...}`. The switch and font rules read only the config pkgdown uses (the first one found). |
 | `standard-buildignore` | warn | `.Rbuildignore` lacks `_pkgdown.yml` or `pkgdown/`. |
 | `standard-mark` | error | A `pkgdown/brand/*.svg` has a DTD or entity, is over 5 MB, is not parseable SVG, or its `viewBox` is not `-30 0 460 460`. |
 | `standard-mark` | warn | No SVG in `pkgdown/brand/`, or no package logo where pkgdown looks (`logo.svg`, `man/figures/logo.svg`, `logo.png`, `man/figures/logo.png`). |
@@ -64,9 +64,10 @@ Every finding names the bundle version. Put package-specific rules between the
 
 ## Not covered yet
 
-Logo width (no file or key is named), a maintainer-link denylist (no profile key) and
+Logo width (no file or key is named), a maintainer-link denylist (no profile key),
 `font-family` or other CSS overrides inside `package-local` (only the core tokens are
-checked) are listed under `not_enforced` in the JSON stage and not checked. The stage also lists the
+checked) and property names built with SCSS interpolation (`#{"--yz-link"}: red`) are
+listed under `not_enforced` in the JSON stage and not checked. The stage also lists the
 files it scanned for emoji. Badge conformance itself is the job of [`/rforge:badges`](badges.md).
 
 !!! success adhd-next "Next step"

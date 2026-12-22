@@ -383,3 +383,11 @@ def test_emoji_294_bom_before_a_fence_does_not_invert_fence_state(tmp_path):
     assert _sitemarks.check_emoji(tmp_path, B)[0]
     (tmp_path / "README.md").write_bytes(("\ufeff```\n" + E + "\n```\n\nprose\n").encode("utf-8"))
     assert not _sitemarks.check_emoji(tmp_path, B)[0]
+
+
+def test_badge_failure_reason_never_quotes_the_readme(tmp_path):
+    (tmp_path / "DESCRIPTION").write_text("Package: pkg\nVersion: 0.1.0\n", encoding="utf-8")
+    (tmp_path / "README.md").write_text(
+        "# pkg\n\n[![x](https://secret-value\uff20example.com/b.svg)](https://example.com)\n", encoding="utf-8")
+    findings, why = _sitemarks.check_badges(tmp_path, "yazd-standard v1")
+    assert not findings and why == "badge audit did not run (ValueError)", why

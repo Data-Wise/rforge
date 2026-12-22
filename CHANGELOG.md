@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- `docs:check --standard` now warns on what it used to pass: no `template.light-switch: true` (it used to warn when the switch was present), a `navbar.structure.right` that drops `lightswitch`, fonts other than Inter, Montserrat and Fira Code, a missing SVG brand mark or package logo, and a missing favicon PNG or `site.webmanifest`. A run with `--fail-on warn` can now fail a site that passed.
+- `docs:check --standard` now warns on what it used to pass: no `template.light-switch: true` (it used to warn when the switch was present), a navbar setting that drops `lightswitch` (`navbar.structure.right`, `navbar.right` or an empty `navbar.components.lightswitch`), no `bootstrap: 5`, fonts other than Inter, Montserrat and Fira Code, a missing SVG brand mark or package logo, and a missing favicon PNG or `site.webmanifest`. A run with `--fail-on warn` can now fail a site that passed.
 - `docs:check --standard` reports an error when `package-local` CSS declares a core `--yz-*` token, `--bs-body-font-family` or `--bs-font-monospace` again.
 - Stylesheet findings are clearer: wrong markers are one finding that says to keep package rules in `package-local`, and the messages print the bundled stylesheet's path. A badge audit that did not run now says why.
 - The site standard guide's rule table renders whole again, and the opt-in, fix steps and `r:site` pointer are corrected.

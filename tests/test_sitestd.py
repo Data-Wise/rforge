@@ -742,3 +742,59 @@ def test_unterminated_strings_and_urls_stay_linear(tmp_path, unit):
 def test_override_after_a_string_with_a_line_continuation_is_reported(tmp_path):
     root = site(tmp_path, scss=local('a::after { content: "x\\\ny"; --yz-link: red; }'))
     only(_sitestd.audit(root), "standard-stylesheet", "error", "--yz-link")
+
+
+@pytest.mark.parametrize("extra, needle", [
+    ("navbar:\n  right:\n  - {icon: fa-github, href: x}\n", "navbar.right"),
+    ("navbar:\n  components:\n    lightswitch: ~\n", "components.lightswitch"),
+])
+def test_other_ways_to_drop_the_switch(tmp_path, extra, needle):
+    only(_sitestd.audit(site(tmp_path, config=CONFIG + extra)), "standard-template", "warn", needle)
+
+
+def test_switch_and_fonts_need_bootstrap_5(tmp_path):
+    assert "  bootstrap: 5\n" in CONFIG
+    root = site(tmp_path, config=CONFIG.replace("  bootstrap: 5\n", ""))
+    only(_sitestd.audit(root), "standard-template", "warn", "bootstrap: 5")
+
+
+@pytest.mark.parametrize("rules", [
+    ".a { background: URL(https://e.com/a.png); --yz-link: red; }",
+    "// note\r:root { --yz-link: red; }",
+])
+def test_override_after_uppercase_url_or_bare_cr_is_reported(tmp_path, rules):
+    only(_sitestd.audit(site(tmp_path, scss=local(rules))), "standard-stylesheet", "error", "--yz-link")
+
+
+def test_secondary_config_is_not_judged_when_the_primary_is_outside(tmp_path):
+    (tmp_path / "pkg").mkdir()
+    root = site(tmp_path / "pkg")
+    outside = tmp_path / "outside.yml"
+    outside.write_text(CONFIG, encoding="utf-8")
+    (root / "_pkgdown.yml").unlink()
+    (root / "_pkgdown.yml").symlink_to(outside)
+    (root / "inst").mkdir()
+    (root / "inst" / "_pkgdown.yml").write_text("template:\n  bootstrap: 5\n", encoding="utf-8")
+    stage = _sitestd.audit(root)
+    assert stage["state"] == "incomplete"
+    assert not [f for f in stage["findings"] if f["check"] == "standard-template"], messages(stage)
+
+
+def test_presence_does_not_follow_a_logo_link_out_of_the_package(tmp_path):
+    (tmp_path / "pkg").mkdir()
+    root = site(tmp_path / "pkg")
+    (tmp_path / "elsewhere.svg").write_text("<svg/>", encoding="utf-8")
+    shutil.rmtree(root / "man")
+    for name in ("logo.svg", "logo.png"):
+        (root / name).unlink(missing_ok=True)
+    (root / "logo.svg").symlink_to(tmp_path / "elsewhere.svg")
+    assert any("no package logo" in m for m in messages(_sitestd.audit(root)))
+
+
+def test_png_icons_in_a_subfolder_count(tmp_path):
+    root = site(tmp_path)
+    favicon = root / "pkgdown" / "favicon"
+    (favicon / "sub").mkdir()
+    for png in list(favicon.glob("*.png")):
+        png.rename(favicon / "sub" / png.name)
+    assert not any("has no PNG icon" in m for m in messages(_sitestd.audit(root)))
