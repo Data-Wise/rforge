@@ -63,7 +63,7 @@ you introduced, so CI blocks regressions you caused, not pre-existing debt.
 
 A tagged result reads like:
 
-```
+```text
 [pre-existing]  NOTE: vignette 'intro.Rmd' has long-running examples
 [introduced]    WARNING: undocumented argument 'newparam' in foo()
 [uncommitted]   WARNING: undocumented argument 'draft' in bar()  (not committed yet)

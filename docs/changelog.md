@@ -6,10 +6,19 @@
     - **How:** Scan the version headings; open the full file for every detail.
     - **Next:** [Installation](installation.md) shows how to upgrade.
 
+⏱️ **2 minutes** • 🟢 Beginner • ✓ newest first
+{ .adhd-meta }
+
 Release history for the RForge plugin.
 
 The full changelog lives in the repository:
 [`CHANGELOG.md`](https://github.com/Data-Wise/rforge/blob/main/CHANGELOG.md).
+
+---
+
+## 2.33.1 — 2026-12-20
+
+A patch release with no command-surface change. `/rforge:docs:check --standard` now reads `site.profile` from a strict YAML parse, so flow style, quoted keys, block scalars and anchors are audited instead of returning a false INCOMPLETE (duplicate keys, merge keys, explicit tags, wrong types and invalid YAML stay INCOMPLETE). The emoji rule scans indented list prose, ignores escaped backticks, and handles code spans that cross lines; a favicon symlink that leaves `pkgdown/favicon` is a containment error. A BOM before a fence and nested list items no longer hide emoji, and a symlink loop in the audited tree no longer raises `RuntimeError` on Python 3.11 and 3.12.
 
 ---
 

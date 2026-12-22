@@ -25,6 +25,10 @@ adapter release or a port of the Claude command catalog and hooks.
 Start with the [Codex installation and checks guide](docs/guides/codex-checks.md). Claude
 marketplace and Homebrew installation below do not install these Codex skills.
 
+## What's new in v2.33.1
+
+A patch release with no command-surface change. `/rforge:docs:check --standard` now reads `site.profile` from a strict YAML parse, so flow style, quoted keys, block scalars and anchors are audited instead of returning a false INCOMPLETE (duplicate keys, merge keys, explicit tags, wrong types and invalid YAML stay INCOMPLETE). The emoji rule scans indented list prose, ignores escaped backticks, and handles code spans that cross lines; a favicon symlink that leaves `pkgdown/favicon` is a containment error. A BOM before a fence and nested list items no longer hide emoji, and a symlink loop in the audited tree no longer raises `RuntimeError` on Python 3.11 and 3.12.
+
 ## What's new in v2.33.0
 
 A minor release with no new commands. `/rforge:docs:check --standard` (opt-in, offline, one package) checks a pkgdown site against the Yazd site standard: the `extra.scss` core block by hash, forbidden template keys, `.Rbuildignore`, SVG marks, favicons and the web manifest, emoji in prose (warn) and the offline badge audit. It needs `site.profile: mediationverse` in `.rforge.yaml` and PyYAML; missing or ambiguous input gives INCOMPLETE, not clean. See `docs/guides/site-standard.md`.
@@ -502,7 +506,7 @@ Plugin settings in `plugin.json`:
 ```
 ~/.claude/plugins/rforge/
 ├── .claude-plugin/
-│   ├── plugin.json          # Plugin manifest (v2.33.0)
+│   ├── plugin.json          # Plugin manifest (v2.33.1)
 │   ├── marketplace.json     # Marketplace install metadata
 │   ├── config.json          # User-tunable options (CRAN mirror, etc.)
 │   ├── hooks/
@@ -546,6 +550,6 @@ MIT
 
 ---
 
-**Version:** 2.33.0
+**Version:** 2.33.1
 **Status:** Active development
 **Compatibility:** Claude Code 0.1.0+

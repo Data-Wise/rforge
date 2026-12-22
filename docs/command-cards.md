@@ -105,6 +105,7 @@ Handy one-line descriptions grouped by purpose.
 | Command | What it does |
 |---------|-------------|
 | `/rforge:docs:check` | Audit README/vignette calls and signatures against the exports |
+| `/rforge:badges` | Audit README badges against the standard set; `--sync` previews edits, only `--sync --write` applies them |
 | `/rforge:announce` | Draft release posts and check every claim against the release tag (never posts) |
 | `/rforge:r:site` | Build the pkgdown site; `--check-leaks` lints the render surface, `--deploy` is recommend-only |
 
@@ -128,16 +129,13 @@ Handy one-line descriptions grouped by purpose.
 
 → See the [full Reference Card](REFCARD.md) for detailed descriptions and flags.
 
-Optional docs audit: `--standard` (Yazd site standard; offline), `--site URL` plus optional local `--ref REF`;
-`--run-examples --examples-budget-seconds N` for supervised root README replay.
-Default remains static: no R, network or writes. `--site` reads only the sitemap
-over HTTP(S); without `--ref` the deployment source is inferred from one
-unambiguous pkgdown deploy branch, falling back to local `origin/main`, then
-`main`, when there is none; ambiguous candidates are incomplete. Replay is
-partial coverage: root README only, and unpaired rendered assertions or
-unsupported options are incomplete. Inspect stage coverage. Complete A2 warnings
-gate warn, incomplete stages gate warn/error. Allow the budget plus 15 seconds;
-use a terminal when the host lifetime is unknown. No site build or deploy.
+Optional docs audit: `--standard` (Yazd site standard; offline), `--site URL` plus optional local `--ref REF`; `--run-examples --examples-budget-seconds N` for supervised root README replay.
+
+Default remains static: no R, network or writes. `--site` reads only the sitemap over HTTP(S); without `--ref` the deployment source is inferred from one unambiguous pkgdown deploy branch, falling back to local `origin/main`, then `main`, when there is none; ambiguous candidates are incomplete.
+
+Replay is partial coverage: root README only, and unpaired rendered assertions or unsupported options are incomplete. Inspect stage coverage.
+
+Complete A2 warnings gate warn, incomplete stages gate warn/error. Allow the budget plus 15 seconds; use a terminal when the host lifetime is unknown. No site build or deploy.
 
 ## Next steps
 

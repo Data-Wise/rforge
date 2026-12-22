@@ -30,6 +30,7 @@ scenario and walks through the exact commands and expected output.
 | Shipping early-access binaries while CRAN reviews | [R-universe early-access](r-universe-early-access.md) | ~10 min |
 | Seeing which CRAN check flavors are red, on which OS and CPU, and what changed | [Read CRAN's check results](read-cran-check-results.md) | ~10 min |
 | Reproducing a macOS failure on the macOS builder without a surprise upload | [Check on the macOS builder](macbuilder-safely.md) | ~8 min |
+| Checking a package site against the Yazd standard before you deploy it | [Check a site with --standard](site-standard.md) | ~8 min |
 | Coming from `rforge-mcp` (the deprecated MCP server) | [Migrating from rforge-mcp](migrate-from-mcp.md) | ~5 min |
 | Upgrading from v1.x and hit a renamed-command error | [v2.0.0 rename migration](../migration/v2.0.0-rename.md) | ~2 min |
 | Seeing what real command sessions look like | [Example sessions](example-sessions.md) (6 transcripts) | read-only |
@@ -98,6 +99,8 @@ flowchart LR
   what changed. ~10 min.
 - **[Check on the macOS builder](macbuilder-safely.md)** — `/rforge:r:macbuilder`: preview
   the tarball, confirm, submit, and what the digest check does if the package changes. ~8 min.
+- **[Check a site with --standard](site-standard.md)** — `/rforge:docs:check --standard`:
+  opt in with a site profile, read `error` findings, and tell them from an INCOMPLETE run. ~8 min.
 - **[Example sessions](example-sessions.md)** — six real transcripts of rforge
   commands in practice.
 - **[Migrating from rforge-mcp](migrate-from-mcp.md)** — For users
@@ -128,3 +131,6 @@ If you write a new tutorial, follow these conventions:
   so users can verify they're on track
 - End with a "Next steps" block of 2 to 3 links to related docs
 - Add the tutorial to `mkdocs.yml` nav under the Tutorials section
+
+!!! success adhd-next "Next step"
+    Start with [Getting started](getting-started.md), then pick the tutorial that matches your task.

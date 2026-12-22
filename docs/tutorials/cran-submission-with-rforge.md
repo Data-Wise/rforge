@@ -47,13 +47,16 @@ This runs the full sequence in order:
 | `description` | `lib/cranlint.py` (pure-Python) | DESCRIPTION incoming nits — **advisory** |
 | `build-hygiene` | `lib/cranlint.py` (pure-Python) | planning/dev docs that would ship in the tarball — **advisory** |
 | `docs-consistency` | `lib/cranlint.py` (pure-Python) | staleness/dangling-ref check — **advisory** |
-| `revdep` | `revdepcheck::revdep_check()` | CRAN downstream packages not broken |
+| `site-leaks` | `lib/sitelint.py` (pure-Python) | files the pkgdown site would publish — **advisory** |
+| `cran-tests` | `lib/r/cran-tests.R` | tests run the way CRAN runs them, files run and skipped — **advisory** (`--no-cran-tests` skips) |
+| `submission-holds` | `lib/_cransubmit.py` | opt-in (`--submission-holds`): CRAN queue, settle time, spacing — **advisory** |
+| `revdep` | `revdepcheck::revdep_check()` | CRAN downstream packages not broken; a failed or incomplete run makes the verdict `blocked` |
 
 !!! note "Strict passes run by default; Tier 4 is advisory"
     The two `check (...)` strict flavor passes (each with `--run-donttest`) run **by
     default** and a strict-pass **ERROR blocks `ready`** — they emulate CRAN's
-    post-acceptance flavors. The three pure-Python Tier 4 stages
-    (`description`, `build-hygiene`, `docs-consistency`) are **advisory** and never block
+    post-acceptance flavors. The Tier 4 stages
+    (`description`, `build-hygiene`, `docs-consistency`, `site-leaks`, `cran-tests`, `submission-holds`) are **advisory** and never block
     `ready`. Add `--incoming` for an extra opt-in CRAN-incoming `check (incoming)` pass.
 
 !!! warning "Behavior change — a package green today can turn red"
@@ -149,6 +152,8 @@ Or run them individually:
 
 # Dispatch to R-hub v2 (async — results in repo Actions tab)
 /rforge:r:rhub
+
+# For numerics-heavy packages: --preset numerics (linux, atlas, nold, mkl)
 ```
 
 !!! note "These are async"
@@ -221,6 +226,8 @@ With a green gate and reviewed `cran-comments.md`, hand off to the ecosystem-lev
 
 - **[CRAN release prep](cran-release-prep.md)** — the broader ecosystem release workflow
 - **[CRAN submission command guide](../guides/cran-submission.md)** — the per-command reference + safety model
+- **[macbuilder safely](macbuilder-safely.md)** — a macOS check before you submit
+- **[Read CRAN check results](read-cran-check-results.md)** — after you submit
 - **[R-universe early-access](r-universe-early-access.md)** — ship binaries to users *while* CRAN reviews (`r:submit --universe`)
 
 ??? note "Related commands"

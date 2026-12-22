@@ -1,5 +1,5 @@
 site_name: RForge Plugin
-site_description: R package ecosystem orchestrator - 45 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)
+site_description: R package ecosystem orchestrator - 50 self-contained commands for R package development, ecosystem management, CRAN submission, and intelligent orchestration (pure-Python lib/, no MCP server required)
 site_url: https://data-wise.github.io/rforge/
 
 repo_name: Data-Wise/rforge
@@ -57,8 +57,8 @@ extra_css:
 # scripts/version_sync.py — do not hand-edit version/prev_version/release_date.
 extra:
   rforge:
-    version: "2.33.0"
-    prev_version: "2.32.0"
+    version: "2.33.1"
+    prev_version: "2.33.0"
     release_date: "2026-12-20"
     command_count: 50
 
@@ -67,7 +67,7 @@ plugins:
   - macros
   - social:
       cards_layout_options:
-        background_color: "#00897b"
+        background_color: "#00796b"
         color: "#fff"
 
 markdown_extensions:
@@ -119,6 +119,7 @@ nav:
       - Dependency sync: tutorials/dependency-reconciliation.md
       - Scaffold a package: tutorials/scaffolding-existing-packages.md
       - Fix a docs:check finding: tutorials/fix-a-docs-check-finding.md
+      - Site standard (docs:check --standard): tutorials/site-standard.md
     - Ecosystems:
       - Orchestration: tutorials/ecosystem-orchestration.md
       - Orchestrator cookbook: tutorials/orchestrator-cookbook.md

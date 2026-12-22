@@ -6,6 +6,9 @@
     - **How:** Jump to a letter range below, or use the search box at the top of the site.
     - **Next:** Put the terms to work in the [Quick Start](quickstart.md).
 
+⏱️ **Lookup** • 🟢 Beginner • ✓ A to Z
+{ .adhd-meta }
+
 Terms used across the rforge documentation and plugin output. Entries are
 alphabetical, grouped by letter range.
 
@@ -170,3 +173,6 @@ alphabetical, grouped by letter range.
 - [Quick Start](quickstart.md): run your first command and see these terms in output.
 - [Reference Card](REFCARD.md): one-page command and flag lookup.
 - [Troubleshooting](troubleshooting.md): match an error message to its fix.
+
+!!! success adhd-next "Next step"
+    Open the [Quick Start](quickstart.md) and run your first command.

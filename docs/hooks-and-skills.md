@@ -179,7 +179,7 @@ in R packages. Pure shell, no R required.
 #### When this runs
 
 - Manually, by extracting the script block and running it.
-- Auto-discovered by `/rforge:check` once Phase 4 (discovery engine) lands.
+- Run from a command prompt or the orchestrator through `/rforge:r:check`.
 - As a CRAN-prep sanity step.
 
 ---

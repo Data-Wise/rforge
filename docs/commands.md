@@ -6,6 +6,9 @@
     - **How:** Jump to a category below, or `Ctrl+F` for a specific command.
     - **Next:** [REFCARD](REFCARD.md) for the at-a-glance summary.
 
+⏱️ **Lookup** • 🔵 Reference • ✓ one section per command
+{ .adhd-meta }
+
 Complete reference for all **{{ rforge.command_count }}** RForge commands. Commands are organized by category with usage examples and parameter details.
 
 ## Jump to a command
@@ -549,7 +552,7 @@ Audit documentation content against the package API: calls and signatures in `RE
 | `--eco` | optional | Force the ecosystem sweep |
 | `--since <tag>` | optional | Add the coverage report, limited to exports added since the tag |
 | `--fail-on` | optional | Exit-code threshold: `none` (default), `warn` or `error`; does not change the report |
-| `--standard` | optional | Add the Yazd site-standard stage (stylesheet bundle, template keys, `.Rbuildignore`); needs `site.profile: mediationverse` in `.rforge.yaml` and PyYAML, one package only. See the [site standard guide](guides/site-standard.md) |
+| `--standard` | optional | Add the Yazd site-standard stage (stylesheet bundle, template keys, `.Rbuildignore`, SVG marks, favicons and web manifest, emoji in prose, offline badge audit); needs `site.profile: mediationverse` in `.rforge.yaml` and PyYAML, one package only. See the [site standard guide](guides/site-standard.md) |
 | `--release-docs` | optional | Add the release-docs drift rules: stale README/CITATION version, no NEWS heading for the version, and "development version"/"unreleased" wording once the version is tagged (advisory, offline) |
 
 **Examples:**
@@ -928,7 +931,11 @@ R CMD check integration with detailed error reporting.
 
 ??? info "Diff-aware mode (`--changed`) in detail"
 
-    **Diff-aware mode (v2.10.0; tagging v2.11.0; `[uncommitted]` refinement v2.12.0):** `--changed` scopes the check to the R package(s) touched on this branch and tags each finding **`[introduced]`** vs **`[pre-existing]`** — computed honestly by a second baseline run in a detached worktree checked out at `merge-base(HEAD, --base)` (default base `dev`). An `[introduced]` finding whose file still has **uncommitted** changes (per `git status --porcelain`) is further refined to **`[uncommitted]`** — "you caused this with edits you haven't committed yet" vs committed branch work. This is a file-level refinement (no third check run), so every introduced finding in a dirty file tags `[uncommitted]`; string findings (R CMD check messages with no file) stay `[introduced]`. `[uncommitted]` is a subset of introduced: `--fail-on introduced` still fails on it. `--fail-on introduced` (the default) exits non-zero only on findings your branch introduced (incl. `[uncommitted]`), so CI fails on regressions you caused — not pre-existing debt (`--fail-on none` is advisory). Identity is line-shift-immune (findings key on file + message, not raw line). Degrades gracefully: not a git repo / no merge-base / baseline-worktree failure → falls back to a real full check plus a warning (scope-only, no tagging — no regression of v2.10.0); no changes → a clean no-op. Out of scope: finding-precise uncommitted attribution (would need a third clean-HEAD run) and cross-run baseline caching (each invocation pays one extra check). `--changed-strict` is a documented no-op.
+    **Diff-aware mode (v2.10.0; tagging v2.11.0; `[uncommitted]` refinement v2.12.0):** `--changed` scopes the check to the R package(s) touched on this branch and tags each finding **`[introduced]`** vs **`[pre-existing]`** — computed honestly by a second baseline run in a detached worktree checked out at `merge-base(HEAD, --base)` (default base `dev`). An `[introduced]` finding whose file still has **uncommitted** changes (per `git status --porcelain`) is further refined to **`[uncommitted]`** — "you caused this with edits you haven't committed yet" vs committed branch work. This is a file-level refinement (no third check run), so every introduced finding in a dirty file tags `[uncommitted]`; string findings (R CMD check messages with no file) stay `[introduced]`. `[uncommitted]` is a subset of introduced: `--fail-on introduced` still fails on it.
+
+    `--fail-on introduced` (the default) exits non-zero only on findings your branch introduced (incl. `[uncommitted]`), so CI fails on regressions you caused — not pre-existing debt (`--fail-on none` is advisory). Identity is line-shift-immune (findings key on file + message, not raw line). Degrades gracefully: not a git repo / no merge-base / baseline-worktree failure → falls back to a real full check plus a warning (scope-only, no tagging — no regression of v2.10.0); no changes → a clean no-op.
+
+    Out of scope: finding-precise uncommitted attribution (would need a third clean-HEAD run). From v2.13.0 the baseline findings are cached per package under `~/.rforge/baseline-cache/`, keyed by repo, merge-base SHA, kind and engine flags; `--no-cache` skips the cache. `--changed-strict` is a documented no-op.
 
 ---
 
@@ -2113,3 +2120,6 @@ All analysis commands support:
 
 - **[Quick Start Guide](quickstart.md)** - Getting started with RForge
 - **[Architecture Guide](architecture.md)** - How RForge works
+
+!!! success adhd-next "Next step"
+    Run `/rforge:quick` in a package, or open the [Reference Card](REFCARD.md) for the one-page lookup.

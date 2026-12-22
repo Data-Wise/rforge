@@ -85,8 +85,8 @@ one of three verdicts:
 | Verdict | Meaning |
 |---------|---------|
 | `ready` | No blockers recorded. Review skipped or incomplete checks before submission |
-| `warn` | Review real NOTEs, broken packages or incomplete reverse-dependency checks |
-| `blocked` | At least one stage errored — fix and re-run |
+| `warn` | Review real NOTEs and skipped or incomplete checks |
+| `blocked` | A stage errored, or the reverse-dependency check failed or was incomplete (`--no-revdep` does not block) — fix and re-run |
 
 ```text
 ✅ CRAN PREP — medfit v2.0.0
@@ -124,14 +124,18 @@ cran-comments.md written → review before submitting
     flavors and catch a `Suggests` package used unconditionally (which plain
     `--as-cran` misses). A strict-pass **ERROR blocks `ready`**.
 
-    It also adds three pure-Python, **advisory** Tier 4 stages:
+    It also adds **advisory** Tier 4 stages:
 
     - `description` (DESCRIPTION incoming nits)
     - `build-hygiene` (planning/dev docs that would ship in the tarball, with
       the exact `.Rbuildignore` fix)
     - `docs-consistency`
+    - `site-leaks` (files the pkgdown site would publish)
+    - `cran-tests` (runs the tests the way CRAN does; skip with `--no-cran-tests`)
+    - `submission-holds` (opt-in with `--submission-holds`; reads CRAN's public queue pages)
 
-    Tier 4 stages surface as `warn` and **never block** `ready`.
+    Tier 4 stages surface as `warn` and **never block** `ready`. The stage list and
+    flags are in the [CRAN submission guide](../guides/cran-submission.md).
 
 !!! warning "Behavior change — a package green today can turn red"
     Because the strict passes are on by default, a package that reports 🟢
@@ -142,16 +146,11 @@ cran-comments.md written → review before submitting
 
 ### 2c. Optional flags
 
-When the development branch has moved on, run `/rforge:r:cran-prep --tag v1.2.3`
-with your release tag. Review the returned draft, then run
-`/rforge:r:cran-prep --check --tag v1.2.3` on the package's existing comments.
-The returned draft ends with an `rforge-cran` block whose `read:` and `not-run:`
-values are `TODO`. Replace them with the date you read CRAN's check page and the
-exact flavor names that were not run, and copy the block into the
-`cran-comments.md` you submit (a tagged run never overwrites existing comments).
-Then rerun `--check`: the audit stays incomplete (exit 2) until the block is filled in. See
-[release evidence](../guides/cran-submission.md#release-evidence) for the
-network check and log options.
+When the development branch has moved on, run `/rforge:r:cran-prep --tag v1.2.3` with your release tag. Review the returned draft, then run `/rforge:r:cran-prep --check --tag v1.2.3` on the package's existing comments.
+
+The returned draft ends with an `rforge-cran` block whose `read:` and `not-run:` values are `TODO`. Replace them with the date you read CRAN's check page and the exact flavor names that were not run, and copy the block into the `cran-comments.md` you submit (a tagged run never overwrites existing comments).
+
+Then rerun `--check`: the audit stays incomplete (exit 2) until the block is filled in. See [release evidence](../guides/cran-submission.md#release-evidence) for the network check and log options.
 
 ```text
 /rforge:r:cran-prep --no-revdep         # records that the check was not run
@@ -275,7 +274,7 @@ For multi-platform verification before submission:
 ```text
 /rforge:r:cran-prep --multi-platform   # dispatches win-builder + R-hub (async)
 /rforge:r:winbuilder                   # or run individually
-/rforge:r:rhub
+/rforge:r:rhub                         # add --preset numerics for the linux, atlas, nold and mkl platforms
 ```
 
 ## Pre-submission checklist

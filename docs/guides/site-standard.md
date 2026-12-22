@@ -3,7 +3,7 @@
 5 minutes · One package · Offline
 
 !!! tip "TL;DR (30 seconds)"
-    - **What:** `/rforge:docs:check --standard` checks that a pkgdown site uses the shared Yazd identity: the bundled stylesheet core, no stock Bootswatch theme, and the build-ignore entries.
+    - **What:** `/rforge:docs:check --standard` checks that a pkgdown site uses the shared Yazd identity: the bundled stylesheet core, no stock Bootswatch theme, the build-ignore entries, the SVG marks, the favicons and web manifest, no emoji in prose (warn), and the offline badge audit.
     - **Run:** `/rforge:docs:check --standard --fail-on error` in a package whose `.rforge.yaml` sets `site.profile: mediationverse`.
     - **Read:** `error` = the site departs from the standard; `INCOMPLETE` = the check could not run, which is not a pass.
 
@@ -16,7 +16,7 @@ site:
   profile: mediationverse
 ```
 
-Without it, with a duplicate or malformed `site` key, or without PyYAML, the stage reports
+Without it, with a duplicate key, invalid YAML in `.rforge.yaml`, or without PyYAML, the stage reports
 `incomplete` and the run says so. Only the `mediationverse` profile exists. `--standard`
 audits one package; combining it with `--eco` is rejected.
 
@@ -50,4 +50,5 @@ Logo width (no file or key is named) and a maintainer-link denylist (no profile 
 listed under `not_enforced` in the JSON stage and not checked. The stage also lists the
 files it scanned for emoji. Badge conformance itself is the job of [`/rforge:badges`](badges.md).
 
-**Next step** — [Read the docs audit guide](docs-audit.md).
+!!! success adhd-next "Next step"
+    Read the [docs audit guide](docs-audit.md), then run `/rforge:docs:check --standard` in a package with `site.profile` set.
