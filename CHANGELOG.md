@@ -18,6 +18,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Stylesheet findings are clearer: wrong markers are one finding that says to keep package rules in `package-local`, and the messages print the bundled stylesheet's path. A badge audit that did not run now says why.
 - The site standard guide's rule table renders whole again, and the opt-in, fix steps and `r:site` pointer are corrected.
 
+### Fixed
+
+- `docs:check --standard` (#300): a FIFO, device or file over 5 MiB at `pkgdown/extra.scss`, `.Rbuildignore`, a pkgdown config or `.rforge.yaml` is `incomplete` instead of blocking the run; a duplicate key in a pkgdown config is `incomplete` (pkgdown refuses the file); a config that is `[]`, `false`, `0` or `''` is no longer read as empty.
+- `docs:check --standard` (#301): a core token declared with a comment before its colon asks for review by hand instead of passing; `var(--x` and `@supports (--x: y)` are not declarations; nothing outside the package changes which config or artwork is judged; an unreadable `pkgdown/favicon` or `pkgdown/brand` keeps the other artwork findings; PNG files in `pkgdown/favicon` subfolders must be valid and square; on Python 3.15, artwork behind a permission error is `incomplete` instead of being judged missing or wrong.
+- A FIFO `.rforge.yaml` no longer blocks the commands that read its allowlist or manifest path.
+
 ---
 
 ## [2.33.1] - 2026-12-20

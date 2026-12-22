@@ -1,8 +1,11 @@
 """`lib/_sitestd.py`: stylesheet and template rules, and the INCOMPLETE contract (#262, T4 to T6)."""
 import builtins
+import json
 import os
 import shutil
 import struct
+import subprocess
+import sys
 import time
 import zlib
 from pathlib import Path
@@ -814,7 +817,8 @@ def test_png_icons_in_a_subfolder_count(tmp_path):
     (favicon / "sub").mkdir()
     for png in list(favicon.glob("*.png")):
         png.rename(favicon / "sub" / png.name)
-    assert not any("has no PNG icon" in m for m in messages(_sitestd.audit(root)))
+    stage = _sitestd.audit(root)
+    assert stage["state"] == "complete" and not any("has no PNG icon" in m for m in messages(stage))
 
 
 @pytest.mark.parametrize("kind", ["directory", "broken link"])
@@ -944,3 +948,226 @@ def test_an_unreadable_icon_folder_keeps_the_other_findings(tmp_path, monkeypatc
     monkeypatch.setattr(_sitemarks, "check_png_present", stop)
     stage = _sitestd.audit(root)
     assert stage["state"] == "incomplete" and any("no package logo" in m for m in messages(stage))
+
+
+# --- #300 and #301 ---------------------------------------------------------------------------------
+
+
+def with_local(tmp_path, css):
+    core = (ASSETS / "extra.scss").read_text(encoding="utf-8")
+    return site(tmp_path, scss=core.replace("/* >>> package-local */\n", "/* >>> package-local */\n" + css + "\n"))
+
+
+@pytest.mark.parametrize("css", [
+    'a { background: url(a\\)//b); } :root { --yz-link /* c */ : red; }',
+    '$x: "#{"/*"}"; :root { --yz-link /* c */ : red; }',
+    'a { b: image-url(x, ") /*"); } :root { --yz-link /* c */ : red; }',
+    ':root { --yz-link // c\n : red; }',
+    '$x: "#{"/*"}"; :root { --yz-link // c\n : red; }',
+    '$x: "#{"/*"}"; :root { --yz-link /* c */ /* d */\n // e\n : red; }',
+])
+def test_a_commented_declaration_the_stripper_misses_is_not_clean(tmp_path, css):
+    stage = _sitestd.audit(with_local(tmp_path, css))
+    found = [m for m in messages(stage) if "--yz-link" in m] + [r for r in stage["reasons"] if "--yz-link" in r]
+    assert found, stage
+
+
+@pytest.mark.parametrize("css", [
+    "a { color: var(--yz-link /* c */, red); }",
+    "@supports (--yz-link: red) { a { color: red; } }",
+    "a { color: var(--yz-link) /* c */; }",
+    "a { color: var(\n --yz-link /* c */,\n red); }",
+    "a { color: var(/* tok */ --yz-link /* fb */, red); }",
+    "// see --yz-link // core",
+    "@supports (\n --yz-link: red\n) { a { color: red; } }",
+])
+def test_using_or_testing_a_token_is_free(tmp_path, css):
+    stage = _sitestd.audit(with_local(tmp_path, css))
+    assert stage["state"] == "complete" and stage["findings"] == []
+
+
+def test_a_declaration_inside_supports_is_still_an_error(tmp_path):
+    stage = _sitestd.audit(with_local(tmp_path, "@supports (--yz-link: red) { :root { --yz-link: red; } }"))
+    assert any("declares --yz-link again" in m for m in messages(stage))
+
+
+def test_a_quoted_bootstrap_5_0_still_warns_because_pkgdown_stops_on_it(tmp_path):
+    config = CONFIG.replace("bootstrap: 5", 'bootstrap: "5.0"')
+    assert any("set `bootstrap: 5`" in m for m in messages(_sitestd.audit(site(tmp_path, config=config))))
+
+
+def audit_in_a_child(root):
+    """A read of a FIFO blocks for ever, so a regression must time out instead of hanging the suite."""
+    code = ("import json,sys\nfrom lib import _sitestd,_sitemarks\n"
+            "_sitemarks.check_badges=lambda r,b:([],None)\nprint(json.dumps(_sitestd.audit(sys.argv[1])))")
+    done = subprocess.run([sys.executable, "-c", code, str(root)], capture_output=True, text=True, timeout=60,
+                          cwd=Path(__file__).resolve().parents[1], check=True)
+    return json.loads(done.stdout)
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="needs mkfifo")
+def test_the_cli_does_not_block_on_a_fifo_project_config(tmp_path):
+    root = site(tmp_path)  # read by the allowlist loader before the standard stage runs
+    (root / ".rforge.yaml").unlink()
+    os.mkfifo(root / ".rforge.yaml")
+    done = subprocess.run([sys.executable, "-m", "lib.docaudit", "--path", str(root), "--standard"],
+                          cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True, timeout=60)
+    assert ".rforge.yaml" in done.stdout and "not a regular file" in done.stdout
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="needs mkfifo")
+@pytest.mark.parametrize("rel", ["pkgdown/extra.scss", ".Rbuildignore", ".rforge.yaml"])
+def test_a_fifo_is_incomplete_and_does_not_block(tmp_path, rel):
+    root = site(tmp_path)
+    (root / rel).unlink()
+    os.mkfifo(root / rel)
+    stage = audit_in_a_child(root)
+    assert stage["state"] == "incomplete" and any("not a regular file" in r for r in stage["reasons"])
+
+
+@pytest.mark.parametrize("rel", ["pkgdown/extra.scss", ".Rbuildignore", ".rforge.yaml", "_pkgdown.yml"])
+def test_an_oversized_file_is_not_read(tmp_path, rel):
+    root = site(tmp_path)
+    with open(root / rel, "ab") as fh:
+        fh.write(b"\n" * (_sitemarks.MAX_BYTES + 1))
+    stage = _sitestd.audit(root)
+    assert stage["state"] == "incomplete" and any("over the size cap" in r for r in stage["reasons"])
+
+
+@pytest.mark.parametrize("text", ["[]\n", "false\n", "0\n", "''\n"])
+def test_a_falsy_non_mapping_config_is_not_an_empty_one(tmp_path, text):
+    stage = _sitestd.audit(site(tmp_path, config=text))
+    assert stage["state"] == "incomplete" and any("must be a mapping" in r for r in stage["reasons"])
+
+
+@pytest.mark.parametrize("extra", ["template:\n  bootstrap: 4\n", "a: {x: 1, x: 2}\n"])
+def test_a_duplicate_key_is_incomplete_because_pkgdown_stops_on_it(tmp_path, extra):
+    stage = _sitestd.audit(site(tmp_path, config=CONFIG + extra))
+    assert stage["state"] == "incomplete" and any("a duplicate key" in r for r in stage["reasons"])
+
+
+def test_a_self_referencing_alias_does_not_loop(tmp_path):
+    stage = _sitestd.audit(site(tmp_path, config=CONFIG + "a: &a\n  b: *a\n"))
+    assert stage["state"] == "complete"
+
+
+@pytest.mark.parametrize("exists", [True, False])
+def test_the_config_judged_does_not_depend_on_what_is_outside_the_package(tmp_path, exists):
+    (tmp_path / "pkg").mkdir()
+    root = site(tmp_path / "pkg")
+    outside = tmp_path / "outside"
+    shutil.move(root / "pkgdown", outside)
+    (root / "pkgdown").symlink_to(outside)
+    (root / "_pkgdown.yml").unlink()
+    (root / "inst").mkdir()
+    (root / "inst" / "_pkgdown.yml").write_text("template: {}\n", encoding="utf-8")
+    if exists:
+        (outside / "_pkgdown.yml").write_text("template: {}\n", encoding="utf-8")
+    stage = _sitestd.audit(root)
+    # pkgdown/ comes before inst/, so which file pkgdown reads is unknown: inst/ is not judged for switch and fonts
+    assert not any("light-switch" in m for m in messages(stage))
+    assert any("pkgdown/_pkgdown.yml: resolves outside" in r for r in stage["reasons"])
+
+
+@pytest.mark.parametrize("exists", [True, False])
+def test_artwork_findings_do_not_depend_on_what_is_outside_the_package(tmp_path, exists):
+    (tmp_path / "pkg").mkdir()
+    root = site(tmp_path / "pkg")
+    outside = tmp_path / "outside"
+    shutil.rmtree(root / "pkgdown")
+    outside.mkdir()
+    (root / "pkgdown").symlink_to(outside)
+    if exists:
+        (outside / "brand").mkdir()
+        (outside / "favicon").mkdir()
+        (outside / "index.md").write_text("hello\n", encoding="utf-8")
+    stage = _sitestd.audit(root)
+    art = sorted((f["file"], f["message"]) for f in stage["findings"] if f["file"].startswith("pkgdown/"))
+    assert [name for name, _ in art] == ["pkgdown/brand", "pkgdown/extra.scss", "pkgdown/favicon"], art
+    assert any("pkgdown/index.md" in r for r in stage["reasons"])
+
+
+@pytest.mark.parametrize("folder", ["pkgdown/favicon", "pkgdown/brand"])
+def test_an_unreadable_artwork_folder_keeps_the_other_findings(tmp_path, folder):
+    root = site(tmp_path)
+    (root / "man" / "figures" / "logo.png").unlink()
+    (root / folder).chmod(0)
+    try:
+        if os.access(root / folder, os.R_OK):
+            pytest.skip("permissions are not enforced here")
+        stage = _sitestd.audit(root)
+    finally:
+        (root / folder).chmod(0o755)
+    assert stage["state"] == "incomplete" and any("PermissionError" in r for r in stage["reasons"])
+    assert any("no package logo where pkgdown looks" in m for m in messages(stage))
+    assert not any("has no site.webmanifest" in m for m in messages(stage))
+
+
+def test_a_non_square_png_in_a_favicon_subfolder_is_an_error(tmp_path):
+    root = site(tmp_path)
+    (root / "pkgdown" / "favicon" / "sub").mkdir()
+    (root / "pkgdown" / "favicon" / "sub" / "wide.png").write_bytes(png(96, 48))
+    assert any(f["file"] == "pkgdown/favicon/sub/wide.png" and "square" in f["message"]
+               for f in _sitestd.audit(root)["findings"])
+
+
+@pytest.mark.parametrize("unit, tail", [
+    ("--yz-link /*", "*/"), ("--yz-link //", ""), ("--yz-link /**/", ""), ("/* --yz-link ", "*/" + "/* */" * 40000),
+    ("--yz-link /* ", "*/" + "/**/" * 40000), ("--yz-link // ", "\n" + "/**/" * 40000),
+    ("--yz-link /* ", "*/" + " " * 200000),
+], ids=["closed", "open", "each-closed", "inside", "chain-block", "chain-line", "space"])
+def test_names_before_comments_stay_linear(tmp_path, unit, tail):
+    root = with_local(tmp_path, unit * 40000 + tail)
+    start = time.monotonic()
+    _sitestd.audit(root)
+    assert time.monotonic() - start < 5
+
+
+@pytest.mark.parametrize("pair", ["{true: 1, True: 2}", "{1: a, 0x1: b}", "{null: a, ~: b}"])
+def test_a_key_repeated_in_another_spelling_is_incomplete(tmp_path, pair):
+    stage = _sitestd.audit(site(tmp_path, config=CONFIG + f"extra: {pair}\n"))
+    assert stage["state"] == "incomplete" and any("a duplicate key" in r for r in stage["reasons"])
+
+
+@pytest.mark.parametrize("extra", [
+    "a: &a {b: 1}\nc:\n  <<: *a\n  d: 2\n",
+    "extra: {1: a, true: b, '2': c, 2: d}\n",
+    "extra: {=: a, b: c}\n",
+])
+def test_distinct_keys_are_not_a_duplicate(tmp_path, extra):
+    stage = _sitestd.audit(site(tmp_path, config=CONFIG + extra))
+    assert not any("duplicate" in r for r in stage["reasons"]), stage
+
+
+needs_chmod = pytest.mark.skipif(not hasattr(os, "geteuid") or os.geteuid() == 0, reason="needs a user that chmod can stop")
+
+
+@needs_chmod
+@pytest.mark.parametrize("rel", ["pkgdown/brand", "pkgdown/favicon", "man/figures/logo.png"])
+def test_artwork_linked_into_a_locked_folder_is_not_judged(tmp_path, rel):
+    root = site(tmp_path)
+    artwork(root)
+    locked = root / "locked"
+    locked.mkdir()
+    (root / rel).rename(locked / "moved")
+    (root / rel).symlink_to(locked / "moved")
+    locked.chmod(0)
+    try:
+        stage = _sitestd.audit(root)
+    finally:
+        locked.chmod(0o755)
+    assert stage["state"] == "incomplete"
+    assert [m for m in messages(stage) if "not a " in m or "no " in m] == [], stage
+
+
+@needs_chmod
+def test_a_favicon_folder_that_cannot_be_searched_is_not_reported_empty(tmp_path):
+    root = site(tmp_path)
+    artwork(root)
+    (root / "pkgdown" / "favicon").chmod(0o444)
+    try:
+        stage = _sitestd.audit(root)
+    finally:
+        (root / "pkgdown" / "favicon").chmod(0o755)
+    assert stage["state"] == "incomplete"
+    assert not any("has no PNG icon" in m or "not a regular file" in m for m in messages(stage)), stage

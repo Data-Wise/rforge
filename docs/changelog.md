@@ -18,7 +18,7 @@ The full changelog lives in the repository:
 
 ## Unreleased
 
-`/rforge:docs:check --standard` now warns when a site has no light/dark switch, does not load the standard's fonts, or has no brand mark, logo or favicon set, and errors when package CSS overrides a core token. A run with `--fail-on warn` can now fail a site that passed.
+`/rforge:docs:check --standard` now warns when a site has no light/dark switch, does not load the standard's fonts, or has no brand mark, logo or favicon set, and errors when package CSS overrides a core token. A run with `--fail-on warn` can now fail a site that passed. It also reports `incomplete`, instead of blocking or passing, for a config or stylesheet that is not a regular file, is over 5 MiB, or repeats a key, and it checks PNG files in favicon subfolders.
 
 ---
 

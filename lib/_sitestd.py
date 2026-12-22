@@ -11,7 +11,11 @@ import hashlib
 import json
 import os
 import re
+import stat
+from bisect import bisect_left
 from pathlib import Path
+
+from ._sitemarks import MAX_BYTES, _exists
 
 
 ASSETS = Path(__file__).resolve().parent / "sitestd_assets"
@@ -30,8 +34,10 @@ _FONT_VARS = ("--bs-body-font-family", "--bs-font-monospace")
 # comments, strings and unquoted url() bodies, in one left-to-right pass: a `//` or `/*` inside one is not a comment
 # the closers are optional: an unterminated one ends at the newline, and requiring it makes the scan quadratic
 _NOT_CSS = re.compile(r"""/\*[\s\S]*?(?:\*/|\Z)|"(?:\\[\s\S]|[^"\\\n])*"?|'(?:\\[\s\S]|[^'\\\n])*'?|(?i:url)\(\s*[^\s"')][^)\n]*\)?|//[^\n\r\f]*""")
-_DECLARED = re.compile(r"(?<![\w-])(--[\w-]+)\s*:")
-
+# a name right after `(` is read or tested (`var(--x`, `@supports (--x: y)`), not declared
+_DECLARED = re.compile(r"(\(\s*)?(?<![\w-])(--[\w-]+)(?=\s*:)")
+_NAME = re.compile(r"(\(\s*)?(?<![\w-])(--[\w-]+)")
+_SPACE = re.compile(r"\s*")
 
 def _bundle():
     manifest = json.loads((ASSETS / "manifest.json").read_text(encoding="utf-8"))
@@ -55,6 +61,26 @@ def _inside(root, path):
         return True
     except (ValueError, OSError, RuntimeError):  # RuntimeError: symlink loop on Python 3.11 and 3.12
         return False
+
+
+class _Unreadable(OSError):
+    """A file this stage will not read; the message is a fixed reason."""
+
+
+def _read_bytes(path):
+    """Bytes of a regular file of at most MAX_BYTES. A FIFO is never opened, because the read would not return."""
+    info = os.stat(path)
+    if stat.S_ISDIR(info.st_mode):
+        raise IsADirectoryError()
+    if not stat.S_ISREG(info.st_mode):
+        raise _Unreadable("not a regular file")
+    if info.st_size > MAX_BYTES:
+        raise _Unreadable("over the size cap")
+    return Path(path).read_bytes()
+
+
+def _why(exc):
+    return str(exc) if isinstance(exc, _Unreadable) else type(exc).__name__
 
 
 class _Ambiguous(Exception):
@@ -96,11 +122,11 @@ def _parsed_profile(path):
 
     Strict.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, mapping)
     try:
-        text = path.read_text(encoding="utf-8")
+        text = _read_bytes(path).decode("utf-8").replace("\r\n", "\n")
     except FileNotFoundError:
         return {"profile": None, "layout": None}
     except (OSError, UnicodeDecodeError) as exc:
-        return ("ambiguous", f"could not be read ({type(exc).__name__})")
+        return ("ambiguous", f"could not be read ({_why(exc)})")
     try:
         for event in yaml.parse(text, Loader=yaml.SafeLoader):
             if getattr(event, "tag", None) is not None:
@@ -134,12 +160,65 @@ def _incomplete(stage, reason, missing=None):
     return stage
 
 
+def _names(pattern, text):
+    return {name for paren, name in pattern.findall(text) if not paren}
+
+
+def _before_colon(text):
+    """Names in the raw text with a colon after them, space and comments between allowed."""
+    # where each kind of comment can end; `stops` keeps every walk's answer, so no stretch is walked twice
+    ends = {"/*": [m.end() for m in re.finditer(r"\*/", text)],
+            "//": [m.end() for m in re.finditer(r"[\n\r\f]", text)]}
+    stops, names = {}, set()
+    for match in _NAME.finditer(text):
+        if match[1]:
+            continue
+        i, walked = match.end(), []
+        while i not in stops:
+            walked.append(i)
+            j = _SPACE.match(text, i).end()
+            opener = text[j:j + 2]
+            after = ends.get(opener, ())
+            k = bisect_left(after, j + (4 if opener == "/*" else 3))  # `/*/` does not close itself
+            if k < len(after):
+                i = after[k]
+            else:
+                stops[i] = j
+        for at in walked:
+            stops[at] = stops[i]
+        if text.startswith(":", stops[i]):
+            names.add(match[2])
+    return names
+
+
+def _has_duplicate_key(text):
+    """True when any mapping repeats a key: `safe_load` keeps the last one, pkgdown refuses the file."""
+    import yaml
+    loader = yaml.SafeLoader(text)
+    todo, seen = [loader.get_single_node()], set()
+    while todo:
+        node = todo.pop()
+        if node is None or id(node) in seen:  # an alias can point back at its own parent
+            continue
+        seen.add(id(node))
+        if isinstance(node, yaml.MappingNode):
+            # `true` and `True` are one key; `<<` and `=` have no constructor, so those compare as written
+            keys = [(key.tag, key.value if key.tag.endswith((":merge", ":value"))
+                     else loader.construct_object(key)) for key, _ in node.value if isinstance(key, yaml.ScalarNode)]
+            if len(keys) != len(set(keys)):
+                return True
+            todo.extend(child for pair in node.value for child in pair)
+        elif isinstance(node, yaml.SequenceNode):
+            todo.extend(node.value)
+    return False
+
+
 def _redeclared(local):
     """Core tokens and font variables that package-local CSS declares again (using them with `var()` is free)."""
     core = REFERENCE.read_text(encoding="utf-8")
-    names = {n for n in _DECLARED.findall(core) if n.startswith("--yz-")} | set(_FONT_VARS)
-    visible = names & set(_DECLARED.findall(_NOT_CSS.sub(" ", local)))
-    hidden = names & set(_DECLARED.findall(local)) - visible
+    names = {n for n in _names(_DECLARED, core) if n.startswith("--yz-")} | set(_FONT_VARS)
+    visible = names & _names(_DECLARED, _NOT_CSS.sub(" ", local))
+    hidden = names & _before_colon(local) - visible
     return sorted(visible), sorted(hidden)
 
 
@@ -152,15 +231,15 @@ def check_stylesheet(root, bundle, entry, stage=None):
         bad("resolves outside the package; replace the link with the file")
         return findings
     try:
-        text = path.read_bytes().decode("utf-8").lstrip("\ufeff").replace("\r\n", "\n")
+        text = _read_bytes(path).decode("utf-8").lstrip("\ufeff").replace("\r\n", "\n")
     except FileNotFoundError:
         bad(f"missing: copy the bundled reference stylesheet, {REFERENCE}, to {STYLESHEET}")
         return findings
     except (OSError, UnicodeDecodeError) as exc:
         if stage is not None and isinstance(exc, OSError):
-            _incomplete(stage, f"{STYLESHEET}: {type(exc).__name__}")
+            _incomplete(stage, f"{STYLESHEET}: {_why(exc)}")
         else:
-            bad(f"unreadable: {type(exc).__name__}")
+            bad(f"unreadable: {_why(exc)}")
         return findings
     markers = [f"/* >>> {bundle} (do not edit) */",
                f"/* <<< {bundle} */",
@@ -188,8 +267,8 @@ def check_stylesheet(root, bundle, entry, stage=None):
     if again:
         bad(f"package-local CSS declares {', '.join(again)} again, which overrides the core; remove the declaration")
     if hidden:  # no more lexing: anything the strip swallows is for a person to read
-        why = (f"package-local has {', '.join(hidden)} followed by a colon where this check cannot tell a comment or "
-               "string from a declaration; review by hand")
+        why = (f"package-local has {', '.join(hidden)} followed by a colon where this check cannot tell "
+               "it from a declaration; review by hand")
         if stage is None:
             bad(why)
         else:
@@ -283,36 +362,43 @@ def _required(bundle, rel, data):
 def check_template(root, bundle, stage):
     """Rule 2: allowed `template` keys in every pkgdown config that exists."""
     from ._docsite import yaml_data
-    found, unreadable = [], False
+    found, unreadable, primary = [], False, None
     for rel in CONFIG_CANDIDATES:
+        path = Path(root) / rel
         try:
-            if not _inside(root, Path(root) / rel):
+            if not _inside(root, path):  # nothing out there is looked at, not even whether it exists
                 _incomplete(stage, f"{rel}: resolves outside the package; not read")
                 unreadable = True
-            elif (Path(root) / rel).is_file():
+            elif path.is_file():
                 found.append(rel)
-            elif os.path.lexists(Path(root) / rel):  # pkgdown would still pick it over a later config
+            elif _exists(path):  # pkgdown would still pick it over a later config
                 _incomplete(stage, f"{rel}: not a regular file; not read")
                 unreadable = True
+            else:
+                continue
         except OSError as exc:
             _incomplete(stage, f"{rel}: {type(exc).__name__}")
             unreadable = True
+        primary = primary or rel  # pkgdown reads the first that exists, readable here or not
     stage["_configs"] = list(found)
     if not found:
         if not unreadable:
             _incomplete(stage, "no pkgdown configuration found (looked for " + ", ".join(CONFIG_CANDIDATES) + ")")
         return []
     findings = []
-    # the config pkgdown reads is the first that exists, readable here or not
-    primary = next((r for r in CONFIG_CANDIDATES if os.path.lexists(Path(root) / r)), None)
     for rel in found:
         try:
-            data = yaml_data((Path(root) / rel).read_text(encoding="utf-8"))
+            text = _read_bytes(Path(root) / rel).decode("utf-8")
+            data = yaml_data(text)
+            duplicated = _has_duplicate_key(text)
+        except (OSError, UnicodeDecodeError) as exc:  # first: a decode error is a ValueError that quotes the file
+            _incomplete(stage, f"{rel}: {_why(exc)}")
+            continue
         except ValueError as exc:  # yaml_data raises fixed messages that never quote file content
             _incomplete(stage, f"{rel}: {exc}", "PyYAML" if "unavailable" in str(exc) else None)
             continue
-        except (OSError, UnicodeDecodeError) as exc:
-            _incomplete(stage, f"{rel}: {type(exc).__name__}")
+        if duplicated:
+            _incomplete(stage, f"{rel}: a duplicate key; pkgdown refuses the file")
             continue
         findings.extend(_walk_template(bundle, rel, data))
         if rel == primary:
@@ -332,9 +418,11 @@ def check_buildignore(root, bundle, stage, configs=("_pkgdown.yml",)):
         if not _inside(root, path):
             _incomplete(stage, ".Rbuildignore: resolves outside the package; not read")
             return findings
-        lines = path.read_text(encoding="utf-8").lstrip("\ufeff").splitlines() if path.exists() else []
+        lines = _read_bytes(path).decode("utf-8").lstrip("\ufeff").splitlines()
+    except FileNotFoundError:
+        lines = []
     except (OSError, UnicodeDecodeError) as exc:
-        _incomplete(stage, f".Rbuildignore: {type(exc).__name__}")
+        _incomplete(stage, f".Rbuildignore: {_why(exc)}")
         return findings
     patterns = []
     for line in lines:
