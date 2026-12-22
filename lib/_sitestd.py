@@ -27,7 +27,8 @@ REFERENCE = ASSETS / "extra.scss"
 FONTS = {"base_font": "Inter", "heading_font": "Montserrat", "code_font": "Fira Code"}
 _FONT_VARS = ("--bs-body-font-family", "--bs-font-monospace")
 # comments, strings and unquoted url() bodies, in one left-to-right pass: a `//` or `/*` inside one is not a comment
-_NOT_CSS = re.compile(r"""/\*[\s\S]*?(?:\*/|\Z)|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|url\(\s*[^\s"')][^)\n]*\)|//[^\n]*""")
+# the closers are optional: an unterminated one ends at the newline, and requiring it makes the scan quadratic
+_NOT_CSS = re.compile(r"""/\*[\s\S]*?(?:\*/|\Z)|"(?:\\[\s\S]|[^"\\\n])*"?|'(?:\\[\s\S]|[^'\\\n])*'?|url\(\s*[^\s"')][^)\n]*\)?|//[^\n]*""")
 _DECLARED = re.compile(r"(?<![\w-])(--[\w-]+)\s*:")
 
 

@@ -2,6 +2,7 @@
 import builtins
 import shutil
 import struct
+import time
 import zlib
 from pathlib import Path
 
@@ -728,3 +729,16 @@ def test_guide_rule_table_is_not_split():
     guide = Path(__file__).resolve().parent.parent / "docs" / "guides" / "site-standard.md"
     rows = [i for i, line in enumerate(guide.read_text(encoding="utf-8").splitlines()) if line.startswith("| `standard-")]
     assert len(rows) > 5 and rows == list(range(rows[0], rows[0] + len(rows)))
+
+
+@pytest.mark.parametrize("unit", ['"\\', "url(x", "'\\"])
+def test_unterminated_strings_and_urls_stay_linear(tmp_path, unit):
+    root = site(tmp_path, scss=local(unit * 40000 + "\n\n:root { --yz-link: red; }"))
+    start = time.monotonic()
+    only(_sitestd.audit(root), "standard-stylesheet", "error", "--yz-link")
+    assert time.monotonic() - start < 5
+
+
+def test_override_after_a_string_with_a_line_continuation_is_reported(tmp_path):
+    root = site(tmp_path, scss=local('a::after { content: "x\\\ny"; --yz-link: red; }'))
+    only(_sitestd.audit(root), "standard-stylesheet", "error", "--yz-link")
