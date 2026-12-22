@@ -7,6 +7,7 @@ cause is the environment, never a silent pass.
 from __future__ import annotations
 
 import json
+import os
 import re
 import struct
 import xml.etree.ElementTree as ET
@@ -16,6 +17,7 @@ MAX_BYTES = 5 * 1024 * 1024
 MARK_VIEWBOX = (-30.0, 0.0, 460.0, 460.0)
 MARK_DIR = "pkgdown/brand"
 FAVICON_DIR = "pkgdown/favicon"
+LOGO_PATHS = ("logo.svg", "man/figures/logo.svg", "logo.png", "man/figures/logo.png")  # pkgdown's lookup order
 EMOJI_FILES = ("README.md", "README.qmd", "README.Rmd", "NEWS.md", "pkgdown/index.md")
 _PNG = b"\x89PNG\r\n\x1a\n"
 _PICT = ("\U0001F000-\U0001F2FF\U0001F300-\U0001FAFF\u2600-\u26FF\u2700-\u2712\u2714-\u2716\u2718-\u27BF"
@@ -165,6 +167,72 @@ def check_favicons(root, bundle):
     return findings
 
 
+def _exists(path):
+    """True if anything is at `path`. Only absence is False: a permission problem raises."""
+    try:
+        path.lstat()
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    return True
+
+
+def _has_png(favicons):
+    """True when a regular file with a PNG header sits inside `favicons`, subfolders included.
+
+    An unreadable folder or file raises OSError only when no icon is found elsewhere.
+    """
+    problems = []
+    for folder, _, files in os.walk(favicons, onerror=problems.append):
+        for name in files:
+            path = Path(folder) / name
+            if path.suffix.lower() == ".png" and _inside(favicons, path):
+                try:
+                    if path.is_file() and png_size(path):
+                        return True
+                except OSError as exc:
+                    problems.append(exc)
+    if problems:
+        raise problems[0]
+    return False
+
+
+def check_png_present(root, bundle):
+    favicons = Path(root) / FAVICON_DIR
+    if _inside(root, favicons) and favicons.is_dir() and not _has_png(favicons):
+        return [_f(bundle, "standard-favicon", "warn", FAVICON_DIR, "has no PNG icon")]
+    return []
+
+
+def check_presence(root, bundle):
+    """The artwork a conforming site has. Absence is a warn; a file that is there is judged by the other rules."""
+    root = Path(root)
+    findings = []
+    warn = lambda check, rel, msg: findings.append(_f(bundle, check, "warn", rel, msg))
+    brand = root / MARK_DIR
+    absent = not brand.exists() and not brand.is_symlink()
+    if absent or (_inside(root, brand) and brand.is_dir() and not any(p.suffix.lower() == ".svg" and not p.is_dir() for p in brand.iterdir())):
+        warn("standard-mark", MARK_DIR, "no brand mark: the standard keeps the package's SVG mark here (rforge does not ship the marks)")
+    for rel in LOGO_PATHS:  # pkgdown takes the first that exists, so only that one is judged
+        path = root / rel
+        if not _inside(root, path):
+            warn("standard-mark", rel, f"no package logo to use: {rel} resolves outside the package, and pkgdown takes it first")
+            break
+        if _exists(path):
+            if not path.is_file():
+                warn("standard-mark", rel, f"no package logo to use: {rel} is not a regular file, and pkgdown takes it first")
+            break
+    else:
+        warn("standard-mark", "man/figures/logo.svg", f"no package logo where pkgdown looks ({', '.join(LOGO_PATHS)})")
+    favicons = root / FAVICON_DIR
+    if not favicons.exists() and not favicons.is_symlink():
+        warn("standard-favicon", FAVICON_DIR, "no favicon set (PNG icons and site.webmanifest); `pkgdown::build_favicons()` creates one")
+    elif _inside(root, favicons) and favicons.is_dir():
+        manifest = favicons / "site.webmanifest"
+        if not manifest.exists() and not manifest.is_symlink():
+            warn("standard-favicon", FAVICON_DIR, "has no site.webmanifest")
+    return findings
+
+
 def _strip_spans(text):
     """Remove inline code spans per CommonMark: a run of N backticks closes on the next run of exactly N.
 
@@ -297,7 +365,13 @@ def check_badges(root, bundle):
         report = badges.audit(Path(root), local=True)
         items = [(i["rule"], i["message"], i.get("severity") or "warn") for i in report["findings"]]
     except Exception as exc:  # noqa: BLE001 - a badge failure must not crash the stage
-        return [], f"badge audit did not run ({type(exc).__name__})"
+        # only quote a message badges wrote itself: library errors (urlsplit) and OSError carry file text or paths
+        tb = exc.__traceback__
+        while tb.tb_next:
+            tb = tb.tb_next
+        ours = type(exc) is ValueError and tb.tb_frame.f_code.co_filename == badges.__file__
+        detail = f": {exc}" if ours else ""
+        return [], f"badge audit did not run ({type(exc).__name__}{detail})"
     out = []
     for rule, message, severity in items:
         note = " (not evaluable offline: re-run `/rforge:badges --live` or with the manifest)" if rule in _NEEDS_MANIFEST else ""
@@ -323,13 +397,23 @@ def audit_marks(root, bundle, stage):
         findings.extend(check_favicons(root, bundle))
     except OSError as exc:
         fail(f"favicons could not be listed ({type(exc).__name__})")
+    try:
+        findings.extend(check_presence(root, bundle))
+    except OSError as exc:
+        fail(f"artwork could not be listed ({type(exc).__name__})")
+    try:  # its own block: an unreadable icon folder must not drop the findings above
+        findings.extend(check_png_present(root, bundle))
+    except OSError as exc:
+        fail(f"favicons could not be searched ({type(exc).__name__})")
     skipped = []
     emoji, scanned = check_emoji(root, bundle, skipped)
     findings.extend(emoji)
     for item in skipped:
         fail(f"emoji scan skipped {item}")
     stage["scanned"] = scanned
-    stage["not_enforced"] = ["logo width (no file or key named)", "maintainer-link denylist (no profile key)"]
+    stage["not_enforced"] = ["logo width (no file or key named)", "maintainer-link denylist (no profile key)",
+                             "package-local font-family and other CSS overrides (only core tokens are checked)",
+                             "property names built with SCSS interpolation"]
     badge, why = check_badges(root, bundle)
     if why:
         fail(why)

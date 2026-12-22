@@ -16,6 +16,12 @@ The full changelog lives in the repository:
 
 ---
 
+## Unreleased
+
+`/rforge:docs:check --standard` now warns when a site has no light/dark switch, does not load the standard's fonts, or has no brand mark, logo or favicon set, and errors when package CSS overrides a core token. A run with `--fail-on warn` can now fail a site that passed.
+
+---
+
 ## 2.33.1 — 2026-12-20
 
 A patch release with no command-surface change. `/rforge:docs:check --standard` now reads `site.profile` from a strict YAML parse, so flow style, quoted keys, block scalars and anchors are audited instead of returning a false INCOMPLETE (duplicate keys, merge keys, explicit tags, wrong types and invalid YAML stay INCOMPLETE). The emoji rule scans indented list prose, ignores escaped backticks, and handles code spans that cross lines; a favicon symlink that leaves `pkgdown/favicon` is a containment error. A BOM before a fence and nested list items no longer hide emoji, and a symlink loop in the audited tree no longer raises `RuntimeError` on Python 3.11 and 3.12.

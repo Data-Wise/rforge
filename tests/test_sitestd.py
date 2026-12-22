@@ -1,6 +1,10 @@
 """`lib/_sitestd.py`: stylesheet and template rules, and the INCOMPLETE contract (#262, T4 to T6)."""
 import builtins
+import os
 import shutil
+import struct
+import time
+import zlib
 from pathlib import Path
 
 import pytest
@@ -10,7 +14,26 @@ from lib import _sitestd
 from lib import _sitemarks  # noqa: E402
 
 ASSETS = Path(_sitestd.__file__).resolve().parent / "sitestd_assets"
-CONFIG = "template:\n  bootstrap: 5\n  bslib:\n    primary: '#0054AD'\n"
+CONFIG = ("template:\n  bootstrap: 5\n  light-switch: true\n  bslib:\n    primary: '#0054AD'\n"
+          "    base_font: {google: Inter}\n    heading_font: {google: Montserrat}\n    code_font: {google: Fira Code}\n")
+SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-30 0 460 460"><path d="M0 0"/></svg>'
+
+
+def png(w=96, h=96):
+    def chunk(t, d):
+        return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(b"\x00" * (w * 3 + 1) * h)) + chunk(b"IEND", b""))
+
+
+def artwork(root):
+    """The mark, package logo and favicon set a conforming site has."""
+    for d in ("pkgdown/brand", "pkgdown/favicon", "man/figures"):
+        (root / d).mkdir(parents=True, exist_ok=True)
+    (root / "pkgdown" / "brand" / "pkg.svg").write_text(SVG, encoding="utf-8")
+    (root / "man" / "figures" / "logo.png").write_bytes(png())
+    (root / "pkgdown" / "favicon" / "a.png").write_bytes(png())
+    (root / "pkgdown" / "favicon" / "site.webmanifest").write_text('{"icons": [{"src": "a.png", "sizes": "96x96"}]}')
 
 
 @pytest.fixture(autouse=True)
@@ -28,6 +51,7 @@ def site(tmp_path, config=CONFIG, scss=None, profile="site:\n  profile: mediatio
         scss if scss is not None else (ASSETS / "extra.scss").read_text(encoding="utf-8"), encoding="utf-8", newline="")
     if buildignore:
         (tmp_path / ".Rbuildignore").write_text("^_pkgdown\\.yml$\n^pkgdown$\n", encoding="utf-8")
+    artwork(tmp_path)
     return tmp_path
 
 
@@ -90,9 +114,10 @@ def test_banned_template_keys_are_errors(tmp_path, config, expect):
     assert any(f["severity"] == "error" and expect in f["message"] for f in stage["findings"])
 
 
-def test_light_switch_and_unknown_keys_warn(tmp_path):
-    stage = _sitestd.audit(site(tmp_path, config="template:\n  light-switch: true\n  mystery: 1\nnavbar:\n  structure:\n    right: [search, lightswitch]\n"))
-    assert [f["severity"] for f in stage["findings"]].count("warn") == 3
+def test_unknown_template_keys_warn(tmp_path):
+    stage = _sitestd.audit(site(tmp_path, config=CONFIG.replace("  bootstrap: 5\n", "  bootstrap: 5\n  mystery: 1\n")))
+    assert checks(stage) == [("standard-template", "warn")] and "template.mystery" in stage["findings"][0]["message"]
+    assert "light-switch" in stage["findings"][0]["message"]  # listed among the known keys
 
 
 def test_every_config_candidate_is_checked(tmp_path):
@@ -250,16 +275,13 @@ def test_bom_in_stylesheet_is_tolerated(tmp_path):
     assert _sitestd.audit(site(tmp_path, scss=scss))["findings"] == []
 
 
-@pytest.mark.parametrize("config, count", [
-    ("navbar:\n  structure:\n    right: [search, lightswitch]\n", 1),     # no template: key at all
-    ("navbar:\n  structure:\n    right: lightswitch\n", 1),               # scalar
-    ("navbar:\n  structure:\n    left: [lightswitch]\n", 1),              # left side
-    ("template:\n  bslib: litera\n", 1),                                  # non-mapping bslib
-    ("template:\n  params:\n    bootswatch: litera\n", 1),               # bypass via params
+@pytest.mark.parametrize("config, needle", [
+    ("template:\n  bslib: litera\n", "template.bslib must be a mapping"),
+    ("template:\n  params:\n    bootswatch: litera\n", "template.params.bootswatch"),  # bypass via params
 ])
-def test_template_walk_has_no_blind_spots(tmp_path, config, count):
+def test_template_walk_has_no_blind_spots(tmp_path, config, needle):
     stage = _sitestd.audit(site(tmp_path, config=config))
-    assert len([f for f in stage["findings"] if f["check"] == "standard-template"]) == count
+    assert any(f["severity"] == "error" and needle in f["message"] for f in stage["findings"])
 
 
 def test_empty_pkgdown_config_does_not_crash(tmp_path):
@@ -569,3 +591,356 @@ def test_symlink_loop_in_pkgdown_is_not_a_crash(tmp_path):
     (root / "pkgdown" / "extra.scss").symlink_to("extra.scss")
     stage = _sitestd.audit(root)
     assert stage["state"] in ("complete", "incomplete")
+
+
+# --- gaps found by the 2026-12-21 audit of the checker ---
+def messages(stage):
+    return [f["message"] for f in stage["findings"]]
+
+
+def only(stage, check, severity, needle):
+    assert checks(stage) == [(check, severity)], messages(stage)
+    assert needle in stage["findings"][0]["message"], messages(stage)
+
+
+def test_stylesheet_alone_is_not_a_clean_site(tmp_path):
+    root = site(tmp_path, config="template:\n  bootstrap: 5\n")
+    shutil.rmtree(root / "pkgdown" / "brand")
+    shutil.rmtree(root / "pkgdown" / "favicon")
+    shutil.rmtree(root / "man")
+    text = "\n".join(messages(_sitestd.audit(root)))
+    for needle in ("light-switch", "Inter", "brand mark", "package logo", "favicon"):
+        assert needle in text, needle
+
+
+@pytest.mark.parametrize("remove, check, needle", [
+    ("pkgdown/brand/pkg.svg", "standard-mark", "brand mark"),
+    ("man/figures/logo.png", "standard-mark", "package logo"),
+    ("pkgdown/favicon/site.webmanifest", "standard-favicon", "site.webmanifest"),
+])
+def test_each_missing_artwork_piece_warns_once(tmp_path, remove, check, needle):
+    root = site(tmp_path)
+    (root / remove).unlink()
+    only(_sitestd.audit(root), check, "warn", needle)
+
+
+def test_favicon_manifest_without_png_warns(tmp_path):
+    root = site(tmp_path)
+    (root / "pkgdown" / "favicon" / "a.png").unlink()
+    (root / "pkgdown" / "favicon" / "site.webmanifest").write_text('{"icons": []}')
+    only(_sitestd.audit(root), "standard-favicon", "warn", "PNG")
+
+
+@pytest.mark.parametrize("name", ["logo.svg", "logo.png", "man/figures/logo.svg"])
+def test_logo_in_any_place_pkgdown_looks_counts(tmp_path, name):
+    root = site(tmp_path)
+    (root / "man" / "figures" / "logo.png").unlink()
+    (root / name).write_bytes(png())
+    assert _sitestd.audit(root)["findings"] == []
+
+
+@pytest.mark.parametrize("old, new", [
+    ("  light-switch: true\n", ""),
+    ("  light-switch: true\n", "  light-switch: false\n"),
+    ("  light-switch: true\n", "  light-switch: 'yes'\n"),
+])
+def test_missing_light_switch_warns(tmp_path, old, new):
+    only(_sitestd.audit(site(tmp_path, config=CONFIG.replace(old, new))), "standard-template", "warn", "light-switch: true")
+
+
+@pytest.mark.parametrize("structure", ["right: [search, github]", "right: ~", "right: search"])
+def test_navbar_right_without_the_switch_warns(tmp_path, structure):
+    cfg = CONFIG + f"navbar:\n  structure:\n    {structure}\n"
+    only(_sitestd.audit(site(tmp_path, config=cfg)), "standard-template", "warn", "lightswitch")
+
+
+@pytest.mark.parametrize("navbar", [
+    "navbar:\n  structure:\n    right: [search, lightswitch]\n",
+    "navbar:\n  structure:\n    right: lightswitch\n",
+    "navbar:\n  structure:\n    left: [lightswitch]\n    right: [search]\n",
+    "navbar:\n  structure:\n    left: [reference]\n",       # right absent: pkgdown's default has the switch
+    "navbar:\n  type: light\n",
+])
+def test_navbar_with_the_switch_is_clean(tmp_path, navbar):
+    assert _sitestd.audit(site(tmp_path, config=CONFIG + navbar))["findings"] == []
+
+
+@pytest.mark.parametrize("old, new, role", [
+    ("    base_font: {google: Inter}\n", "", "base_font"),
+    ("{google: Montserrat}", "{google: Lato}", "heading_font"),
+    ("{google: Fira Code}", "Fira Code", "code_font"),  # a bare name loads no web font
+])
+def test_each_font_role_is_required(tmp_path, old, new, role):
+    stage = _sitestd.audit(site(tmp_path, config=CONFIG.replace(old, new)))
+    only(stage, "standard-template", "warn", role)
+
+
+def test_missing_switch_and_fonts_are_judged_only_in_the_config_pkgdown_uses(tmp_path):
+    root = site(tmp_path)
+    (root / "inst").mkdir()
+    (root / "inst" / "_pkgdown.yml").write_text("template:\n  bootstrap: 5\n", encoding="utf-8")
+    assert [f for f in _sitestd.audit(root)["findings"] if f["check"] == "standard-template"] == []
+
+
+def test_missing_markers_are_one_error_that_protects_local_rules(tmp_path):
+    stage = _sitestd.audit(site(tmp_path, scss=".mine { color: red; }\n"))
+    only(stage, "standard-stylesheet", "error", "package-local")
+    assert str(ASSETS / "extra.scss") in stage["findings"][0]["message"]
+
+
+def test_missing_stylesheet_names_the_bundled_file(tmp_path):
+    root = site(tmp_path)
+    (root / "pkgdown" / "extra.scss").unlink()
+    only(_sitestd.audit(root), "standard-stylesheet", "error", str(ASSETS / "extra.scss"))
+
+
+def local(rules):
+    return (ASSETS / "extra.scss").read_text(encoding="utf-8").replace(
+        "/* >>> package-local */\n", "/* >>> package-local */\n" + rules + "\n")
+
+
+@pytest.mark.parametrize("rules, name", [
+    (":root { --yz-link: red; }", "--yz-link"),
+    ('html[data-bs-theme="dark"] { --yz-page : #000 }', "--yz-page"),
+    (":root { --bs-body-font-family: serif; }", "--bs-body-font-family"),
+    (".a { background: url(http://x/y.png); --bs-font-monospace: x }", "--bs-font-monospace"),
+    ('.a::after { content: "/*"; }\n:root { --yz-ink: red; }\n.b::after { content: "*/"; }', "--yz-ink"),
+])
+def test_redeclaring_a_core_token_is_an_error(tmp_path, rules, name):
+    only(_sitestd.audit(site(tmp_path, scss=local(rules))), "standard-stylesheet", "error", name)
+
+
+@pytest.mark.parametrize("rules", [
+    ".a { color: var(--yz-link); background: var(--yz-page, --yz-ink); }",
+    ".a { --yz-mine: red; }",
+    "$yz-teal: red;",
+])
+def test_using_tokens_is_free(tmp_path, rules):
+    assert _sitestd.audit(site(tmp_path, scss=local(rules)))["findings"] == []
+
+
+@pytest.mark.parametrize("rules", [
+    "/* --yz-link: red; */",
+    "// --yz-link: red;",
+    '.a::after { content: "--yz-link: red"; }',
+    '.a { background: url( /*\n don\'t */ "a.png"); --yz-link: red; }',
+    ".a { background: url(a\\)//b); --yz-link: red; }",
+    '.a { content: "x\r:root { --yz-link: red; }',
+    '.a::after { content: "#{"/*"}"; }\n:root { --yz-link: red; }',
+])
+def test_a_declaration_the_scan_cannot_place_is_incomplete(tmp_path, rules):
+    stage = _sitestd.audit(site(tmp_path, scss=local(rules)))
+    assert stage["state"] == "incomplete" and any("--yz-link" in r and "by hand" in r for r in stage["reasons"])
+
+
+@pytest.mark.parametrize("rules", [".a { color: var(--yz-link); }", ".a { --yz-mine: red; } /* a note */"])
+def test_the_hidden_declaration_guard_stays_quiet(tmp_path, rules):
+    assert _sitestd.audit(site(tmp_path, scss=local(rules)))["state"] == "complete"
+
+
+def test_not_enforced_names_general_css_overrides(tmp_path):
+    assert any("font-family" in item for item in _sitestd.audit(site(tmp_path))["not_enforced"])
+
+
+def test_guide_rule_table_is_not_split():
+    guide = Path(__file__).resolve().parent.parent / "docs" / "guides" / "site-standard.md"
+    rows = [i for i, line in enumerate(guide.read_text(encoding="utf-8").splitlines()) if line.startswith("| `standard-")]
+    assert len(rows) > 5 and rows == list(range(rows[0], rows[0] + len(rows)))
+
+
+@pytest.mark.parametrize("unit", ['"\\', "url(x", "'\\"])
+def test_unterminated_strings_and_urls_stay_linear(tmp_path, unit):
+    root = site(tmp_path, scss=local(unit * 40000 + "\n\n:root { --yz-link: red; }"))
+    start = time.monotonic()
+    only(_sitestd.audit(root), "standard-stylesheet", "error", "--yz-link")
+    assert time.monotonic() - start < 5
+
+
+def test_override_after_a_string_with_a_line_continuation_is_reported(tmp_path):
+    root = site(tmp_path, scss=local('a::after { content: "x\\\ny"; --yz-link: red; }'))
+    only(_sitestd.audit(root), "standard-stylesheet", "error", "--yz-link")
+
+
+@pytest.mark.parametrize("extra, needle", [
+    ("navbar:\n  right:\n  - {icon: fa-github, href: x}\n", "navbar.right"),
+    ("navbar:\n  components:\n    lightswitch: ~\n", "components.lightswitch"),
+])
+def test_other_ways_to_drop_the_switch(tmp_path, extra, needle):
+    only(_sitestd.audit(site(tmp_path, config=CONFIG + extra)), "standard-template", "warn", needle)
+
+
+def test_switch_and_fonts_need_bootstrap_5(tmp_path):
+    assert "  bootstrap: 5\n" in CONFIG
+    root = site(tmp_path, config=CONFIG.replace("  bootstrap: 5\n", ""))
+    only(_sitestd.audit(root), "standard-template", "warn", "bootstrap: 5")
+
+
+@pytest.mark.parametrize("rules", [
+    ".a { background: URL(https://e.com/a.png); --yz-link: red; }",
+    "// note\r:root { --yz-link: red; }",
+])
+def test_override_after_uppercase_url_or_bare_cr_is_reported(tmp_path, rules):
+    only(_sitestd.audit(site(tmp_path, scss=local(rules))), "standard-stylesheet", "error", "--yz-link")
+
+
+def test_secondary_config_is_not_judged_when_the_primary_is_outside(tmp_path):
+    (tmp_path / "pkg").mkdir()
+    root = site(tmp_path / "pkg")
+    outside = tmp_path / "outside.yml"
+    outside.write_text(CONFIG, encoding="utf-8")
+    (root / "_pkgdown.yml").unlink()
+    (root / "_pkgdown.yml").symlink_to(outside)
+    (root / "inst").mkdir()
+    (root / "inst" / "_pkgdown.yml").write_text("template:\n  bootstrap: 5\n", encoding="utf-8")
+    stage = _sitestd.audit(root)
+    assert stage["state"] == "incomplete"
+    assert not [f for f in stage["findings"] if f["check"] == "standard-template"], messages(stage)
+
+
+def test_presence_does_not_follow_a_logo_link_out_of_the_package(tmp_path):
+    (tmp_path / "pkg").mkdir()
+    root = site(tmp_path / "pkg")
+    (tmp_path / "elsewhere.svg").write_text("<svg/>", encoding="utf-8")
+    shutil.rmtree(root / "man")
+    for name in ("logo.svg", "logo.png"):
+        (root / name).unlink(missing_ok=True)
+    (root / "logo.svg").symlink_to(tmp_path / "elsewhere.svg")
+    assert any("no package logo" in m for m in messages(_sitestd.audit(root)))
+
+
+def test_png_icons_in_a_subfolder_count(tmp_path):
+    root = site(tmp_path)
+    favicon = root / "pkgdown" / "favicon"
+    (favicon / "sub").mkdir()
+    for png in list(favicon.glob("*.png")):
+        png.rename(favicon / "sub" / png.name)
+    assert not any("has no PNG icon" in m for m in messages(_sitestd.audit(root)))
+
+
+@pytest.mark.parametrize("kind", ["directory", "broken link"])
+def test_a_config_candidate_that_is_not_a_file_is_incomplete(tmp_path, kind):
+    root = site(tmp_path)
+    (root / "_pkgdown.yml").unlink()
+    if kind == "directory":
+        (root / "_pkgdown.yml").mkdir()
+    else:
+        (root / "_pkgdown.yml").symlink_to(root / "missing.yml")
+    (root / "inst").mkdir()
+    (root / "inst" / "_pkgdown.yml").write_text("template:\n  bootstrap: 5\n", encoding="utf-8")
+    stage = _sitestd.audit(root)
+    assert stage["state"] == "incomplete" and any("_pkgdown.yml: not a regular file" in r for r in stage["reasons"])
+
+
+@pytest.mark.parametrize("old, new", [
+    ("  bootstrap: 5\n", "  bootstrap: 5.0\n"),
+    ("  bootstrap: 5\n", "  bootstrap: '5'\n"),
+    ("  bootstrap: 5\n  light-switch: true\n  bslib:\n", "  bootstrap: ~\n  light-switch: true\n  bslib:\n    version: 5\n"),
+    ("light-switch: true\n", "light-switch: true\nnavbar: false\n"),
+])
+def test_forms_pkgdown_accepts_are_clean(tmp_path, old, new):
+    assert old in CONFIG
+    config = CONFIG.replace(old, new) if "navbar" not in new else CONFIG + "navbar: false\n"
+    stage = _sitestd.audit(site(tmp_path, config=config))
+    assert not [f for f in stage["findings"] if f["check"] == "standard-template"], messages(stage)
+
+
+@pytest.mark.parametrize("version", [3, 5])
+def test_two_bootstrap_version_keys_are_reported(tmp_path, version):
+    config = CONFIG.replace("  bslib:\n", f"  bslib:\n    version: {version}\n")
+    only(_sitestd.audit(site(tmp_path, config=config)), "standard-template", "warn", "only one of")
+
+
+@pytest.mark.parametrize("extra, needle", [
+    ("navbar:\n  components:\n    lightswitch: {}\n", "components.lightswitch"),
+    ("navbar:\n  components:\n    lightswitch: {text: x, href: y}\n", "components.lightswitch"),
+    ("navbar:\n  structure: [search]\n", "navbar.structure must be a mapping"),
+])
+def test_more_navbar_forms_that_lose_the_switch(tmp_path, extra, needle):
+    only(_sitestd.audit(site(tmp_path, config=CONFIG + extra)), "standard-template", "warn", needle)
+
+
+def test_an_outside_logo_link_is_not_masked_by_a_later_logo(tmp_path):
+    (tmp_path / "pkg").mkdir()
+    root = site(tmp_path / "pkg")
+    (tmp_path / "elsewhere.svg").write_text("<svg/>", encoding="utf-8")
+    (root / "logo.svg").symlink_to(tmp_path / "elsewhere.svg")
+    assert (root / "man" / "figures" / "logo.png").is_file()
+    assert any("logo.svg resolves outside" in m for m in messages(_sitestd.audit(root)))
+
+
+@pytest.mark.parametrize("kind", ["directory", "outside link", "junk"])
+def test_only_a_real_file_inside_counts_as_a_png_icon(tmp_path, kind):
+    (tmp_path / "pkg").mkdir()
+    root = site(tmp_path / "pkg")
+    favicon = root / "pkgdown" / "favicon"
+    (favicon / "a.png").unlink()
+    (favicon / "site.webmanifest").write_text('{"icons": []}', encoding="utf-8")
+    (favicon / "sub").mkdir()
+    target = favicon / "sub" / "x.png"
+    if kind == "directory":
+        target.mkdir()
+    elif kind == "junk":
+        target.write_bytes(b"junk")
+    else:
+        (tmp_path / "out.png").write_bytes(png())
+        target.symlink_to(tmp_path / "out.png")
+    assert any("has no PNG icon" in m for m in messages(_sitestd.audit(root)))
+
+
+def test_a_directory_named_like_a_mark_is_not_a_mark(tmp_path):
+    root = site(tmp_path)
+    brand = root / "pkgdown" / "brand"
+    (brand / "pkg.svg").unlink()
+    (brand / "x.svg").mkdir()
+    assert any("no brand mark" in m for m in messages(_sitestd.audit(root)))
+
+
+@pytest.mark.skipif(not hasattr(os, "geteuid") or os.geteuid() == 0, reason="needs a user that chmod can stop")
+def test_an_unreadable_favicon_subfolder_is_incomplete(tmp_path):
+    root = site(tmp_path)
+    favicon = root / "pkgdown" / "favicon"
+    (favicon / "a.png").unlink()
+    (favicon / "site.webmanifest").write_text('{"icons": []}', encoding="utf-8")
+    (favicon / "sub").mkdir()
+    (favicon / "sub").chmod(0)
+    try:
+        stage = _sitestd.audit(root)
+    finally:
+        (favicon / "sub").chmod(0o755)
+    assert stage["state"] == "incomplete"
+    assert not any("has no PNG icon" in m for m in messages(stage))
+
+
+@pytest.mark.parametrize("where, needles", [
+    ("logo.svg", ("use: logo.svg resolves outside", "use: logo.svg is not a regular file")),
+    ("pkgdown/favicon/sub/x.png", ("has no PNG icon",)),
+    ("pkgdown/brand/loop.svg", ("loop.svg: resolves outside", "loop.svg: is not a regular file")),
+])
+def test_a_symlink_loop_in_the_artwork_is_reported_not_a_crash(tmp_path, where, needles):
+    root = site(tmp_path)
+    (root / "pkgdown" / "favicon" / "a.png").unlink()
+    (root / "pkgdown" / "favicon" / "site.webmanifest").write_text('{"icons": []}', encoding="utf-8")
+    link = root / where
+    link.parent.mkdir(exist_ok=True)
+    link.symlink_to(link.name)
+    # Python 3.13+ resolve() no longer raises on a loop, so the file check words it
+    found = [f"{f['file']}: {f['message']}" for f in _sitestd.audit(root)["findings"]]
+    assert any(n in line for line in found for n in needles), found
+
+
+def test_a_directory_named_like_the_first_logo_is_not_masked(tmp_path):
+    root = site(tmp_path)
+    (root / "logo.svg").mkdir()
+    assert any("logo.svg is not a regular file" in m for m in messages(_sitestd.audit(root)))
+
+
+def test_an_unreadable_icon_folder_keeps_the_other_findings(tmp_path, monkeypatch):
+    root = site(tmp_path)
+    (root / "man" / "figures" / "logo.png").unlink()
+
+    def stop(*_):
+        raise PermissionError("no")
+
+    monkeypatch.setattr(_sitemarks, "check_png_present", stop)
+    stage = _sitestd.audit(root)
+    assert stage["state"] == "incomplete" and any("no package logo" in m for m in messages(stage))
