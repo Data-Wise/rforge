@@ -319,6 +319,8 @@ details on the 4 hook rules.
       `site:` on one line, then `profile: mediationverse` indented beneath it.
     - The `site` key is duplicated or malformed in `.rforge.yaml`.
     - No pkgdown configuration was found: add `_pkgdown.yml` (or `pkgdown/_pkgdown.yml`, `inst/_pkgdown.yml`).
+    - A pkgdown config repeats a key (a second `template:` block, for example): merge the two.
+    - A file it reads is not a regular file, is over 5 MiB, or resolves outside the package.
 
     See [Check a package site against the Yazd standard](guides/site-standard.md#opt-in).
 

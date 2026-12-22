@@ -102,18 +102,28 @@ def _declared_ok(declared, size):
     return "any" in tokens or f"{size[0]}x{size[1]}" in tokens
 
 
-def check_favicons(root, bundle):
+def _png_paths(favicons, problems):
+    """Everything named `*.png` under `favicons`, subfolders included (linked folders are not followed)."""
+    found = []
+    for folder, dirs, files in os.walk(favicons, onerror=problems.append):
+        found += [Path(folder) / name for name in dirs + files if Path(name).suffix.lower() == ".png"]
+    return sorted(found)
+
+
+def check_favicons(root, bundle, failed=None):
     findings = []
     base = Path(root) / FAVICON_DIR
     err = lambda rel, msg: findings.append(_f(bundle, "standard-favicon", "error", rel, msg))
-    if not base.exists() and not base.is_symlink():
+    inside = _inside(root, base)  # first, so nothing outside the package is even looked for
+    if inside and not _exists(base):
         return findings
-    if not _inside(root, base) or not base.is_dir():
+    if not inside or not base.is_dir():
         err(FAVICON_DIR, "is not a directory inside the package")
         return findings
-    pngs = sorted(p for p in base.iterdir() if p.suffix.lower() == ".png")  # OSError -> audit_marks marks INCOMPLETE
-    for png in pngs:
-        rel = f"{FAVICON_DIR}/{png.name}"
+    os.listdir(base)  # an unreadable favicon folder raises here: audit_marks marks it INCOMPLETE
+    problems = []
+    for png in _png_paths(base, problems):
+        rel = f"{FAVICON_DIR}/{png.relative_to(base).as_posix()}"
         if not _inside(base, png):
             err(rel, f"resolves outside {FAVICON_DIR}/ (a symlink or path that leaves the favicon directory)")
             continue
@@ -126,6 +136,10 @@ def check_favicons(root, bundle):
             err(rel, "is not a complete PNG (bad, empty or truncated header)")
         elif size[0] != size[1]:
             err(rel, f"is {size[0]}x{size[1]}; a favicon must be square")
+    for problem in problems:  # a subfolder that could not be listed; what was found is kept
+        if failed is None:
+            raise problem
+        failed(f"favicons could not be listed ({type(problem).__name__})")
     manifest = base / "site.webmanifest"
     rel = f"{FAVICON_DIR}/site.webmanifest"
     try:
@@ -182,15 +196,13 @@ def _has_png(favicons):
     An unreadable folder or file raises OSError only when no icon is found elsewhere.
     """
     problems = []
-    for folder, _, files in os.walk(favicons, onerror=problems.append):
-        for name in files:
-            path = Path(folder) / name
-            if path.suffix.lower() == ".png" and _inside(favicons, path):
-                try:
-                    if path.is_file() and png_size(path):
-                        return True
-                except OSError as exc:
-                    problems.append(exc)
+    for path in _png_paths(favicons, problems):
+        if _inside(favicons, path):
+            try:
+                if path.is_file() and png_size(path):
+                    return True
+            except OSError as exc:
+                problems.append(exc)
     if problems:
         raise problems[0]
     return False
@@ -203,15 +215,16 @@ def check_png_present(root, bundle):
     return []
 
 
-def check_presence(root, bundle):
-    """The artwork a conforming site has. Absence is a warn; a file that is there is judged by the other rules."""
-    root = Path(root)
-    findings = []
-    warn = lambda check, rel, msg: findings.append(_f(bundle, check, "warn", rel, msg))
+def _mark_presence(root, warn):
     brand = root / MARK_DIR
-    absent = not brand.exists() and not brand.is_symlink()
-    if absent or (_inside(root, brand) and brand.is_dir() and not any(p.suffix.lower() == ".svg" and not p.is_dir() for p in brand.iterdir())):
-        warn("standard-mark", MARK_DIR, "no brand mark: the standard keeps the package's SVG mark here (rforge does not ship the marks)")
+    if not _inside(root, brand):
+        return  # reported as an error by audit_marks
+    if _exists(brand) and (not brand.is_dir() or any(p.suffix.lower() == ".svg" and not p.is_dir() for p in brand.iterdir())):
+        return
+    warn("standard-mark", MARK_DIR, "no brand mark: the standard keeps the package's SVG mark here (rforge does not ship the marks)")
+
+
+def _logo_presence(root, warn):
     for rel in LOGO_PATHS:  # pkgdown takes the first that exists, so only that one is judged
         path = root / rel
         if not _inside(root, path):
@@ -223,13 +236,29 @@ def check_presence(root, bundle):
             break
     else:
         warn("standard-mark", "man/figures/logo.svg", f"no package logo where pkgdown looks ({', '.join(LOGO_PATHS)})")
+
+
+def _favicon_presence(root, warn):
     favicons = root / FAVICON_DIR
-    if not favicons.exists() and not favicons.is_symlink():
+    if not _inside(root, favicons):
+        return  # reported as an error by check_favicons
+    if not _exists(favicons):
         warn("standard-favicon", FAVICON_DIR, "no favicon set (PNG icons and site.webmanifest); `pkgdown::build_favicons()` creates one")
-    elif _inside(root, favicons) and favicons.is_dir():
+    elif favicons.is_dir():
         manifest = favicons / "site.webmanifest"
-        if not manifest.exists() and not manifest.is_symlink():
+        if _inside(favicons, manifest) and not _exists(manifest):
             warn("standard-favicon", FAVICON_DIR, "has no site.webmanifest")
+
+
+def check_presence(root, bundle, failed):
+    """The artwork a conforming site has. Absence is a warn; a file that is there is judged by the other rules."""
+    findings = []
+    warn = lambda check, rel, msg: findings.append(_f(bundle, check, "warn", rel, msg))
+    for part in (_mark_presence, _logo_presence, _favicon_presence):
+        try:  # each on its own: one unreadable folder must not drop the others' findings
+            part(Path(root), warn)
+        except OSError as exc:
+            failed(f"artwork could not be listed ({type(exc).__name__})")
     return findings
 
 
@@ -337,10 +366,10 @@ def check_emoji(root, bundle, skipped=None):
     for rel in EMOJI_FILES:
         path = Path(root) / rel
         try:
-            if not path.exists() and not path.is_symlink():
-                continue
             if not _inside(root, path):
                 raise ValueError("resolves outside the package")
+            if not _exists(path):
+                continue
             if not path.is_file():
                 raise ValueError("is not a regular file")
             if path.stat().st_size > MAX_BYTES:
@@ -385,8 +414,9 @@ def audit_marks(root, bundle, stage):
     fail = lambda why: (stage.__setitem__("state", "incomplete"), stage["reasons"].append(why))
     brand = Path(root) / MARK_DIR
     try:
-        if brand.exists() or brand.is_symlink():
-            if not _inside(root, brand) or not brand.is_dir():
+        inside = _inside(root, brand)
+        if not inside or _exists(brand):
+            if not inside or not brand.is_dir():
                 findings.append(_f(bundle, "standard-mark", "error", MARK_DIR, "is not a directory inside the package"))
             else:
                 for svg in sorted(p for p in brand.iterdir() if p.suffix.lower() == ".svg"):
@@ -394,13 +424,10 @@ def audit_marks(root, bundle, stage):
     except OSError as exc:
         fail(f"marks could not be listed ({type(exc).__name__})")
     try:
-        findings.extend(check_favicons(root, bundle))
+        findings.extend(check_favicons(root, bundle, fail))
     except OSError as exc:
         fail(f"favicons could not be listed ({type(exc).__name__})")
-    try:
-        findings.extend(check_presence(root, bundle))
-    except OSError as exc:
-        fail(f"artwork could not be listed ({type(exc).__name__})")
+    findings.extend(check_presence(root, bundle, fail))
     try:  # its own block: an unreadable icon folder must not drop the findings above
         findings.extend(check_png_present(root, bundle))
     except OSError as exc:

@@ -200,7 +200,9 @@ def test_manifest_icon_may_not_escape_the_favicon_directory_or_be_a_corrupt_subf
     (d / "sub" / "bad.png").write_bytes(b"junk" * 20)
     for src in ("../../DESCRIPTION", "sub/bad.png"):
         (d / "site.webmanifest").write_text(json.dumps({"icons": [{"src": src}]}))
-        assert sev(_sitemarks.check_favicons(tmp_path, B)) == [("standard-favicon", "error")], src
+        found = _sitemarks.check_favicons(tmp_path, B)
+        assert sorted(f["file"] for f in found) == ["pkgdown/favicon/site.webmanifest", "pkgdown/favicon/sub/bad.png"], src
+        assert {f["severity"] for f in found} == {"error"}, src
 
 
 def test_unreadable_png_is_an_error_not_a_crash(tmp_path):
@@ -273,7 +275,11 @@ def test_deep_manifest_and_non_square_icon_and_bad_sizes(tmp_path):
     (d / "sub").mkdir()
     (d / "sub" / "r.png").write_bytes(png(192, 100))
     (d / "site.webmanifest").write_text(json.dumps({"icons": [{"src": "sub/r.png", "sizes": "192x100"}]}))
-    assert sev(_sitemarks.check_favicons(tmp_path, B)) == [("standard-favicon", "error")]
+    found = _sitemarks.check_favicons(tmp_path, B)  # the file (#301) and the manifest entry, one error each
+    assert [f["file"] for f in found] == ["pkgdown/favicon/sub/r.png", "pkgdown/favicon/site.webmanifest"]
+    assert {f["severity"] for f in found} == {"error"}
+    (d / "sub" / "r.png").unlink()
+    (d / "site.webmanifest").write_text("[]")
     (d / "a.png").write_bytes(png(8, 8))
     (d / "site.webmanifest").write_text(json.dumps({"icons": [{"src": "a.png", "sizes": 8}]}))
     assert sev(_sitemarks.check_favicons(tmp_path, B)) == [("standard-favicon", "error")]

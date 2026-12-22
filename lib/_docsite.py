@@ -130,7 +130,8 @@ def yaml_data(text):
     except ImportError as exc:
         raise ValueError("optional YAML reader unavailable for relevant configuration") from exc
     try:
-        value = yaml.safe_load(text) or {}
+        value = yaml.safe_load(text)
+        value = {} if value is None else value  # `[]` and `false` are not an empty file
     except yaml.YAMLError as exc:
         raise ValueError("invalid YAML configuration") from exc
     except RecursionError as exc:

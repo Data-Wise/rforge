@@ -293,10 +293,18 @@ def read_manifest(path: str | os.PathLike) -> Optional[Manifest]:
 _CONFIG_MANIFEST_RE = re.compile(r"^manifest:\s*(.+)$", re.MULTILINE)
 
 
+def _config_text(root, errors: str = "strict") -> str:
+    """Text of `<root>/.rforge.yaml`; OSError for a FIFO or device, whose read would not return."""
+    path = Path(root) / ".rforge.yaml"
+    if path.exists() and not path.is_file():
+        raise OSError("not a regular file")
+    return path.read_text(encoding="utf-8", errors=errors)
+
+
 def _read_config_manifest_path(root: Path) -> Optional[str]:
     """Extract the optional `manifest:` path from `<root>/.rforge.yaml`."""
     try:
-        text = (root / ".rforge.yaml").read_text(encoding="utf-8", errors="replace")
+        text = _config_text(root, errors="replace")
     except OSError:
         return None
     match = _CONFIG_MANIFEST_RE.search(text)
@@ -326,8 +334,7 @@ def _read_allowlist(root: str | os.PathLike, section: str) -> tuple[list[str], b
     Never raises — an unreadable file degrades to ``([], False)``.
     """
     try:
-        text = (Path(root) / ".rforge.yaml").read_text(
-            encoding="utf-8", errors="replace")
+        text = _config_text(root, errors="replace")
     except OSError:
         return [], False
 
@@ -414,7 +421,7 @@ def read_site_profile(root: str | os.PathLike) -> dict:
     """
     out: dict = {"profile": None, "layout": None, "duplicates": [], "malformed": False}
     try:
-        text = (Path(root) / ".rforge.yaml").read_text(encoding="utf-8")
+        text = _config_text(root)
     except FileNotFoundError:
         return out
     except (OSError, UnicodeDecodeError):
