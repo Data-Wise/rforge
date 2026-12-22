@@ -1111,9 +1111,13 @@ def test_a_non_square_png_in_a_favicon_subfolder_is_an_error(tmp_path):
                for f in _sitestd.audit(root)["findings"])
 
 
-@pytest.mark.parametrize("unit", ["--yz-link /*", "--yz-link //", "--yz-link /**/"])
-def test_names_before_comments_stay_linear(tmp_path, unit):
-    root = with_local(tmp_path, unit * 40000 + ("*/" if unit.endswith("/*") else ""))
+@pytest.mark.parametrize("unit, tail", [
+    ("--yz-link /*", "*/"), ("--yz-link //", ""), ("--yz-link /**/", ""), ("/* --yz-link ", "*/" + "/* */" * 40000),
+    ("--yz-link /* ", "*/" + "/**/" * 40000), ("--yz-link // ", "\n" + "/**/" * 40000),
+    ("--yz-link /* ", "*/" + " " * 200000),
+], ids=["closed", "open", "each-closed", "inside", "chain-block", "chain-line", "space"])
+def test_names_before_comments_stay_linear(tmp_path, unit, tail):
+    root = with_local(tmp_path, unit * 40000 + tail)
     start = time.monotonic()
     _sitestd.audit(root)
     assert time.monotonic() - start < 5

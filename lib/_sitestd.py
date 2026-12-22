@@ -12,6 +12,7 @@ import json
 import os
 import re
 import stat
+from bisect import bisect_left
 from pathlib import Path
 
 from ._sitemarks import MAX_BYTES, _exists
@@ -163,34 +164,30 @@ def _names(pattern, text):
     return {name for paren, name in pattern.findall(text) if not paren}
 
 
-def _cached(pattern, text):
-    """`pattern.search(text, i)`, answered from the last search when it cannot differ: keeps the scan linear."""
-    last = [len(text) + 1, None]
-
-    def search(i):
-        begin, hit = last
-        if i < begin or (hit and i > hit.start()):
-            hit = pattern.search(text, i)
-            last[:] = i, hit
-        return hit
-    return search
-
-
 def _before_colon(text):
     """Names in the raw text with a colon after them, space and comments between allowed."""
-    close, newline = _cached(re.compile(r"\*/"), text), _cached(re.compile(r"[\n\r\f]"), text)
-    names = set()
+    # where each kind of comment can end; `stops` keeps every walk's answer, so no stretch is walked twice
+    ends = {"/*": [m.end() for m in re.finditer(r"\*/", text)],
+            "//": [m.end() for m in re.finditer(r"[\n\r\f]", text)]}
+    stops, names = {}, set()
     for match in _NAME.finditer(text):
-        i = match.end()
-        while not match[1]:
-            i = _SPACE.match(text, i).end()
-            opener = text[i:i + 2]
-            end = close(i + 2) if opener == "/*" else newline(i + 2) if opener == "//" else None
-            if end is None:
-                if text.startswith(":", i):
-                    names.add(match[2])
-                break
-            i = end.end()
+        if match[1]:
+            continue
+        i, walked = match.end(), []
+        while i not in stops:
+            walked.append(i)
+            j = _SPACE.match(text, i).end()
+            opener = text[j:j + 2]
+            after = ends.get(opener, ())
+            k = bisect_left(after, j + (4 if opener == "/*" else 3))  # `/*/` does not close itself
+            if k < len(after):
+                i = after[k]
+            else:
+                stops[i] = j
+        for at in walked:
+            stops[at] = stops[i]
+        if text.startswith(":", stops[i]):
+            names.add(match[2])
     return names
 
 
