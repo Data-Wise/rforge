@@ -3572,6 +3572,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#2331-2026-12-20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.33.1 — 2026-12-20
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#2330-2026-12-20" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4014,6 +4025,17 @@
       Table of contents
     </label>
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#2331-2026-12-20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.33.1 — 2026-12-20
+      
+    </span>
+  </a>
+  
+</li>
       
         <li class="md-nav__item">
   <a href="#2330-2026-12-20" class="md-nav__link">
@@ -4476,6 +4498,9 @@
 <p>Release history for the RForge plugin.</p>
 <p>The full changelog lives in the repository:
 <a href="https://github.com/Data-Wise/rforge/blob/main/CHANGELOG.md"><code>CHANGELOG.md</code></a>.</p>
+<hr />
+<h2 id="2331-2026-12-20">2.33.1 — 2026-12-20<a class="headerlink" href="#2331-2026-12-20" title="Permanent link">&para;</a></h2>
+<p>A patch release with no command-surface change. <code>/rforge:docs:check --standard</code> now reads <code>site.profile</code> from a strict YAML parse, so flow style, quoted keys, block scalars and anchors are audited instead of returning a false INCOMPLETE (duplicate keys, merge keys, explicit tags, wrong types and invalid YAML stay INCOMPLETE). The emoji rule scans indented list prose, ignores escaped backticks, and handles code spans that cross lines; a favicon symlink that leaves <code>pkgdown/favicon</code> is a containment error. A BOM before a fence and nested list items no longer hide emoji, and a symlink loop in the audited tree no longer raises <code>RuntimeError</code> on Python 3.11 and 3.12.</p>
 <hr />
 <h2 id="2330-2026-12-20">2.33.0 — 2026-12-20<a class="headerlink" href="#2330-2026-12-20" title="Permanent link">&para;</a></h2>
 <p><code>/rforge:docs:check --standard</code> (#262) checks a package site against the Yazd site standard: stylesheet core, template keys, <code>.Rbuildignore</code>, brand marks, favicons, emoji and the offline badge audit. Opt-in through <code>site.profile: mediationverse</code>; incomplete input is reported as INCOMPLETE, never clean. 50 commands.</p>
