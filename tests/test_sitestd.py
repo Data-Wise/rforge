@@ -911,19 +911,21 @@ def test_an_unreadable_favicon_subfolder_is_incomplete(tmp_path):
     assert not any("has no PNG icon" in m for m in messages(stage))
 
 
-@pytest.mark.parametrize("where, needle", [
-    ("logo.svg", "logo.svg resolves outside"),
-    ("pkgdown/favicon/sub/x.png", "has no PNG icon"),
-    ("pkgdown/brand/loop.svg", "resolves outside"),
+@pytest.mark.parametrize("where, needles", [
+    ("logo.svg", ("use: logo.svg resolves outside", "use: logo.svg is not a regular file")),
+    ("pkgdown/favicon/sub/x.png", ("has no PNG icon",)),
+    ("pkgdown/brand/loop.svg", ("loop.svg: resolves outside", "loop.svg: is not a regular file")),
 ])
-def test_a_symlink_loop_in_the_artwork_is_reported_not_a_crash(tmp_path, where, needle):
+def test_a_symlink_loop_in_the_artwork_is_reported_not_a_crash(tmp_path, where, needles):
     root = site(tmp_path)
     (root / "pkgdown" / "favicon" / "a.png").unlink()
     (root / "pkgdown" / "favicon" / "site.webmanifest").write_text('{"icons": []}', encoding="utf-8")
     link = root / where
     link.parent.mkdir(exist_ok=True)
     link.symlink_to(link.name)
-    assert any(needle in m for m in messages(_sitestd.audit(root)))
+    # Python 3.13+ resolve() no longer raises on a loop, so the file check words it
+    found = [f"{f['file']}: {f['message']}" for f in _sitestd.audit(root)["findings"]]
+    assert any(n in line for line in found for n in needles), found
 
 
 def test_a_directory_named_like_the_first_logo_is_not_masked(tmp_path):
