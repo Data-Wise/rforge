@@ -34,10 +34,9 @@ _FONT_VARS = ("--bs-body-font-family", "--bs-font-monospace")
 # the closers are optional: an unterminated one ends at the newline, and requiring it makes the scan quadratic
 _NOT_CSS = re.compile(r"""/\*[\s\S]*?(?:\*/|\Z)|"(?:\\[\s\S]|[^"\\\n])*"?|'(?:\\[\s\S]|[^'\\\n])*'?|(?i:url)\(\s*[^\s"')][^)\n]*\)?|//[^\n\r\f]*""")
 # a name right after `(` is read or tested (`var(--x`, `@supports (--x: y)`), not declared
-_DECLARED = re.compile(r"(\([ \t]*)?(?<![\w-])(--[\w-]+)(?=\s*:)")
-# for the raw text, where a comment may sit between a name and its colon; a lookahead, so it stays linear
-_MAYBE = re.compile(r"(\([ \t]*)?(?<![\w-])(--[\w-]+)(?=\s*(?::|/\*|//))")
-
+_DECLARED = re.compile(r"(\(\s*)?(?<![\w-])(--[\w-]+)(?=\s*:)")
+_NAME = re.compile(r"(\(\s*)?(?<![\w-])(--[\w-]+)")
+_SPACE = re.compile(r"\s*")
 
 def _bundle():
     manifest = json.loads((ASSETS / "manifest.json").read_text(encoding="utf-8"))
@@ -164,17 +163,51 @@ def _names(pattern, text):
     return {name for paren, name in pattern.findall(text) if not paren}
 
 
+def _cached(pattern, text):
+    """`pattern.search(text, i)`, answered from the last search when it cannot differ: keeps the scan linear."""
+    last = [len(text) + 1, None]
+
+    def search(i):
+        begin, hit = last
+        if i < begin or (hit and i > hit.start()):
+            hit = pattern.search(text, i)
+            last[:] = i, hit
+        return hit
+    return search
+
+
+def _before_colon(text):
+    """Names in the raw text with a colon after them, space and comments between allowed."""
+    close, newline = _cached(re.compile(r"\*/"), text), _cached(re.compile(r"[\n\r\f]"), text)
+    names = set()
+    for match in _NAME.finditer(text):
+        i = match.end()
+        while not match[1]:
+            i = _SPACE.match(text, i).end()
+            opener = text[i:i + 2]
+            end = close(i + 2) if opener == "/*" else newline(i + 2) if opener == "//" else None
+            if end is None:
+                if text.startswith(":", i):
+                    names.add(match[2])
+                break
+            i = end.end()
+    return names
+
+
 def _has_duplicate_key(text):
     """True when any mapping repeats a key: `safe_load` keeps the last one, pkgdown refuses the file."""
     import yaml
-    todo, seen = [yaml.compose(text, Loader=yaml.SafeLoader)], set()
+    loader = yaml.SafeLoader(text)
+    todo, seen = [loader.get_single_node()], set()
     while todo:
         node = todo.pop()
         if node is None or id(node) in seen:  # an alias can point back at its own parent
             continue
         seen.add(id(node))
         if isinstance(node, yaml.MappingNode):
-            keys = [(key.tag, key.value) for key, _ in node.value if isinstance(key, yaml.ScalarNode)]
+            # `true` and `True` are one key; `<<` and `=` have no constructor, so those compare as written
+            keys = [(key.tag, key.value if key.tag.endswith((":merge", ":value"))
+                     else loader.construct_object(key)) for key, _ in node.value if isinstance(key, yaml.ScalarNode)]
             if len(keys) != len(set(keys)):
                 return True
             todo.extend(child for pair in node.value for child in pair)
@@ -188,7 +221,7 @@ def _redeclared(local):
     core = REFERENCE.read_text(encoding="utf-8")
     names = {n for n in _names(_DECLARED, core) if n.startswith("--yz-")} | set(_FONT_VARS)
     visible = names & _names(_DECLARED, _NOT_CSS.sub(" ", local))
-    hidden = names & _names(_MAYBE, local) - visible
+    hidden = names & _before_colon(local) - visible
     return sorted(visible), sorted(hidden)
 
 
@@ -237,7 +270,7 @@ def check_stylesheet(root, bundle, entry, stage=None):
     if again:
         bad(f"package-local CSS declares {', '.join(again)} again, which overrides the core; remove the declaration")
     if hidden:  # no more lexing: anything the strip swallows is for a person to read
-        why = (f"package-local has {', '.join(hidden)} followed by a colon or a comment where this check cannot tell "
+        why = (f"package-local has {', '.join(hidden)} followed by a colon where this check cannot tell "
                "it from a declaration; review by hand")
         if stage is None:
             bad(why)

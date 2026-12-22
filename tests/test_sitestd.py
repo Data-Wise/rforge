@@ -963,6 +963,8 @@ def with_local(tmp_path, css):
     '$x: "#{"/*"}"; :root { --yz-link /* c */ : red; }',
     'a { b: image-url(x, ") /*"); } :root { --yz-link /* c */ : red; }',
     ':root { --yz-link // c\n : red; }',
+    '$x: "#{"/*"}"; :root { --yz-link // c\n : red; }',
+    '$x: "#{"/*"}"; :root { --yz-link /* c */ /* d */\n // e\n : red; }',
 ])
 def test_a_commented_declaration_the_stripper_misses_is_not_clean(tmp_path, css):
     stage = _sitestd.audit(with_local(tmp_path, css))
@@ -974,6 +976,10 @@ def test_a_commented_declaration_the_stripper_misses_is_not_clean(tmp_path, css)
     "a { color: var(--yz-link /* c */, red); }",
     "@supports (--yz-link: red) { a { color: red; } }",
     "a { color: var(--yz-link) /* c */; }",
+    "a { color: var(\n --yz-link /* c */,\n red); }",
+    "a { color: var(/* tok */ --yz-link /* fb */, red); }",
+    "// see --yz-link // core",
+    "@supports (\n --yz-link: red\n) { a { color: red; } }",
 ])
 def test_using_or_testing_a_token_is_free(tmp_path, css):
     stage = _sitestd.audit(with_local(tmp_path, css))
@@ -1103,3 +1109,61 @@ def test_a_non_square_png_in_a_favicon_subfolder_is_an_error(tmp_path):
     (root / "pkgdown" / "favicon" / "sub" / "wide.png").write_bytes(png(96, 48))
     assert any(f["file"] == "pkgdown/favicon/sub/wide.png" and "square" in f["message"]
                for f in _sitestd.audit(root)["findings"])
+
+
+@pytest.mark.parametrize("unit", ["--yz-link /*", "--yz-link //", "--yz-link /**/"])
+def test_names_before_comments_stay_linear(tmp_path, unit):
+    root = with_local(tmp_path, unit * 40000 + ("*/" if unit.endswith("/*") else ""))
+    start = time.monotonic()
+    _sitestd.audit(root)
+    assert time.monotonic() - start < 5
+
+
+@pytest.mark.parametrize("pair", ["{true: 1, True: 2}", "{1: a, 0x1: b}", "{null: a, ~: b}"])
+def test_a_key_repeated_in_another_spelling_is_incomplete(tmp_path, pair):
+    stage = _sitestd.audit(site(tmp_path, config=CONFIG + f"extra: {pair}\n"))
+    assert stage["state"] == "incomplete" and any("a duplicate key" in r for r in stage["reasons"])
+
+
+@pytest.mark.parametrize("extra", [
+    "a: &a {b: 1}\nc:\n  <<: *a\n  d: 2\n",
+    "extra: {1: a, true: b, '2': c, 2: d}\n",
+    "extra: {=: a, b: c}\n",
+])
+def test_distinct_keys_are_not_a_duplicate(tmp_path, extra):
+    stage = _sitestd.audit(site(tmp_path, config=CONFIG + extra))
+    assert not any("duplicate" in r for r in stage["reasons"]), stage
+
+
+needs_chmod = pytest.mark.skipif(not hasattr(os, "geteuid") or os.geteuid() == 0, reason="needs a user that chmod can stop")
+
+
+@needs_chmod
+@pytest.mark.parametrize("rel", ["pkgdown/brand", "pkgdown/favicon", "man/figures/logo.png"])
+def test_artwork_linked_into_a_locked_folder_is_not_judged(tmp_path, rel):
+    root = site(tmp_path)
+    artwork(root)
+    locked = root / "locked"
+    locked.mkdir()
+    (root / rel).rename(locked / "moved")
+    (root / rel).symlink_to(locked / "moved")
+    locked.chmod(0)
+    try:
+        stage = _sitestd.audit(root)
+    finally:
+        locked.chmod(0o755)
+    assert stage["state"] == "incomplete"
+    assert [m for m in messages(stage) if "not a " in m or "no " in m] == [], stage
+
+
+@needs_chmod
+def test_a_favicon_folder_that_cannot_be_searched_is_not_reported_empty(tmp_path):
+    root = site(tmp_path)
+    artwork(root)
+    (root / "pkgdown" / "favicon").chmod(0o444)
+    try:
+        stage = _sitestd.audit(root)
+    finally:
+        (root / "pkgdown" / "favicon").chmod(0o755)
+    assert stage["state"] == "incomplete"
+    assert not any("has no PNG icon" in m or "not a regular file" in m for m in messages(stage)), stage
