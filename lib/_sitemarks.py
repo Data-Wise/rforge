@@ -7,6 +7,7 @@ cause is the environment, never a silent pass.
 from __future__ import annotations
 
 import json
+import os
 import re
 import struct
 import xml.etree.ElementTree as ET
@@ -166,6 +167,42 @@ def check_favicons(root, bundle):
     return findings
 
 
+def _exists(path):
+    """True if anything is at `path`. Only absence is False: a permission problem raises."""
+    try:
+        path.lstat()
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    return True
+
+
+def _has_png(favicons):
+    """True when a regular file with a PNG header sits inside `favicons`, subfolders included.
+
+    An unreadable folder or file raises OSError only when no icon is found elsewhere.
+    """
+    problems = []
+    for folder, _, files in os.walk(favicons, onerror=problems.append):
+        for name in files:
+            path = Path(folder) / name
+            if path.suffix.lower() == ".png" and _inside(favicons, path):
+                try:
+                    if path.is_file() and png_size(path):
+                        return True
+                except OSError as exc:
+                    problems.append(exc)
+    if problems:
+        raise problems[0]
+    return False
+
+
+def check_png_present(root, bundle):
+    favicons = Path(root) / FAVICON_DIR
+    if _inside(root, favicons) and favicons.is_dir() and not _has_png(favicons):
+        return [_f(bundle, "standard-favicon", "warn", FAVICON_DIR, "has no PNG icon")]
+    return []
+
+
 def check_presence(root, bundle):
     """The artwork a conforming site has. Absence is a warn; a file that is there is judged by the other rules."""
     root = Path(root)
@@ -173,16 +210,23 @@ def check_presence(root, bundle):
     warn = lambda check, rel, msg: findings.append(_f(bundle, check, "warn", rel, msg))
     brand = root / MARK_DIR
     absent = not brand.exists() and not brand.is_symlink()
-    if absent or (_inside(root, brand) and brand.is_dir() and not any(p.suffix.lower() == ".svg" for p in brand.iterdir())):
+    if absent or (_inside(root, brand) and brand.is_dir() and not any(p.suffix.lower() == ".svg" and not p.is_dir() for p in brand.iterdir())):
         warn("standard-mark", MARK_DIR, "no brand mark: the standard keeps the package's SVG mark here (rforge does not ship the marks)")
-    if not any((root / rel).is_file() and _inside(root, root / rel) for rel in LOGO_PATHS):
+    for rel in LOGO_PATHS:  # pkgdown takes the first that exists, so only that one is judged
+        path = root / rel
+        if not _inside(root, path):
+            warn("standard-mark", rel, f"no package logo to use: {rel} resolves outside the package, and pkgdown takes it first")
+            break
+        if _exists(path):
+            if not path.is_file():
+                warn("standard-mark", rel, f"no package logo to use: {rel} is not a regular file, and pkgdown takes it first")
+            break
+    else:
         warn("standard-mark", "man/figures/logo.svg", f"no package logo where pkgdown looks ({', '.join(LOGO_PATHS)})")
     favicons = root / FAVICON_DIR
     if not favicons.exists() and not favicons.is_symlink():
         warn("standard-favicon", FAVICON_DIR, "no favicon set (PNG icons and site.webmanifest); `pkgdown::build_favicons()` creates one")
     elif _inside(root, favicons) and favicons.is_dir():
-        if not any(p.suffix.lower() == ".png" for p in favicons.rglob("*")):
-            warn("standard-favicon", FAVICON_DIR, "has no PNG icon")
         manifest = favicons / "site.webmanifest"
         if not manifest.exists() and not manifest.is_symlink():
             warn("standard-favicon", FAVICON_DIR, "has no site.webmanifest")
@@ -357,6 +401,10 @@ def audit_marks(root, bundle, stage):
         findings.extend(check_presence(root, bundle))
     except OSError as exc:
         fail(f"artwork could not be listed ({type(exc).__name__})")
+    try:  # its own block: an unreadable icon folder must not drop the findings above
+        findings.extend(check_png_present(root, bundle))
+    except OSError as exc:
+        fail(f"favicons could not be searched ({type(exc).__name__})")
     skipped = []
     emoji, scanned = check_emoji(root, bundle, skipped)
     findings.extend(emoji)

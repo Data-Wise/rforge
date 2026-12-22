@@ -138,7 +138,9 @@ def _redeclared(local):
     """Core tokens and font variables that package-local CSS declares again (using them with `var()` is free)."""
     core = REFERENCE.read_text(encoding="utf-8")
     names = {n for n in _DECLARED.findall(core) if n.startswith("--yz-")} | set(_FONT_VARS)
-    return sorted(names & set(_DECLARED.findall(_NOT_CSS.sub(" ", local))))
+    visible = names & set(_DECLARED.findall(_NOT_CSS.sub(" ", local)))
+    hidden = names & set(_DECLARED.findall(local)) - visible
+    return sorted(visible), sorted(hidden)
 
 
 def check_stylesheet(root, bundle, entry, stage=None):
@@ -182,9 +184,16 @@ def check_stylesheet(root, bundle, entry, stage=None):
                text[positions[3] + len(markers[3]):])
     if any(part.strip() for part in outside):
         bad("rules outside the two marked blocks; move them between the package-local markers")
-    again = _redeclared(text[positions[2] + len(markers[2]):positions[3]])
+    again, hidden = _redeclared(text[positions[2] + len(markers[2]):positions[3]])
     if again:
         bad(f"package-local CSS declares {', '.join(again)} again, which overrides the core; remove the declaration")
+    if hidden:  # no more lexing: anything the strip swallows is for a person to read
+        why = (f"package-local has {', '.join(hidden)} followed by a colon where this check cannot tell a comment or "
+               "string from a declaration; review by hand")
+        if stage is None:
+            bad(why)
+        else:
+            _incomplete(stage, f"{STYLESHEET}: {why}")
     return findings
 
 
@@ -222,6 +231,8 @@ def _switch_in_navbar(navbar, add):
     """pkgdown shows the switch unless the navbar config replaces the side that lists it or nulls the component."""
     navbar = navbar if isinstance(navbar, dict) else {}
     structure, components = navbar.get("structure"), navbar.get("components")
+    if structure is not None and structure != [] and not isinstance(structure, dict):
+        add("navbar.structure must be a mapping; pkgdown stops on this form")
     structure = structure if isinstance(structure, dict) else {}
     names = lambda side: side if isinstance(side, list) else [side]
     # the default right side has the switch; an explicit `right:` (even empty) replaces it,
@@ -229,8 +240,9 @@ def _switch_in_navbar(navbar, add):
     default = {"left": [], "right": ["lightswitch"]}
     shown = any(navbar.get(side) is None and "lightswitch" in names(structure.get(side, default[side]))
                 for side in default)
-    if isinstance(components, dict) and "lightswitch" in components and components["lightswitch"] is None:
-        add("navbar.components.lightswitch is empty, which removes the switch; delete that key")
+    if isinstance(components, dict) and "lightswitch" in components:
+        effect = "replaces pkgdown's switch" if components["lightswitch"] else "is empty, which removes the switch"
+        add(f"navbar.components.lightswitch {effect}; delete that key")
     elif not shown and navbar.get("right") is not None:
         add("navbar.right replaces the right side and drops the switch; use `navbar.structure` and `navbar.components`")
     elif not shown:
@@ -248,8 +260,10 @@ def _required(bundle, rel, data):
     if template.get("light-switch") is not True:
         add("set `light-switch: true` under `template:`; the standard needs the light/dark switch")
     bslib = template.get("bslib")
-    version = template.get("bootstrap", bslib.get("version") if isinstance(bslib, dict) else None)
-    if str(version) != "5":
+    version, older = template.get("bootstrap"), bslib.get("version") if isinstance(bslib, dict) else None
+    if version is not None and older is not None:
+        add("set only one of `template.bootstrap` and `template.bslib.version`; pkgdown stops on both")
+    elif (older if version is None else version) not in (5, "5"):  # 5.0 == 5
         add("set `bootstrap: 5` under `template:`; without it the switch and the `bslib` fonts do nothing")
     _switch_in_navbar(data.get("navbar"), add)
     if bslib is None or isinstance(bslib, dict):
@@ -277,6 +291,9 @@ def check_template(root, bundle, stage):
                 unreadable = True
             elif (Path(root) / rel).is_file():
                 found.append(rel)
+            elif os.path.lexists(Path(root) / rel):  # pkgdown would still pick it over a later config
+                _incomplete(stage, f"{rel}: not a regular file; not read")
+                unreadable = True
         except OSError as exc:
             _incomplete(stage, f"{rel}: {type(exc).__name__}")
             unreadable = True

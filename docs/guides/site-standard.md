@@ -27,14 +27,14 @@ audits one package; combining it with `--eco` is rejected.
 
 | Check | Severity | Fires when |
 |---|---|---|
-| `standard-stylesheet` | error | `pkgdown/extra.scss` is missing, lacks the four markers (each once, in order), differs from the bundled core (compared by hash, line endings normalized), has rules outside the core and `package-local` blocks, or declares a core `--yz-*` token, `--bs-body-font-family` or `--bs-font-monospace` again inside `package-local`. |
+| `standard-stylesheet` | error | `pkgdown/extra.scss` is missing, lacks the four markers (each once, in order), differs from the bundled core (compared by hash, line endings normalized), has rules outside the core and `package-local` blocks, or declares a core `--yz-*` token, `--bs-body-font-family` or `--bs-font-monospace` again inside `package-local`. If such a name is followed by a colon only where the check cannot tell a comment or string from a declaration (a commented-out override, for example), the stage is `incomplete` instead. |
 | `standard-template` | error | `template.bootswatch`, `theme`, `package`, `bslib.preset` or `bslib.bootswatch` is set in any pkgdown config file. |
-| `standard-template` | warn | An unknown `template` key; no `template.bootstrap: 5` (or `bslib.version: 5`); no `template.light-switch: true`; a navbar that drops the switch (`structure.right` without `lightswitch`, a `navbar.right` list, or an empty `components.lightswitch`); or `template.bslib` not loading Inter (`base_font`), Montserrat (`heading_font`) and Fira Code (`code_font`) as `{google: ...}`. The switch and font rules read only the config pkgdown uses (the first one found). |
+| `standard-template` | warn | An unknown `template` key; no `template.bootstrap: 5` (or `bslib.version: 5`), or both keys set, which stops pkgdown; no `template.light-switch: true`; a navbar that drops or replaces the switch (`structure.right` without `lightswitch`, a `navbar.right` list, or any `components.lightswitch` entry) or a `structure` that is not a mapping; or `template.bslib` not loading Inter (`base_font`), Montserrat (`heading_font`) and Fira Code (`code_font`) as `{google: ...}`. The switch and font rules read only the config pkgdown uses (the first one found). |
 | `standard-buildignore` | warn | `.Rbuildignore` lacks `_pkgdown.yml` or `pkgdown/`. |
 | `standard-mark` | error | A `pkgdown/brand/*.svg` has a DTD or entity, is over 5 MB, is not parseable SVG, or its `viewBox` is not `-30 0 460 460`. |
-| `standard-mark` | warn | No SVG in `pkgdown/brand/`, or no package logo where pkgdown looks (`logo.svg`, `man/figures/logo.svg`, `logo.png`, `man/figures/logo.png`). |
+| `standard-mark` | warn | No SVG in `pkgdown/brand/`, or no package logo where pkgdown looks (`logo.svg`, `man/figures/logo.svg`, `logo.png`, `man/figures/logo.png`). Only the first of these that exists is judged: it must be a regular file inside the package. |
 | `standard-favicon` | error | A `pkgdown/favicon/*.png` is truncated or not square; `site.webmanifest` is invalid JSON, names a missing icon, or declares a wrong size. |
-| `standard-favicon` | warn | `pkgdown/favicon/` has no PNG icon or no `site.webmanifest`. |
+| `standard-favicon` | warn | `pkgdown/favicon/` has no PNG icon (a regular file with a PNG header, subfolders included) or no `site.webmanifest`. |
 | `standard-emoji` | warn | Emoji in the prose of `README`, `NEWS.md` or `pkgdown/index.md`; code spans and fences are ignored. |
 | `standard-badge` | warn / info | The offline `/rforge:badges` findings. `cran` and `rhub` need the manifest or the network, so they show as `info`, "not evaluable offline". |
 

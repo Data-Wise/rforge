@@ -39,10 +39,11 @@ From a terminal the same run is `python3 -m lib.docaudit --path <package> --stan
 
 ```text
 scope: package tinypkg at /tmp/tinypkg
-standard: complete {"checked": 6, "findings": 12}
+standard: complete {"checked": 6, "findings": 13}
 error standard-stylesheet  pkgdown/extra.scss:1  missing: copy the bundled reference stylesheet, <plugin>/lib/sitestd_assets/extra.scss, to pkgdown/extra.scss
 error standard-template    _pkgdown.yml:1  template.bootswatch: a Bootswatch theme (litera sets paragraphs in Georgia over base_font) is not allowed by the standard
 warn  standard-template    _pkgdown.yml:1  set `light-switch: true` under `template:`; the standard needs the light/dark switch
+warn  standard-template    _pkgdown.yml:1  set `bootstrap: 5` under `template:`; without it the switch and the `bslib` fonts do nothing
 warn  standard-template    _pkgdown.yml:1  template.bslib does not load the standard's fonts; set base_font: {google: Inter}, heading_font: {google: Montserrat}, code_font: {google: Fira Code}
 warn  standard-buildignore .Rbuildignore:1  no entry ignores _pkgdown.yml; add one so the site sources stay out of the tarball
 warn  standard-buildignore .Rbuildignore:1  no entry ignores pkgdown/; add one so the site sources stay out of the tarball
@@ -54,7 +55,7 @@ warn  standard-badge       README.md:1  unknown: Verify repository identity manu
 checked 0 of 1 exported functions (1 no-usage not checked)
 ```
 
-The header counts 12 findings but 11 lines show: the twelfth is an `info` finding, hidden unless you add
+The header counts 13 findings but 12 lines show: the thirteenth is an `info` finding, hidden unless you add
 `--detailed`. `<plugin>` stands for the directory rforge is installed in; the run prints the full path.
 
 `standard: complete` means every standard check ran. Read the first line, the scope, before the findings.

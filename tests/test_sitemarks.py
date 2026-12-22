@@ -391,3 +391,15 @@ def test_badge_failure_reason_never_quotes_the_readme(tmp_path):
         "# pkg\n\n[![x](https://secret-value\uff20example.com/b.svg)](https://example.com)\n", encoding="utf-8")
     findings, why = _sitemarks.check_badges(tmp_path, "yazd-standard v1")
     assert not findings and why == "badge audit did not run (ValueError)", why
+
+
+def test_badge_reason_quotes_only_the_audits_own_value_error(tmp_path, monkeypatch):
+    """Raise from a frame that claims to be badges.py, so only the exact-type check separates the two."""
+    source = "def boom(path, local=False):\n    raise KIND\n"
+    for kind, echoed in ((ValueError("own words"), True),
+                         (UnicodeDecodeError("utf-8", b"\xff", 0, 1, "secret bytes"), False)):
+        scope = {"KIND": kind}
+        exec(compile(source, badges.__file__, "exec"), scope)
+        monkeypatch.setattr(badges, "audit", scope["boom"])
+        why = _sitemarks.check_badges(tmp_path, B)[1]
+        assert (("own words" in why) if echoed else why == "badge audit did not run (UnicodeDecodeError)"), why
