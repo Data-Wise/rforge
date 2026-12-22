@@ -87,6 +87,9 @@ never blocks, exit 0. Surface each finding + the move/allowlist/remove hint.
 
 ### `--deploy` (clean-ref deploy — MUTATING + NETWORK, recommend-only)
 
+If the package opts in to the site standard (`site.profile` in `.rforge.yaml`), run
+`/rforge:docs:check --standard` before deploying. It is read-only and does not block the deploy.
+
 !!! danger "Never auto-run — always recommend the command, let the user run it"
     `--deploy` pushes to a remote branch (`pkgdown::deploy_to_branch`). It is
     **recommend-only**: the orchestrator/agent must surface the command, never

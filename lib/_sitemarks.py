@@ -16,6 +16,7 @@ MAX_BYTES = 5 * 1024 * 1024
 MARK_VIEWBOX = (-30.0, 0.0, 460.0, 460.0)
 MARK_DIR = "pkgdown/brand"
 FAVICON_DIR = "pkgdown/favicon"
+LOGO_PATHS = ("logo.svg", "man/figures/logo.svg", "logo.png", "man/figures/logo.png")  # pkgdown's lookup order
 EMOJI_FILES = ("README.md", "README.qmd", "README.Rmd", "NEWS.md", "pkgdown/index.md")
 _PNG = b"\x89PNG\r\n\x1a\n"
 _PICT = ("\U0001F000-\U0001F2FF\U0001F300-\U0001FAFF\u2600-\u26FF\u2700-\u2712\u2714-\u2716\u2718-\u27BF"
@@ -165,6 +166,29 @@ def check_favicons(root, bundle):
     return findings
 
 
+def check_presence(root, bundle):
+    """The artwork a conforming site has. Absence is a warn; a file that is there is judged by the other rules."""
+    root = Path(root)
+    findings = []
+    warn = lambda check, rel, msg: findings.append(_f(bundle, check, "warn", rel, msg))
+    brand = root / MARK_DIR
+    absent = not brand.exists() and not brand.is_symlink()
+    if absent or (brand.is_dir() and not any(p.suffix.lower() == ".svg" for p in brand.iterdir())):
+        warn("standard-mark", MARK_DIR, "no brand mark: the standard keeps the package's SVG mark here (rforge does not ship the marks)")
+    if not any((root / rel).is_file() for rel in LOGO_PATHS):
+        warn("standard-mark", "man/figures/logo.svg", f"no package logo where pkgdown looks ({', '.join(LOGO_PATHS)})")
+    favicons = root / FAVICON_DIR
+    if not favicons.exists() and not favicons.is_symlink():
+        warn("standard-favicon", FAVICON_DIR, "no favicon set (PNG icons and site.webmanifest); `pkgdown::build_favicons()` creates one")
+    elif favicons.is_dir():
+        if not any(p.suffix.lower() == ".png" for p in favicons.iterdir()):
+            warn("standard-favicon", FAVICON_DIR, "has no PNG icon")
+        manifest = favicons / "site.webmanifest"
+        if not manifest.exists() and not manifest.is_symlink():
+            warn("standard-favicon", FAVICON_DIR, "has no site.webmanifest")
+    return findings
+
+
 def _strip_spans(text):
     """Remove inline code spans per CommonMark: a run of N backticks closes on the next run of exactly N.
 
@@ -297,7 +321,9 @@ def check_badges(root, bundle):
         report = badges.audit(Path(root), local=True)
         items = [(i["rule"], i["message"], i.get("severity") or "warn") for i in report["findings"]]
     except Exception as exc:  # noqa: BLE001 - a badge failure must not crash the stage
-        return [], f"badge audit did not run ({type(exc).__name__})"
+        # badges raises ValueError with fixed messages; subclasses and OSError text can carry file bytes or paths
+        detail = f": {exc}" if type(exc) is ValueError else ""
+        return [], f"badge audit did not run ({type(exc).__name__}{detail})"
     out = []
     for rule, message, severity in items:
         note = " (not evaluable offline: re-run `/rforge:badges --live` or with the manifest)" if rule in _NEEDS_MANIFEST else ""
@@ -323,13 +349,18 @@ def audit_marks(root, bundle, stage):
         findings.extend(check_favicons(root, bundle))
     except OSError as exc:
         fail(f"favicons could not be listed ({type(exc).__name__})")
+    try:
+        findings.extend(check_presence(root, bundle))
+    except OSError as exc:
+        fail(f"artwork could not be listed ({type(exc).__name__})")
     skipped = []
     emoji, scanned = check_emoji(root, bundle, skipped)
     findings.extend(emoji)
     for item in skipped:
         fail(f"emoji scan skipped {item}")
     stage["scanned"] = scanned
-    stage["not_enforced"] = ["logo width (no file or key named)", "maintainer-link denylist (no profile key)"]
+    stage["not_enforced"] = ["logo width (no file or key named)", "maintainer-link denylist (no profile key)",
+                             "package-local font-family and other CSS overrides (only core tokens are checked)"]
     badge, why = check_badges(root, bundle)
     if why:
         fail(why)

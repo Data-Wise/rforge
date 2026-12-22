@@ -35,7 +35,7 @@ arguments:
     required: false
     type: string
   - name: standard
-    description: Opt in to the Yazd site-standard stage (stylesheet bundle, pkgdown template keys, .Rbuildignore). Needs `site.profile` in .rforge.yaml and PyYAML; one package, not --eco. Advisory by default; offline.
+    description: Opt in to the Yazd site-standard stage (stylesheet bundle, pkgdown template keys, light switch and fonts, .Rbuildignore, marks and favicons). Needs `site.profile` in .rforge.yaml and PyYAML; one package, not --eco. Advisory by default; offline.
     required: false
     type: boolean
     default: false
@@ -95,11 +95,11 @@ State it before any finding: "audited `medfit`" is not "audited the ecosystem".
 | `release-news-heading` | warn (`--release-docs`) | `NEWS.md` has no `# <pkg> X.Y.Z` heading for the `DESCRIPTION` version (development `.9000` versions are skipped). |
 | `release-news-wording` | warn (`--release-docs`, needs a tag) | The current NEWS entry says "development version" or "unreleased"; older entries are never scanned. |
 | `release-prose-wording` | warn (`--release-docs`, needs a tag) | README or an article says "development version" or "unreleased" outside code, blockquotes and quoted text. |
-| `standard-stylesheet` | error (`--standard`) | `pkgdown/extra.scss` is missing, its markers are not the four expected, the core block differs from the bundled `yazd-standard` core, or rules sit outside the two blocks. |
-| `standard-template` | error or warn (`--standard`) | `template.bootswatch`, `theme`, `package`, `bslib.preset` or `bslib.bootswatch` in a pkgdown config (error); unknown template keys and a light/dark switch (warn). |
+| `standard-stylesheet` | error (`--standard`) | `pkgdown/extra.scss` is missing, its markers are not the four expected, the core block differs from the bundled `yazd-standard` core, rules sit outside the two blocks, or `package-local` declares a core token or font variable again. |
+| `standard-template` | error or warn (`--standard`) | `template.bootswatch`, `theme`, `package`, `bslib.preset` or `bslib.bootswatch` in a pkgdown config (error); unknown template keys, no `light-switch: true`, a `navbar.structure.right` without `lightswitch`, or fonts other than Inter, Montserrat and Fira Code (warn). |
 | `standard-buildignore` | warn (`--standard`) | `.Rbuildignore` lacks `_pkgdown.yml` or `pkgdown/`. |
-| `standard-mark` | error (`--standard`) | A `pkgdown/brand/*.svg` mark has a DTD or entity, is over the size cap, is not parseable SVG, or its `viewBox` is not exactly `-30 0 460 460`. |
-| `standard-favicon` | error (`--standard`) | A `pkgdown/favicon/*.png` is truncated or not square, or `site.webmanifest` is not valid JSON, lists a missing icon, or declares a size the PNG does not have. |
+| `standard-mark` | error or warn (`--standard`) | A `pkgdown/brand/*.svg` mark has a DTD or entity, is over the size cap, is not parseable SVG, or its `viewBox` is not exactly `-30 0 460 460` (error); no brand mark or no package logo (warn). |
+| `standard-favicon` | error or warn (`--standard`) | A `pkgdown/favicon/*.png` is truncated or not square, or `site.webmanifest` is not valid JSON, lists a missing icon, or declares a size the PNG does not have (error); no PNG icon or no `site.webmanifest` (warn). |
 | `standard-emoji` | warn (`--standard`) | Emoji, variation selectors or joiners in the prose of `README`, `NEWS.md` or `pkgdown/index.md` (code is ignored). |
 | `standard-badge` | warn or info (`--standard`) | The offline `badges.audit(local=True)` findings, unchanged. Rules that need the manifest or the network (`cran`, `rhub`) are `info` and marked "not evaluable offline". |
 | `release-status-version` | info (`--release-docs`, `--detailed`) | `.STATUS` `version:` or the `CLAUDE.md` `**Version:**` line names a version that is neither the `DESCRIPTION` version nor the latest tag. |

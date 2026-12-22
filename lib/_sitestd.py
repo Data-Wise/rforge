@@ -23,6 +23,12 @@ _BANNED_TEMPLATE = {"bootswatch": "a Bootswatch theme (litera sets paragraphs in
                     "package": "a template package other than pkgdown"}
 _BANNED_BSLIB = {"preset": "a bslib preset", "bootswatch": "a Bootswatch theme (litera sets paragraphs in Georgia over base_font)"}
 STYLESHEET = "pkgdown/extra.scss"
+REFERENCE = ASSETS / "extra.scss"
+FONTS = {"base_font": "Inter", "heading_font": "Montserrat", "code_font": "Fira Code"}
+_FONT_VARS = ("--bs-body-font-family", "--bs-font-monospace")
+# comments, strings and unquoted url() bodies, in one left-to-right pass: a `//` or `/*` inside one is not a comment
+_NOT_CSS = re.compile(r"""/\*[\s\S]*?(?:\*/|\Z)|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|url\(\s*[^\s"')][^)\n]*\)|//[^\n]*""")
+_DECLARED = re.compile(r"(?<![\w-])(--[\w-]+)\s*:")
 
 
 def _bundle():
@@ -126,6 +132,13 @@ def _incomplete(stage, reason, missing=None):
     return stage
 
 
+def _redeclared(local):
+    """Core tokens and font variables that package-local CSS declares again (using them with `var()` is free)."""
+    core = REFERENCE.read_text(encoding="utf-8")
+    names = {n for n in _DECLARED.findall(core) if n.startswith("--yz-")} | set(_FONT_VARS)
+    return sorted(names & set(_DECLARED.findall(_NOT_CSS.sub(" ", local))))
+
+
 def check_stylesheet(root, bundle, entry, stage=None):
     """Rule 1: the core block must match the bundle, markers once and in order, nothing else outside the zones."""
     findings = []
@@ -137,7 +150,7 @@ def check_stylesheet(root, bundle, entry, stage=None):
     try:
         text = path.read_bytes().decode("utf-8").lstrip("\ufeff").replace("\r\n", "\n")
     except FileNotFoundError:
-        bad("missing: copy the bundled reference stylesheet to pkgdown/extra.scss")
+        bad(f"missing: copy the bundled reference stylesheet, {REFERENCE}, to {STYLESHEET}")
         return findings
     except (OSError, UnicodeDecodeError) as exc:
         if stage is not None and isinstance(exc, OSError):
@@ -148,14 +161,12 @@ def check_stylesheet(root, bundle, entry, stage=None):
     markers = [f"/* >>> {bundle} (do not edit) */",
                f"/* <<< {bundle} */",
                "/* >>> package-local */", "/* <<< package-local */"]
-    positions = []
-    for marker in markers:
-        n = text.count(marker)
-        if n != 1:
-            bad(f"marker {marker!r} appears {n} times (expected once)")
-        positions.append(text.find(marker))
-    if findings:
+    wrong = [f"{marker!r} appears {text.count(marker)} times" for marker in markers if text.count(marker) != 1]
+    if wrong:
+        bad(f"each {bundle} marker must appear once ({'; '.join(wrong)}). Start from {REFERENCE} and move the "
+            "package's own rules between its package-local markers, so they are not lost")
         return findings
+    positions = [text.find(marker) for marker in markers]
     if positions != sorted(positions):
         bad("markers are out of order (core block first, then the package-local block)")
         return findings
@@ -169,6 +180,9 @@ def check_stylesheet(root, bundle, entry, stage=None):
                text[positions[3] + len(markers[3]):])
     if any(part.strip() for part in outside):
         bad("rules outside the two marked blocks; move them between the package-local markers")
+    again = _redeclared(text[positions[2] + len(markers[2]):positions[3]])
+    if again:
+        bad(f"package-local CSS declares {', '.join(again)} again, which overrides the core; remove the declaration")
     return findings
 
 
@@ -185,10 +199,8 @@ def _walk_template(bundle, rel, data):
     for key, value in (template or {}).items():
         if key in _BANNED_TEMPLATE:
             add("error", f"template.{key}: {_BANNED_TEMPLATE[key]} is not allowed by the standard")
-        elif key == "light-switch":
-            add("warn", "template.light-switch: the standard lists it as not expected, but medfit, the reference site, ships it; confirm with the owner")
         elif key not in _TEMPLATE_KEYS:
-            add("warn", f"template.{key}: not in the set the standard knows ({', '.join(sorted(_TEMPLATE_KEYS - {'light-switch'}))})")
+            add("warn", f"template.{key}: not in the set the standard knows ({', '.join(sorted(_TEMPLATE_KEYS))})")
         if key == "bslib":
             if not isinstance(value, dict):
                 add("error", "template.bslib must be a mapping")
@@ -201,13 +213,39 @@ def _walk_template(bundle, rel, data):
                 add("error", "template.params must be a mapping")
             elif "bootswatch" in value:
                 add("error", "template.params.bootswatch: a Bootswatch theme is not allowed by the standard")
+    return findings
+
+
+def _required(bundle, rel, data):
+    """What must be present, judged only in the config pkgdown reads (the first found): switch and fonts."""
+    template = data.get("template") if isinstance(data, dict) else None
+    if not isinstance(data, dict) or not (template is None or isinstance(template, dict)):
+        return []  # _walk_template reports the malformed file
+    template = template or {}
+    findings = []
+    add = lambda msg: findings.append(_finding(bundle, "standard-template", "warn", rel, msg))
+    if template.get("light-switch") is not True:
+        add("set `light-switch: true` under `template:`; the standard needs the light/dark switch")
     navbar = data.get("navbar")
     structure = navbar.get("structure") if isinstance(navbar, dict) else None
-    for side in ("left", "right"):
-        entry = structure.get(side) if isinstance(structure, dict) else None
-        names = entry if isinstance(entry, list) else [entry]
-        if "lightswitch" in names:
-            add("warn", f"navbar.structure.{side} lists `lightswitch`: the standard lists it as not expected, but medfit ships it; confirm with the owner")
+    # pkgdown's default right side has the switch; an explicit `right:` (even empty) replaces it
+    if isinstance(structure, dict) and "right" in structure:
+        sides = [structure.get("left"), structure.get("right")]
+        names = [n for side in sides for n in (side if isinstance(side, list) else [side])]
+        if "lightswitch" not in names:
+            add("navbar.structure.right replaces pkgdown's default and drops the switch; add `lightswitch` to it")
+    bslib = template.get("bslib")
+    if bslib is None or isinstance(bslib, dict):
+        missing = []
+        for role, font in FONTS.items():
+            value = (bslib or {}).get(role)
+            google = value.get("google") if isinstance(value, dict) else None
+            if isinstance(google, dict):
+                google = google.get("family")
+            if google != font:
+                missing.append(f"{role}: {{google: {font}}}")
+        if missing:
+            add(f"template.bslib does not load the standard's fonts; set {', '.join(missing)}")
     return findings
 
 
@@ -241,6 +279,8 @@ def check_template(root, bundle, stage):
             _incomplete(stage, f"{rel}: {type(exc).__name__}")
             continue
         findings.extend(_walk_template(bundle, rel, data))
+        if rel == found[0]:
+            findings.extend(_required(bundle, rel, data))
     return findings
 
 

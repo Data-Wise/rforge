@@ -150,7 +150,16 @@ def test_badge_audit_passes_local_true(tmp_path, monkeypatch):
 def test_badge_audit_failure_is_incomplete_not_clean(tmp_path):
     (tmp_path / "DESCRIPTION").write_text("Package: p\nVersion: 1\n")   # no README: audit raises
     got, why = _sitemarks.check_badges(tmp_path, B)
-    assert got == [] and "did not run" in why
+    assert got == [] and "did not run" in why and "Missing or ambiguous README source" in why
+
+
+@pytest.mark.parametrize("exc", [PermissionError(13, "denied", "/private/x/README.md"),
+                                 UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte")])
+def test_badge_audit_failure_reason_never_carries_paths_or_bytes(tmp_path, monkeypatch, exc):
+    def boom(path, local=False):
+        raise exc
+    monkeypatch.setattr(badges, "audit", boom)
+    assert _sitemarks.check_badges(tmp_path, B)[1] == f"badge audit did not run ({type(exc).__name__})"
 
 
 def test_audit_marks_records_scope_and_gaps(tmp_path, monkeypatch):
